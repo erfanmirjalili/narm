@@ -1,0 +1,32 @@
+# Optional: local PostgreSQL for people who prefer Docker.
+# Native PostgreSQL on port 5432 is the primary development path.
+# This compose file maps the container to host port 5433 so it can
+# run alongside a native PostgreSQL installation.
+#
+# Usage:
+#   docker compose up -d
+#   DATABASE_URL="postgresql://postgres:postgres@localhost:5433/narm?schema=public"
+#
+# The app itself is NOT containerized in Phase 0. It runs with `npm run dev`.
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: narm-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: narm
+    ports:
+      - "5433:5432"
+    volumes:
+      - narm_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d narm"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  narm_pgdata:
