@@ -50,28 +50,47 @@ CREATE DATABASE narm
        TEMPLATE template0;
 ```
 
-### ۳) فایل محیطی
+### ۳) فایل محیطی + schema + دادهٔ نمونه (یک دستور)
+
+از ریشهٔ مخزن:
 
 ```powershell
-Copy-Item .env.example .env
+.\scripts\setup-db.ps1
 ```
 
-سپس در `web/.env` رمز واقعی `postgres` را جایگزین کن:
+این اسکریپت رمز `postgres` را مخفی می‌پرسد، `web/.env` را با URL امن می‌سازد، migrationها را اعمال و seed را اجرا می‌کند. اگر PowerShell اجرای اسکریپت را بلاک کرد:
+
+```powershell
+powershell -executionpolicy bypass -file .\scripts\setup-db.ps1
+```
+
+<details>
+<summary>راه دستی (بدون اسکریپت)</summary>
+
+```powershell
+cd web
+Copy-Item .env.example .env
+notepad .env
+```
+
+در `web/.env` رمز واقعی `postgres` را جایگزین `CHANGE_ME` کن:
 
 ```env
 DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/narm?schema=public"
 ```
 
-> اگر رمز شامل `@`، `:`، `/` یا `#` است، باید URL-encode شود. ساده‌ترین راه: رمز حروف/عددی.
+اگر رمز شامل `@`، `:`، `/`، `#`، `?`، `&` یا `%` است، باید URL-encode شود (مثلاً `@` → `%40`).
 
-### ۴) اعمال schema و دادهٔ نمونه
+سپس:
 
 ```powershell
 npx prisma migrate deploy
 npm run db:seed
 ```
 
-### ۵) اجرا
+</details>
+
+### ۴) اجرا
 
 ```powershell
 npm run dev
@@ -124,6 +143,7 @@ Narm_project/
 ├── .github/workflows/ci.yml   # CI: lint, typecheck, test, build
 ├── docs/                      # سند تحلیل و طراحی، UML، ERD
 ├── prompts/                   # promptهای LLM (از اسپرینت ۲)
+├── scripts/setup-db.ps1       # راه‌اندازی دیتابیس محلی + seed
 ├── web/                       # اپ Next.js
 │   ├── prisma/
 │   │   ├── schema.prisma
