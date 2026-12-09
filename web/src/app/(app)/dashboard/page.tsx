@@ -73,6 +73,13 @@ export default async function DashboardPage() {
             >
               ادامهٔ یادگیری: {data.nextLesson.lessonTitle}
             </Link>
+          ) : data.courses.length > 0 ? (
+            <Link
+              href={`/courses/${data.courses[0].slug}`}
+              className="mt-5 block rounded-xl bg-emerald-400 px-4 py-2.5 text-center text-sm font-bold text-emerald-950 transition hover:bg-emerald-300"
+            >
+              مرور دورهٔ {data.courses[0].title}
+            </Link>
           ) : (
             <Link
               href="/courses"
@@ -180,7 +187,7 @@ export default async function DashboardPage() {
                       </Link>
                     ) : (
                       <span className="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
-                        کامل شده ✓
+                        همهٔ درس‌ها را دیده‌ای ✓
                       </span>
                     )}
                   </div>
