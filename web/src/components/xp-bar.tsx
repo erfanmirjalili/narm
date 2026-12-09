@@ -1,13 +1,16 @@
 import { xpForLevel } from "@/domain/gamification/rules";
+import { ProgressBar } from "@/components/progress-bar";
 
 type XpBarProps = {
   xp: number;
   level: number;
   /** `compact` is used in the header, `full` on cards. */
   size?: "compact" | "full";
+  /** Use on dark/branded panels. */
+  inverse?: boolean;
 };
 
-export function XpBar({ xp, level, size = "compact" }: XpBarProps) {
+export function XpBar({ xp, level, size = "compact", inverse = false }: XpBarProps) {
   const currentLevelXp = xpForLevel(level);
   const nextLevelXp = xpForLevel(level + 1);
   const span = Math.max(1, nextLevelXp - currentLevelXp);
@@ -16,26 +19,40 @@ export function XpBar({ xp, level, size = "compact" }: XpBarProps) {
   const remaining = Math.max(0, nextLevelXp - xp);
 
   return (
-    <div className={size === "compact" ? "w-40" : "w-full"}>
-      <div className="flex items-center justify-between text-[11px] text-slate-500">
-        <span className="font-semibold text-slate-700">سطح {level}</span>
-        <span>{xp} XP</span>
+    <div className={size === "compact" ? "w-44" : "w-full"}>
+      <div className="flex items-center justify-between gap-3">
+        <span
+          className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+            inverse
+              ? "bg-white/10 text-slate-100 ring-1 ring-inset ring-white/15"
+              : "bg-brand-soft text-brand-ink"
+          }`}
+        >
+          سطح {level}
+        </span>
+        <span
+          className={`text-xs font-bold tabular-nums ${
+            inverse ? "text-slate-100" : "text-ink"
+          }`}
+        >
+          {xp} XP
+        </span>
       </div>
-      <div
-        className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200"
-        role="progressbar"
-        aria-valuenow={percent}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-label={`پیشرفت تا سطح ${level + 1}`}
-      >
-        <div
-          className="h-full rounded-full bg-indigo-500 transition-[width] duration-500"
-          style={{ width: `${percent}%` }}
-        />
-      </div>
+
+      <ProgressBar
+        value={percent}
+        label={`پیشرفت تا سطح ${level + 1}`}
+        size={size === "compact" ? "sm" : "md"}
+        tone={inverse ? "inverse" : "brand"}
+        className="mt-1.5"
+      />
+
       {size === "full" ? (
-        <p className="mt-1 text-xs text-slate-500">
+        <p
+          className={`mt-1.5 text-xs ${
+            inverse ? "text-slate-400" : "text-muted"
+          }`}
+        >
           {remaining > 0 ? `${remaining} XP تا سطح ${level + 1}` : "آمادهٔ سطح بعدی"}
         </p>
       ) : null}

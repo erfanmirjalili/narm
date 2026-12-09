@@ -1,52 +1,34 @@
 import Link from "next/link";
+import { AccountMenu } from "@/components/account-menu";
+import { MainNav } from "@/components/main-nav";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { XpBar } from "@/components/xp-bar";
-import { logoutAction } from "@/server/actions/auth";
 import type { CurrentUser } from "@/server/auth/guards";
 
 export function SiteHeader({ user }: { user: CurrentUser }) {
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-4 py-3">
-        <Link href="/courses" className="text-lg font-black tracking-tight text-slate-900">
-          نارم
-          <span className="ms-2 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-600">
-            یادگیری بازی‌وار
+    <header className="sticky top-0 z-30 border-b border-line bg-canvas/80 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:py-3">
+        <Link href="/courses" className="group flex items-center gap-2.5">
+          <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-sm font-black text-white shadow-sm transition group-hover:scale-105">
+            ن
+          </span>
+          <span className="flex flex-col leading-none">
+            <span className="text-lg font-black tracking-tight text-ink">نارم</span>
+            <span className="mt-1 hidden text-[10px] font-medium text-muted lg:block">
+              یادگیری بازی‌وار طراحی سیستم
+            </span>
           </span>
         </Link>
 
-        <nav className="flex items-center gap-1 text-sm">
-          <Link
-            href="/courses"
-            className="rounded-lg px-3 py-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-          >
-            دوره‌ها
-          </Link>
-          <Link
-            href="/dashboard"
-            className="rounded-lg px-3 py-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-          >
-            پیشرفت من
-          </Link>
-        </nav>
+        <MainNav />
 
-        <div className="ms-auto flex flex-wrap items-center justify-end gap-3">
-          <XpBar xp={user.xp} level={user.level} />
-          <div className="min-w-0 text-end">
-            <p className="truncate text-sm font-semibold text-slate-800">
-              {user.name ?? "یادگیرنده"}
-            </p>
-            <p className="truncate text-[11px] text-slate-500" dir="ltr">
-              {user.email}
-            </p>
+        <div className="ms-auto flex items-center gap-1.5">
+          <div className="hidden lg:block">
+            <XpBar xp={user.xp} level={user.level} />
           </div>
-          <form action={logoutAction}>
-            <button
-              type="submit"
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
-            >
-              خروج
-            </button>
-          </form>
+          <ThemeToggle />
+          <AccountMenu user={user} />
         </div>
       </div>
     </header>
