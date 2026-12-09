@@ -63,6 +63,14 @@ test("register, complete a lesson, keep XP and sign out", async ({ page }) => {
   await page.reload();
   await expect(page.locator("header").getByText(`${totalXp} XP`)).toBeVisible();
 
+  // The dashboard reads the same persisted rows and shows the completed lesson.
+  await page.getByRole("link", { name: "پیشرفت من" }).click();
+  await expect(
+    page.getByRole("heading", { name: /اینجا مسیرت را می‌بینی/ }),
+  ).toBeVisible();
+  await expect(page.getByText("درس کامل‌شده", { exact: true })).toBeVisible();
+  await expect(page.getByText("مقیاس‌پذیری (Scalability)").first()).toBeVisible();
+
   await page.getByRole("button", { name: "خروج" }).click();
   await expect(page).toHaveURL("/");
 

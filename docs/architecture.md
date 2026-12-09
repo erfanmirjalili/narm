@@ -10,6 +10,8 @@ src/
 ├─ app/                     رابط (App Router)
 │  ├─ (auth)/               login و register — بدون هدر اپ
 │  ├─ (app)/                صفحه‌های محافظت‌شده + layout با هدر و XP
+│  │  ├─ courses/           فهرست، جزئیات و درس
+│  │  └─ dashboard/         آمار، دوره‌های من، فعالیت اخیر
 │  ├─ api/health/           liveness + دیتابیس
 │  ├─ api/auth/[...]        هندلر Auth.js
 │  └─ api/lessons/[id]/     POST پاسخ کوییز
@@ -96,7 +98,7 @@ Sprint 3–4 اضافه می‌شود؛ زیرساخت نقش از الان هس
 |---|---|---|
 | واحد دامنه | Vitest | XP، سطح، نمره‌دهی، نرمال‌سازی پاسخ فارسی، throttle، Zod |
 | یکپارچه | Vitest + PostgreSQL | تراکنش attempt، برابری `SUM(XpEvent)=User.xp`، idempotency، سقف روزانه |
-| E2E | Playwright | ثبت‌نام → درس → کوییز → XP بعد از reload؛ محافظت مسیر؛ خطای ورود |
+| E2E | Playwright | ثبت‌نام → درس → کوییز → XP پایدار و داشبورد؛ محافظت مسیر؛ خطای ورود؛ ۳۲۰px |
 
 `npm test` تست‌های یکپارچه را در صورت نبود `DATABASE_URL` رد می‌کند؛ CI همیشه
 دیتابیس دارد.

@@ -17,6 +17,7 @@
 - [x] endpoint سلامت `/api/health`
 - [x] احراز هویت Credentials + نقش‌ها + محافظت مسیرها
 - [x] صفحه‌های دوره/درس + کوییز با نمره‌دهی سمت سرور
+- [x] داشبورد پیشرفت + نمایش درصد پیشرفت در فهرست دوره‌ها
 - [x] XP به‌صورت دفتر رویداد + سطح + سقف روزانه + idempotency
 - [x] حالت‌های loading / empty / error / not-found
 - [x] تست واحد، یکپارچه (PostgreSQL) و E2E (Playwright)
@@ -128,7 +129,8 @@ npm run dev
 |---|---|---|
 | `/` | عمومی | معرفی + CTA |
 | `/register`, `/login` | عمومی | ثبت‌نام و ورود |
-| `/courses` | نیازمند ورود | فهرست دوره‌ها |
+| `/courses` | نیازمند ورود | فهرست دوره‌ها + پیشرفت هر دوره |
+| `/dashboard` | نیازمند ورود | آمار، دوره‌های من و فعالیت اخیر |
 | `/courses/[slug]` | نیازمند ورود | جزئیات و ثبت‌نام دوره |
 | `/courses/[slug]/lessons/[lessonSlug]` | نیازمند ورود | درس + کوییز |
 | `POST /api/lessons/[id]/attempt` | نیازمند ورود | نمره‌دهی و XP |
@@ -193,7 +195,7 @@ Narm_project/
 │   └── src/
 │       ├── app/
 │       │   ├── (auth)/        # login, register
-│       │   ├── (app)/         # صفحه‌های محافظت‌شده
+│       │   ├── (app)/         # صفحه‌های محافظت‌شده (courses, dashboard, …)
 │       │   ├── api/           # health, auth, attempt
 │       │   └── page.tsx
 │       ├── components/        # UI و فرم کوییز

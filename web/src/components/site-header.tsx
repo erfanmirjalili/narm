@@ -21,6 +21,12 @@ export function SiteHeader({ user }: { user: CurrentUser }) {
           >
             دوره‌ها
           </Link>
+          <Link
+            href="/dashboard"
+            className="rounded-lg px-3 py-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+          >
+            پیشرفت من
+          </Link>
         </nav>
 
         <div className="ms-auto flex flex-wrap items-center justify-end gap-3">

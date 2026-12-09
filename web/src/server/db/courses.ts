@@ -6,9 +6,10 @@ export type CourseSummary = {
   title: string;
   description: string | null;
   lessonCount: number;
+  completedCount: number;
 };
 
-export async function listPublishedCourses(): Promise<CourseSummary[]> {
+export async function listPublishedCourses(userId: string): Promise<CourseSummary[]> {
   const courses = await prisma.course.findMany({
     where: { published: true },
     orderBy: { createdAt: "asc" },
@@ -16,15 +17,27 @@ export async function listPublishedCourses(): Promise<CourseSummary[]> {
       slug: true,
       title: true,
       description: true,
-      _count: { select: { lessons: true } },
+      lessons: { select: { id: true } },
     },
   });
+
+  const completedRows = await prisma.lessonAttempt.findMany({
+    where: {
+      userId,
+      completedAt: { not: null },
+      lesson: { course: { published: true } },
+    },
+    distinct: ["lessonId"],
+    select: { lessonId: true },
+  });
+  const completedLessonIds = new Set(completedRows.map((row) => row.lessonId));
 
   return courses.map((course) => ({
     slug: course.slug,
     title: course.title,
     description: course.description,
-    lessonCount: course._count.lessons,
+    lessonCount: course.lessons.length,
+    completedCount: course.lessons.filter((lesson) => completedLessonIds.has(lesson.id)).length,
   }));
 }
 
