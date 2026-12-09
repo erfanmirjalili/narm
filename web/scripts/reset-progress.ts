@@ -18,14 +18,26 @@ async function resetAll() {
   const result = await prisma.$transaction(async (tx) => {
     const attempts = await tx.lessonAttempt.deleteMany();
     const events = await tx.xpEvent.deleteMany();
+    const days = await tx.streakDay.deleteMany();
     const users = await tx.user.updateMany({
-      data: { xp: 0, level: 1 },
+      data: {
+        xp: 0,
+        level: 1,
+        currentStreak: 0,
+        longestStreak: 0,
+        lastActiveDay: null,
+      },
     });
-    return { attempts: attempts.count, events: events.count, users: users.count };
+    return {
+      attempts: attempts.count,
+      events: events.count,
+      days: days.count,
+      users: users.count,
+    };
   });
 
   console.log(
-    `Reset ${result.users} user(s): removed ${result.attempts} attempt(s) and ${result.events} XP event(s).`,
+    `Reset ${result.users} user(s): removed ${result.attempts} attempt(s), ${result.events} XP event(s) and ${result.days} streak day(s).`,
   );
 }
 
@@ -46,15 +58,22 @@ async function resetOne(email: string) {
       where: { userId: user.id },
     });
     const events = await tx.xpEvent.deleteMany({ where: { userId: user.id } });
+    const days = await tx.streakDay.deleteMany({ where: { userId: user.id } });
     await tx.user.update({
       where: { id: user.id },
-      data: { xp: 0, level: 1 },
+      data: {
+        xp: 0,
+        level: 1,
+        currentStreak: 0,
+        longestStreak: 0,
+        lastActiveDay: null,
+      },
     });
-    return { attempts: attempts.count, events: events.count };
+    return { attempts: attempts.count, events: events.count, days: days.count };
   });
 
   console.log(
-    `Reset ${user.name ?? user.email} (${user.email}): ${user.xp} XP -> 0, removed ${result.attempts} attempt(s) and ${result.events} XP event(s).`,
+    `Reset ${user.name ?? user.email} (${user.email}): ${user.xp} XP -> 0, removed ${result.attempts} attempt(s), ${result.events} XP event(s) and ${result.days} streak day(s).`,
   );
 }
 

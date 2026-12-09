@@ -38,6 +38,14 @@ type AttemptResult = {
     previousBest: number;
     best: number;
     improved: boolean;
+    daily: {
+      awarded: number;
+      activity: number;
+      streakBonus: number;
+      goal: number;
+      streak: number;
+      goalCompleted: boolean;
+    };
   };
 };
 
@@ -237,6 +245,31 @@ export function QuizForm({
               ) : null}
             </div>
           </div>
+
+          {result.xp.daily.awarded > 0 || result.xp.daily.streak > 0 ? (
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
+              {result.xp.daily.activity > 0 ? (
+                <span className="rounded-full bg-surface-2 px-2.5 py-1 font-semibold text-ink-soft">
+                  شروع فعالیت روز +{result.xp.daily.activity} XP
+                </span>
+              ) : null}
+              {result.xp.daily.streakBonus > 0 ? (
+                <span className="rounded-full bg-warn-soft px-2.5 py-1 font-semibold text-warn-ink">
+                  ۷ روز پیوسته! +{result.xp.daily.streakBonus} XP
+                </span>
+              ) : null}
+              {result.xp.daily.goal > 0 ? (
+                <span className="rounded-full bg-accent-soft px-2.5 py-1 font-semibold text-accent-ink">
+                  هدف روزانه +{result.xp.daily.goal} XP
+                </span>
+              ) : null}
+              {result.xp.daily.streak > 0 ? (
+                <span className="rounded-full border border-line bg-surface px-2.5 py-1 font-semibold text-warn-ink">
+                  🔥 {result.xp.daily.streak} روز پیاپی
+                </span>
+              ) : null}
+            </div>
+          ) : null}
 
           {result.xp.capped && result.xp.awarded > 0 ? (
             <p className="mt-3 text-xs text-warn-ink">

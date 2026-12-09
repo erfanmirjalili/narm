@@ -19,6 +19,8 @@ const ids = {
   cappedUserId: "",
   improvementUserId: "",
   variantUserId: "",
+  streakUserId: "",
+  milestoneUserId: "",
   courseId: "",
   lessonId: "",
   secondLessonId: "",
@@ -74,10 +76,26 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
       },
       select: { id: true },
     });
+    const streakUser = await prisma.user.create({
+      data: {
+        email: `attempt-streak-${suffix}@narm.test`,
+        name: "Streak Learner",
+      },
+      select: { id: true },
+    });
+    const milestoneUser = await prisma.user.create({
+      data: {
+        email: `attempt-milestone-${suffix}@narm.test`,
+        name: "Milestone Learner",
+      },
+      select: { id: true },
+    });
     ids.userId = user.id;
     ids.cappedUserId = cappedUser.id;
     ids.improvementUserId = improvementUser.id;
     ids.variantUserId = variantUser.id;
+    ids.streakUserId = streakUser.id;
+    ids.milestoneUserId = milestoneUser.id;
 
     const course = await prisma.course.create({
       data: {
@@ -238,6 +256,8 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
             `attempt-cap-${suffix}@narm.test`,
             `attempt-improve-${suffix}@narm.test`,
             `attempt-variant-${suffix}@narm.test`,
+            `attempt-streak-${suffix}@narm.test`,
+            `attempt-milestone-${suffix}@narm.test`,
           ],
         },
       },
@@ -246,7 +266,7 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
     await prisma.$disconnect();
   });
 
-  it("awards lesson, per-answer and perfect XP on first completion", async () => {
+  it("awards lesson, per-answer, perfect and daily XP on first completion", async () => {
     const result = await submitAttempt({
       userId: ids.userId,
       lessonId: ids.lessonId,
@@ -256,23 +276,35 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
     expect(result.score).toBe(2);
     expect(result.maxScore).toBe(2);
     expect(result.duplicate).toBe(false);
-    expect(result.xp.awarded).toBe(30); // 10 lesson + 2*5 answers + 10 perfect
+    // 10 lesson + 2*5 answers + 10 perfect + 10 first activity + 20 daily goal
+    expect(result.xp.awarded).toBe(60);
+    expect(result.xp.raw).toBe(60);
     expect(result.xp.level).toBe(1);
+    expect(result.xp.daily).toMatchObject({
+      awarded: 30,
+      activity: 10,
+      streakBonus: 0,
+      goal: 20,
+      streak: 1,
+      goalCompleted: true,
+    });
 
     const user = await prisma.user.findUniqueOrThrow({
       where: { id: ids.userId },
-      select: { xp: true, level: true },
+      select: { xp: true, level: true, currentStreak: true, longestStreak: true },
     });
     const sum = await prisma.xpEvent.aggregate({
       where: { userId: ids.userId },
       _sum: { amount: true },
     });
 
-    expect(user.xp).toBe(30);
+    expect(user.xp).toBe(60);
+    expect(user.currentStreak).toBe(1);
+    expect(user.longestStreak).toBe(1);
     expect(sum._sum.amount).toBe(user.xp);
   });
 
-  it("returns the original result when the same key is retried", async () => {
+  it("returns the original quiz result when the same key is retried", async () => {
     const replay = await submitAttempt({
       userId: ids.userId,
       lessonId: ids.lessonId,
@@ -281,10 +313,12 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
 
     expect(replay.duplicate).toBe(true);
     expect(replay.score).toBe(2);
+    // Retries never pay daily bonuses again; this is the original quiz award.
     expect(replay.xp.awarded).toBe(30);
+    expect(replay.xp.daily.awarded).toBe(0);
 
     const eventCount = await prisma.xpEvent.count({ where: { userId: ids.userId } });
-    expect(eventCount).toBe(1);
+    expect(eventCount).toBe(3); // lesson + daily activity + daily goal
   });
 
   it("never pays twice for repeating a completed lesson", async () => {
@@ -297,12 +331,14 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
     expect(repeat.duplicate).toBe(false);
     expect(repeat.score).toBe(2);
     expect(repeat.xp.awarded).toBe(0);
+    expect(repeat.xp.daily.awarded).toBe(0);
 
     const user = await prisma.user.findUniqueOrThrow({
       where: { id: ids.userId },
-      select: { xp: true },
+      select: { xp: true, currentStreak: true },
     });
-    expect(user.xp).toBe(30);
+    expect(user.xp).toBe(60);
+    expect(user.currentStreak).toBe(1);
   });
 
   it("lets a learner recover XP by improving after a zero-score attempt", async () => {
@@ -315,7 +351,7 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
       },
     });
     expect(first.score).toBe(0);
-    expect(first.xp.awarded).toBe(10); // first completion, no correct answers
+    expect(first.xp.awarded).toBe(40); // 10 first completion + 10 activity + 20 goal
 
     const second = await submitAttempt({
       userId: ids.improvementUserId,
@@ -367,7 +403,7 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
       _sum: { amount: true },
     });
 
-    expect(user.xp).toBe(30);
+    expect(user.xp).toBe(60);
     expect(sum._sum.amount).toBe(user.xp);
   });
 
@@ -391,7 +427,7 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
     expect(result.variant).toBe(2);
     expect(result.score).toBe(2);
     expect(result.maxScore).toBe(2);
-    expect(result.xp.awarded).toBe(30);
+    expect(result.xp.awarded).toBe(60);
 
     const stored = await prisma.lessonAttempt.findFirstOrThrow({
       where: { userId: ids.variantUserId },
@@ -446,9 +482,102 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
       payload: { idempotencyKey: `cap-${suffix}`, answers: answersForBothQuestions() },
     });
 
-    expect(result.xp.raw).toBe(30);
+    expect(result.xp.raw).toBe(60); // 30 quiz + 10 activity + 20 goal
     expect(result.xp.awarded).toBe(0);
     expect(result.xp.capped).toBe(true);
+  });
+
+  it("counts one streak day per local day and pays the daily bonus once", async () => {
+    const dayOne = new Date("2026-01-05T08:30:00.000Z"); // 12:00 in Tehran
+    const first = await submitAttempt({
+      userId: ids.streakUserId,
+      lessonId: ids.lessonId,
+      payload: { idempotencyKey: `streak-1-${suffix}`, answers: answersForBothQuestions() },
+      now: dayOne,
+    });
+    expect(first.xp.awarded).toBe(60);
+    expect(first.xp.daily).toMatchObject({ activity: 10, goal: 20, streak: 1 });
+
+    const sameDay = await submitAttempt({
+      userId: ids.streakUserId,
+      lessonId: ids.lessonId,
+      payload: {
+        idempotencyKey: `streak-1b-${suffix}`,
+        answers: answersForBothQuestions(),
+      },
+      // 23:00 in Tehran, still the same local day.
+      now: new Date("2026-01-05T19:30:00.000Z"),
+    });
+    expect(sameDay.xp.awarded).toBe(0);
+    expect(sameDay.xp.daily.streak).toBe(1);
+
+    const dayTwo = await submitAttempt({
+      userId: ids.streakUserId,
+      lessonId: ids.lessonId,
+      payload: { idempotencyKey: `streak-2-${suffix}`, answers: answersForBothQuestions() },
+      now: new Date("2026-01-06T08:30:00.000Z"),
+    });
+    // The quiz is already perfected, so only the daily habit rewards remain.
+    expect(dayTwo.xp.awarded).toBe(30);
+    expect(dayTwo.xp.daily).toMatchObject({
+      activity: 10,
+      streakBonus: 0,
+      goal: 20,
+      streak: 2,
+    });
+
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { id: ids.streakUserId },
+      select: { xp: true, currentStreak: true, longestStreak: true },
+    });
+    expect(user.xp).toBe(90);
+    expect(user.currentStreak).toBe(2);
+    expect(user.longestStreak).toBe(2);
+  });
+
+  it("pays the seven-day milestone once and restarts after a gap", async () => {
+    const start = new Date("2026-02-01T08:30:00.000Z");
+    const dayMs = 24 * 60 * 60 * 1000;
+
+    let last = null;
+    for (let index = 0; index < 7; index += 1) {
+      last = await submitAttempt({
+        userId: ids.milestoneUserId,
+        lessonId: ids.lessonId,
+        payload: {
+          idempotencyKey: `milestone-${index}-${suffix}`,
+          answers: answersForBothQuestions(),
+        },
+        now: new Date(start.getTime() + index * dayMs),
+      });
+    }
+
+    expect(last!.xp.daily.streak).toBe(7);
+    expect(last!.xp.daily.streakBonus).toBe(50);
+    expect(last!.xp.awarded).toBe(80); // 10 activity + 50 milestone + 20 goal
+    expect(last!.xp.total).toBe(290);
+
+    const milestones = await prisma.xpEvent.count({
+      where: { userId: ids.milestoneUserId, reason: "streak_milestone" },
+    });
+    expect(milestones).toBe(1);
+
+    const afterGap = await submitAttempt({
+      userId: ids.milestoneUserId,
+      lessonId: ids.lessonId,
+      payload: { idempotencyKey: `gap-${suffix}`, answers: answersForBothQuestions() },
+      now: new Date(start.getTime() + 10 * dayMs),
+    });
+
+    expect(afterGap.xp.daily.streak).toBe(1);
+    expect(afterGap.xp.daily.streakBonus).toBe(0);
+
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { id: ids.milestoneUserId },
+      select: { currentStreak: true, longestStreak: true },
+    });
+    expect(user.currentStreak).toBe(1);
+    expect(user.longestStreak).toBe(7);
   });
 
   it("rejects an answer for a question that is not in the lesson", async () => {

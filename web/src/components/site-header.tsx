@@ -24,6 +24,15 @@ export function SiteHeader({ user }: { user: CurrentUser }) {
         <MainNav />
 
         <div className="ms-auto flex items-center gap-1.5">
+          {user.streak > 0 ? (
+            <span
+              title={`${user.streak} روز پیاپی`}
+              className="hidden items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-bold text-warn-ink sm:inline-flex"
+            >
+              <span aria-hidden="true">🔥</span>
+              {user.streak}
+            </span>
+          ) : null}
           <div className="hidden lg:block">
             <XpBar xp={user.xp} level={user.level} />
           </div>

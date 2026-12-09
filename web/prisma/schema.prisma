@@ -31,12 +31,42 @@ model User {
   role         Role     @default(LEARNER)
   xp           Int      @default(0)
   level        Int      @default(1)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  // Streak counters are only ever written by the server-side attempt
+  // transaction. `lastActiveDay` is the local (Asia/Tehran) calendar day of the
+  // most recent counted activity.
+  currentStreak Int       @default(0)
+  longestStreak Int       @default(0)
+  lastActiveDay DateTime? @db.Date
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   enrollments Enrollment[]
   attempts    LessonAttempt[]
   xpEvents    XpEvent[]
+  streakDays  StreakDay[]
+}
+
+/// One row per learner per local day. It is the idempotency key for daily
+/// rewards: the first activity of a day writes the row, later attempts update
+/// its counters instead of paying the activity bonus again.
+model StreakDay {
+  id     String   @id @default(cuid())
+  userId String
+  /// Local calendar day as a UTC-midnight DATE.
+  day    DateTime @db.Date
+
+  lessonsCompleted Int     @default(0)
+  correctAnswers   Int     @default(0)
+  totalAnswers     Int     @default(0)
+  /// True once the daily-goal bonus for this day has been paid.
+  goalAwarded      Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
 }
 
 model Course {

@@ -94,6 +94,11 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
             <p className="mt-1.5 text-[11px] text-muted">
               {Math.max(0, nextLevelXp - user.xp)} XP تا سطح {user.level + 1}
             </p>
+            {user.streak > 0 ? (
+              <p className="mt-1 text-[11px] font-semibold text-warn-ink">
+                🔥 {user.streak} روز پیاپی
+              </p>
+            ) : null}
           </div>
 
           <div className="p-1.5">

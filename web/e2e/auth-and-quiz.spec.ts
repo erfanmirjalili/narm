@@ -59,6 +59,12 @@ test("register, complete a lesson, keep XP and sign out", async ({ page }) => {
   expect(totalMatch).not.toBeNull();
   const totalXp = totalMatch![1];
 
+  // The same response also reports the daily habit rewards.
+  const resultCard = page.locator("section[aria-live='polite']");
+  await expect(resultCard.getByText(/شروع فعالیت روز/)).toBeVisible();
+  await expect(resultCard.getByText(/هدف روزانه/)).toBeVisible();
+  await expect(resultCard.getByText(/1 روز پیاپی/)).toBeVisible();
+
   // The XP total survives a full reload (it lives in PostgreSQL, not state).
   await page.reload();
   await expect(
@@ -72,6 +78,8 @@ test("register, complete a lesson, keep XP and sign out", async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByText("درس کامل‌شده", { exact: true })).toBeVisible();
   await expect(page.getByText("مقیاس‌پذیری (Scalability)").first()).toBeVisible();
+  await expect(page.getByText("عادت روزانه", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 روز", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "منوی حساب کاربری" }).click();
   await page.getByRole("button", { name: "خروج از حساب" }).click();

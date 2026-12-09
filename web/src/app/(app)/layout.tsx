@@ -25,7 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {children}
       </main>
       <footer className="border-t border-line py-6 text-center text-xs text-muted">
-        نارم · پروژهٔ ۵ تحلیل و طراحی سیستم‌ها · دانشگاه شیراز
+        نارم · یادگیری بازی‌وار طراحی سیستم
       </footer>
     </div>
   );

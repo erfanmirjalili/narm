@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ComponentType } from "react";
 import { requireUser } from "@/server/auth/guards";
 import { getDashboardData } from "@/server/db/dashboard";
+import { getDailyStatus } from "@/server/db/daily";
 import { xpForLevel, xpIntoLevel, xpToNextLevel } from "@/domain/gamification/rules";
 import { ProgressBar } from "@/components/progress-bar";
 import {
@@ -47,7 +48,10 @@ function StatCard({
 
 export default async function DashboardPage() {
   const user = await requireUser("/dashboard");
-  const data = await getDashboardData(user.id);
+  const [data, daily] = await Promise.all([
+    getDashboardData(user.id),
+    getDailyStatus(user.id),
+  ]);
 
   const currentLevelXp = xpForLevel(user.level);
   const levelSpan = Math.max(1, xpToNextLevel(user.xp));
@@ -56,6 +60,13 @@ export default async function DashboardPage() {
     Math.round((xpIntoLevel(user.xp) / levelSpan) * 100),
   );
   const remaining = Math.max(0, xpForLevel(user.level + 1) - user.xp);
+  const goalPercent = daily.goalReached
+    ? 100
+    : Math.min(100, Math.round((daily.answersToday / daily.goalAnswers) * 100));
+  const dailyXpPercent = Math.min(
+    100,
+    Math.round((daily.xpToday / daily.dailyCap) * 100),
+  );
 
   return (
     <div className="space-y-8">
@@ -158,6 +169,85 @@ export default async function DashboardPage() {
             hint={`${remaining} XP تا سطح بعد`}
             icon={BoltIcon}
           />
+        </div>
+      </section>
+
+      <section aria-labelledby="daily-habits" className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="daily-habits" className="text-lg font-bold text-ink">
+            عادت روزانه
+          </h2>
+          <span className="text-xs text-muted">
+            {daily.xpToday} از {daily.dailyCap} XP امروز
+          </span>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-muted">استریک</p>
+              <span className="text-xl" aria-hidden="true">
+                🔥
+              </span>
+            </div>
+            <p className="mt-2 text-2xl font-black text-ink">{daily.streak} روز</p>
+            <p className="mt-1 text-[11px] leading-5 text-muted">
+              {daily.activeToday
+                ? "امروز ثبت شد؛ فردا هم برگرد."
+                : daily.streak > 0
+                  ? "با یک کوییز امروز، استریک را حفظ کن."
+                  : "با اولین کوییز، استریک را شروع کن."}
+            </p>
+            <p className="mt-1 text-[11px] text-muted">
+              بهترین رکورد: {daily.longestStreak} روز
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-muted">هدف امروز</p>
+              <span className="text-xl" aria-hidden="true">
+                🎯
+              </span>
+            </div>
+            <p className="mt-2 text-2xl font-black text-ink">
+              {daily.goalReached
+                ? "انجام شد ✓"
+                : `${daily.answersToday} از ${daily.goalAnswers} پاسخ`}
+            </p>
+            <ProgressBar
+              value={goalPercent}
+              label="پیشرفت هدف روزانه"
+              size="sm"
+              className="mt-2"
+            />
+            <p className="mt-1.5 text-[11px] leading-5 text-muted">
+              {daily.goalReached
+                ? daily.goalAwarded
+                  ? "پاداش ۲۰ XP پرداخت شد."
+                  : "هدف انجام شد؛ سقف XP امروز اجازهٔ پرداخت نداد."
+                : "یک درس کامل کن یا ۵ پاسخ بده؛ درست یا غلط."}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-muted">XP امروز</p>
+              <span className="text-xl" aria-hidden="true">
+                ⚡
+              </span>
+            </div>
+            <p className="mt-2 text-2xl font-black text-ink">{daily.xpToday}</p>
+            <ProgressBar
+              value={dailyXpPercent}
+              label="XP امروز نسبت به سقف روزانه"
+              size="sm"
+              className="mt-2"
+            />
+            <p className="mt-1.5 text-[11px] leading-5 text-muted">
+              سقف روزانه {daily.dailyCap} XP؛ فردا از صفر شروع می‌شود.
+            </p>
+          </div>
         </div>
       </section>
 

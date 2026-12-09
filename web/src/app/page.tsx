@@ -285,7 +285,7 @@ export default async function Home() {
         </section>
 
         <footer className="mt-12 flex flex-col items-center gap-2 border-t border-line pt-8 text-center text-xs text-muted">
-          <p>پروژهٔ ۵ · تحلیل و طراحی سیستم‌ها · دانشگاه شیراز</p>
+          <p>نارم · یادگیری بازی‌وار طراحی سیستم</p>
           <p>پارسا عابدی · عرفان میرجعفری</p>
           {!user ? (
             <p className="mt-2 rounded-full bg-surface-2 px-3 py-1 text-[11px]">

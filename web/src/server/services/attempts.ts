@@ -7,6 +7,8 @@ import {
   levelFromXp,
   quizXp,
 } from "@/domain/gamification/rules";
+import { dailyRewardXp } from "@/domain/gamification/daily";
+import { addDays, localDayKey, localDayStart } from "@/domain/local-day";
 import type { AttemptPayload } from "@/domain/validation/attempt";
 
 export class AttemptError extends Error {
@@ -29,6 +31,18 @@ export type AttemptAnswerView = {
   explanation: string | null;
 };
 
+export type DailyXpView = {
+  /** Daily bonus XP included in `awarded` by this attempt. */
+  awarded: number;
+  activity: number;
+  streakBonus: number;
+  goal: number;
+  /** Streak value after this activity. */
+  streak: number;
+  /** True when the daily-goal bonus was paid by this attempt. */
+  goalCompleted: boolean;
+};
+
 export type AttemptResponse = {
   score: number;
   maxScore: number;
@@ -49,14 +63,10 @@ export type AttemptResponse = {
     best: number;
     /** True when this attempt beat the previous best score. */
     improved: boolean;
+    /** Streak and daily-habit bonuses paid by this attempt. */
+    daily: DailyXpView;
   };
 };
-
-function startOfUtcDay(now: Date): Date {
-  return new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-  );
-}
 
 type LessonWithKey = {
   id: string;
@@ -175,7 +185,7 @@ async function findExistingAttempt(
 
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
-    select: { xp: true, level: true },
+    select: { xp: true, level: true, currentStreak: true },
   });
 
   const awarded = await prisma.xpEvent.aggregate({
@@ -223,6 +233,14 @@ async function findExistingAttempt(
       previousBest: bestScore,
       best: bestScore,
       improved: false,
+      daily: {
+        awarded: 0,
+        activity: 0,
+        streakBonus: 0,
+        goal: 0,
+        streak: user.currentStreak,
+        goalCompleted: false,
+      },
     },
   };
 }
@@ -252,7 +270,13 @@ export async function submitAttempt(input: {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { xp: true, level: true },
+    select: {
+      xp: true,
+      level: true,
+      currentStreak: true,
+      longestStreak: true,
+      lastActiveDay: true,
+    },
   });
   if (!user) throw new AttemptError("forbidden", "حساب کاربری پیدا نشد.");
 
@@ -271,17 +295,22 @@ export async function submitAttempt(input: {
   });
   const previousBestCorrect = previousBest._max.score ?? 0;
 
+  // Streaks and the daily cap follow the local (Asia/Tehran) calendar day.
+  const today = localDayStart(now);
+  const todayKey = localDayKey(now);
+
   const dailyXp = await prisma.xpEvent.aggregate({
-    where: { userId, createdAt: { gte: startOfUtcDay(now) } },
+    where: { userId, createdAt: { gte: today, lt: addDays(today, 1) } },
     _sum: { amount: true },
   });
+  const dailyXpBefore = dailyXp._sum.amount ?? 0;
 
   const xpResult = quizXp({
     correct: scored.score,
     total: scored.maxScore,
     alreadyCompleted: previousBest._max.score !== null,
     previousBestCorrect,
-    dailyXpSoFar: dailyXp._sum.amount ?? 0,
+    dailyXpSoFar: dailyXpBefore,
   });
 
   const perAnswerById = new Map(scored.perAnswer.map((answer) => [answer.questionId, answer]));
@@ -309,9 +338,6 @@ export async function submitAttempt(input: {
         select: { id: true },
       });
 
-      let totalXp = user.xp;
-      let level = user.level;
-
       if (xpResult.awarded > 0) {
         await tx.xpEvent.create({
           data: {
@@ -319,14 +345,102 @@ export async function submitAttempt(input: {
             amount: xpResult.awarded,
             reason: XP_REASONS.lessonCompleted,
             sourceId: attempt.id,
+            createdAt: now,
           },
         });
+      }
 
-        totalXp = user.xp + xpResult.awarded;
-        level = levelFromXp(totalXp);
+      // `createMany` + skipDuplicates is the idempotent "first activity today"
+      // check. Two concurrent first attempts cannot both win the insert.
+      const createdDay = await tx.streakDay.createMany({
+        data: [
+          {
+            userId,
+            day: today,
+            lessonsCompleted: 1,
+            correctAnswers: scored.score,
+            totalAnswers: scored.maxScore,
+          },
+        ],
+        skipDuplicates: true,
+      });
+      const firstActivityToday = createdDay.count === 1;
+
+      if (!firstActivityToday) {
+        await tx.streakDay.update({
+          where: { userId_day: { userId, day: today } },
+          data: {
+            lessonsCompleted: { increment: 1 },
+            correctAnswers: { increment: scored.score },
+            totalAnswers: { increment: scored.maxScore },
+          },
+        });
+      }
+
+      const dayRow = await tx.streakDay.findUniqueOrThrow({
+        where: { userId_day: { userId, day: today } },
+        select: {
+          lessonsCompleted: true,
+          totalAnswers: true,
+          goalAwarded: true,
+        },
+      });
+
+      const daily = dailyRewardXp({
+        firstActivityToday,
+        lastActiveDay: user.lastActiveDay,
+        today,
+        currentStreak: user.currentStreak,
+        lessonsToday: dayRow.lessonsCompleted,
+        answersToday: dayRow.totalAnswers,
+        goalAwarded: dayRow.goalAwarded,
+        dailyXpSoFar: dailyXpBefore + xpResult.awarded,
+      });
+
+      const dailyEvents = [
+        { reason: XP_REASONS.dailyActivity, amount: daily.activityXp },
+        { reason: XP_REASONS.streakMilestone, amount: daily.streakBonusXp },
+        { reason: XP_REASONS.dailyGoal, amount: daily.goalXp },
+      ];
+      for (const event of dailyEvents) {
+        if (event.amount > 0) {
+          await tx.xpEvent.create({
+            data: {
+              userId,
+              amount: event.amount,
+              reason: event.reason,
+              sourceId: todayKey,
+              createdAt: now,
+            },
+          });
+        }
+      }
+
+      if (daily.goalPaid) {
+        await tx.streakDay.update({
+          where: { userId_day: { userId, day: today } },
+          data: { goalAwarded: true },
+        });
+      }
+
+      const totalAwarded = xpResult.awarded + daily.awarded;
+      const totalXp = user.xp + totalAwarded;
+      const level = levelFromXp(totalXp);
+
+      if (firstActivityToday || totalAwarded > 0) {
         await tx.user.update({
           where: { id: userId },
-          data: { xp: totalXp, level },
+          data: {
+            xp: totalXp,
+            level,
+            ...(firstActivityToday
+              ? {
+                  currentStreak: daily.streak,
+                  longestStreak: Math.max(user.longestStreak, daily.streak),
+                  lastActiveDay: today,
+                }
+              : {}),
+          },
         });
       }
 
@@ -336,7 +450,7 @@ export async function submitAttempt(input: {
         update: {},
       });
 
-      return { totalXp, level, attemptId: attempt.id };
+      return { totalXp, level, attemptId: attempt.id, daily };
     });
 
     return {
@@ -355,15 +469,23 @@ export async function submitAttempt(input: {
         })),
       ),
       xp: {
-        awarded: xpResult.awarded,
-        raw: xpResult.raw,
-        capped: xpResult.capped,
+        awarded: xpResult.awarded + outcome.daily.awarded,
+        raw: xpResult.raw + outcome.daily.raw,
+        capped: xpResult.capped || outcome.daily.capped,
         total: outcome.totalXp,
         level: outcome.level,
         levelUp: outcome.level > user.level,
         previousBest: previousBestCorrect,
         best: Math.max(previousBestCorrect, scored.score),
         improved: scored.score > previousBestCorrect,
+        daily: {
+          awarded: outcome.daily.awarded,
+          activity: outcome.daily.activityXp,
+          streakBonus: outcome.daily.streakBonusXp,
+          goal: outcome.daily.goalXp,
+          streak: outcome.daily.streak,
+          goalCompleted: outcome.daily.goalPaid,
+        },
       },
     };
   } catch (error) {

@@ -52,7 +52,7 @@ export function AuthShell({
           <div className="relative flex h-full flex-col justify-between gap-8">
             <div>
               <p className="text-xs font-semibold tracking-widest text-indigo-300">
-                پروژهٔ ۵ · تحلیل و طراحی سیستم
+                نارم · یادگیری بازی‌وار
               </p>
               <h2 className="mt-4 text-3xl font-black leading-snug">
                 طراحی سیستم را

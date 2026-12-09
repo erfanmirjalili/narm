@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import type { Role } from "@prisma/client";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { displayStreak } from "@/domain/gamification/daily";
+import { localDayStart } from "@/domain/local-day";
 import { safeReturnTo } from "./redirects";
 
 export type CurrentUser = {
@@ -12,6 +14,8 @@ export type CurrentUser = {
   role: Role;
   xp: number;
   level: number;
+  /** Streak that is still alive today; 0 when it was broken. */
+  streak: number;
 };
 
 /**
@@ -33,10 +37,23 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
       role: true,
       xp: true,
       level: true,
+      currentStreak: true,
+      lastActiveDay: true,
     },
   });
 
-  return user;
+  if (!user) return null;
+
+  const { currentStreak, lastActiveDay, ...profile } = user;
+
+  return {
+    ...profile,
+    streak: displayStreak({
+      lastActiveDay,
+      today: localDayStart(new Date()),
+      currentStreak,
+    }),
+  };
 }
 
 export async function requireUser(returnTo?: string): Promise<CurrentUser> {
