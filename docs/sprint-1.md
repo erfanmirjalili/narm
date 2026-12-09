@@ -1,0 +1,145 @@
+# Sprint 1 — هستهٔ یادگیری و XP
+
+**بازه:** آذر ۱۴۰۵ · **وضعیت:** تکمیل‌شده (آمادهٔ دمو و بازبینی)
+**هدف:** یک کاربر واقعی بتواند ثبت‌نام کند، درس بخواند، کوییز بدهد، XP/سطح
+بگیرد و بعد از refresh همان پیشرفت را ببیند.
+
+---
+
+## ۱. محدوده
+
+### داخل محدوده
+
+- ثبت‌نام/ورود/خروج با Credentials، هش bcrypt، کوکی HttpOnly، محافظت مسیرها.
+- نقش‌های `LEARNER` / `TEACHER` / `ADMIN` و guard سمت سرور.
+- فهرست دوره‌ها، جزئیات دوره، ثبت‌نام در دوره، صفحهٔ درس با Markdown.
+- کوییز `SINGLE_CHOICE` / `TRUE_FALSE` / `SHORT_TEXT` با نمره‌دهی سمت سرور.
+- پاسخ کوتاه با تطبیق نرمال‌شده (`acceptedAnswers`) — برچسب «بازخورد خودکار».
+- XP به‌صورت دفتر رویداد، سطح، سقف روزانه، ضدتکرار، idempotency.
+- حالت‌های loading / empty / error / not-found.
+- تست واحد + یکپارچه + E2E، CI، مستندات.
+
+### خارج از محدوده (طبق برنامه)
+
+تعیین سطح، استریک، نشان، کوئست روزانه، دوستان/لیدربورد، تولید کوییز AI، مربی AI،
+مسیر تطبیقی، دستیار نویسندگی، بازخورد AI پاسخ تشریحی، پنل معلم، Study Pet.
+
+---
+
+## ۲. کارهای انجام‌شده
+
+### پیکربندی
+
+- [x] حذف `cacheComponents`/`partialPrefetching` (ADR-011)
+- [x] `AUTH_SECRET` در `.env.example` و `.env`
+- [x] نصب `next-auth@beta`, `bcryptjs`, `server-only`, `react-markdown`, `remark-gfm`
+- [x] شاخهٔ `feat/sprint-1`
+
+### دیتابیس و دامنه
+
+- [x] migration `20261209000000_sprint1_attempt_idempotency`
+  - `Question.acceptedAnswers String[]`
+  - `LessonAttempt.idempotencyKey` + `@@unique([userId, idempotencyKey])`
+  - `XpEvent.sourceId` + `@@unique([userId, reason, sourceId])`
+- [x] `domain/gamification/rules.ts` — تنها منبع اعداد XP/سطح
+- [x] `domain/scoring.ts` — نمره‌دهی خالص + نرمال‌سازی فارسی/عربی/اعداد
+- [x] `domain/validation/{auth,attempt}.ts` — schemaهای Zod
+- [x] `domain/throttle.ts` — محدودیت تلاش ورود
+- [x] حذف `lib/xp.ts` قدیمی و انتقال تست‌ها
+
+### احراز هویت
+
+- [x] `server/auth/password.ts` (bcrypt cost 12)
+- [x] `server/auth/config.ts` (Credentials، JWT، فقط id/role)
+- [x] `app/api/auth/[...nextauth]/route.ts`
+- [x] `server/auth/guards.ts` — خواندن تازهٔ کاربر از دیتابیس
+- [x] `server/auth/redirects.ts` — جلوگیری از open redirect
+- [x] Server Actions: ثبت‌نام، ورود، خروج
+- [x] Throttle تلاش ناموفق (۵ بار / ۱۵ دقیقه، in-memory)
+
+### صفحه‌ها و داده
+
+- [x] `(auth)/login`, `(auth)/register` با پیام خطای فارسی
+- [x] `(app)/layout.tsx` با هدر، XP bar، خروج
+- [x] `/courses` و `/courses/[slug]`
+- [x] `/courses/[slug]/lessons/[lessonSlug]` + Markdown
+- [x] `components/quiz-form.tsx` — انتخاب پاسخ، ارسال، بازخورد، درس بعدی
+- [x] `loading.tsx`, `error.tsx`, `not-found.tsx`
+- [x] صفحهٔ خانه با CTA ورود/ثبت‌نام و معرفی
+
+### ثبت پاسخ و XP
+
+- [x] `POST /api/lessons/[lessonId]/attempt`
+- [x] `server/services/attempts.ts` — تراکنش نمره‌دهی + XP + enrollment
+- [x] idempotency با کلید کلاینت و یکتایی دیتابیس
+- [x] `quizXp` با سقف روزانه ۳۰۰ و پاداش اولین تکمیل
+- [x] پاسخ API شامل نمره، درست/غلط، پاسخ صحیح، توضیح، XP، سطح، `levelUp`
+
+### محتوا و دمو
+
+- [x] چهار درس: مقیاس‌پذیری، تعادل بار، کش، صف پیام
+- [x] یک سؤال `SHORT_TEXT` با چند پاسخ پذیرفته‌شده
+- [x] سه حساب دمو: `learner@narm.dev`, `teacher@narm.dev`, `admin@narm.dev`
+- [x] رمز مشترک دمو: `narm-dev-1405` (فقط توسعه)
+
+### تست و CI
+
+- [x] Vitest: قواعد XP، نمره‌دهی، throttle، redirect، Zod
+- [x] Vitest یکپارچه: تراکنش attempt، برابری `SUM(XpEvent)=User.xp`،
+      idempotency، ضدتکرار، سقف روزانه، درس/سؤال نامعتبر
+- [x] Playwright: محافظت مسیر، خطای ورود، ثبت‌نام → کوییز → XP پایدار، حساب دمو
+- [x] CI: `AUTH_SECRET`, کش مرورگر Playwright، اجرای E2E
+
+---
+
+## ۳. قواعد بازی (Sprint 1)
+
+| قاعده | مقدار | جای تغییر |
+|---|---|---|
+| XP تکمیل درس (بار اول) | ۱۰ | `domain/gamification/rules.ts` |
+| XP هر پاسخ درست | ۵ | همان |
+| پاداش کوییز بی‌غلط (بار اول) | ۱۰ | همان |
+| سقف XP روزانه | ۳۰۰ | همان |
+| آستانهٔ سطح L | `50·(L−1)·L` | همان |
+| تکرار درس کامل‌شده | ۰ XP | همان |
+| پاسخ کوتاه | تطبیق نرمال‌شده | `domain/scoring.ts` |
+
+---
+
+## ۴. معیارهای پذیرش (DoD)
+
+- [x] `npm run lint`، `typecheck`، `test`، `build` سبز.
+- [x] `/api/health` → `200` و `database: up`.
+- [x] ثبت‌نام/ورود/خروج واقعی و پایدار بعد از restart.
+- [x] مسیر محافظت‌شده بدون نشست → `/login?next=...`.
+- [x] ارسال دوبارهٔ همان تلاش → XP دوباره، نه؛ نتیجهٔ قبلی، بله.
+- [x] تکرار درس کامل‌شده → ۰ XP.
+- [x] سقف روزانه در سرویس و تست.
+- [x] `SUM(XpEvent) = User.xp` در تست یکپارچه.
+- [x] UI در عرض ۳۲۰px بدون سرریز افقی (بررسی چشمی).
+- [x] حالت خالی/خطا/لودینگ/۴۰۴ وجود دارد.
+- [x] E2E در CI.
+
+---
+
+## ۵. اجرای دمو (پیشنهادی، ۴ دقیقه)
+
+1. `/` → معرفی و CTA.
+2. ثبت‌نام یک کاربر تازه → ورود خودکار → `/courses`.
+3. ورود به دوره → درس اول → پاسخ به کوییز → دیدن نمره، توضیح، XP و سطح.
+4. `F5` → XP در هدر باقی است (دادگان واقعی).
+5. ارسال دوباره/تکرار درس → توضیح «XP اضافه نشد».
+6. خروج → رفتن به `/courses` → ریدایرکت به login.
+7. ورود با `learner@narm.dev` → همان پیشرفت.
+
+---
+
+## ۶. ریسک‌ها و بدهی فنی آگاهانه
+
+| مورد | توضیح | برنامه |
+|---|---|---|
+| Throttle در حافظه | با چند instance کار نمی‌کند | Redis در صورت نیاز؛ مستند شده |
+| بازسازی سؤال‌ها در seed | تلاش‌های قبلی همان درس را پاک می‌کند | فقط dev/demo؛ تأییدشده |
+| پاسخ کوتاه بدون AI | فقط تطبیق نرمال‌شده | بازخورد AI در Sprint 2 |
+| منطقهٔ زمانی | روز XP با UTC | `User.timezone` در Sprint 2 |
+| Cache Components خاموش | بدون کش صفحه‌های عمومی | بازبینی در Sprint 4 |

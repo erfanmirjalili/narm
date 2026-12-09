@@ -13,8 +13,9 @@
 | [`uml/sequence-quiz.md`](./uml/sequence-quiz.md) | ✅ | توالی ارسال کوییز، نمره‌دهی سمت سرور، XP و پت |
 | [`uml/sequence-ai-tutor.md`](./uml/sequence-ai-tutor.md) | ✅ | توالی Tutor با cache، سقف هزینه، guardrail و fallback |
 | [`database.md`](./database.md) | ✅ v1.0 | ERD پیاده‌شده، جدول‌های آینده، ناورداها، ایندکس و migration |
-| [`decisions.md`](./decisions.md) | ✅ | ۱۰ ADR (پلتفرم، دیتابیس، ORM، Auth، LLM، پت، دامنه) |
-| [`architecture.md`](./architecture.md) | 🟡 | معماری لایه‌ها (نسخهٔ اول؛ با نمودارها کامل می‌شود) |
+| [`decisions.md`](./decisions.md) | ✅ | ۱۲ ADR (پلتفرم، دیتابیس، ORM، Auth، LLM، پت، دامنه، Cache، guard) |
+| [`architecture.md`](./architecture.md) | ✅ | لایه‌ها، مسیر فایل‌ها، جریان ثبت پاسخ، امنیت، تست |
+| [`sprint-1.md`](./sprint-1.md) | ✅ | محدوده، کارهای انجام‌شده، قواعد XP، DoD، دمو، ریسک‌ها |
 | [`phase-0.md`](./phase-0.md) | ✅ | خروجی فاز ۰ و تأیید نهایی |
 | `ai-design.md` | ⬜ | سند پنج‌سؤالی هر فیچر AI (اسپرینت ۲) |
 

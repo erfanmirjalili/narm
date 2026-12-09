@@ -61,6 +61,7 @@ erDiagram
     string prompt
     string explanation
     int order
+    string[] acceptedAnswers "for SHORT_TEXT"
   }
 
   Option {
@@ -82,6 +83,7 @@ erDiagram
     string id PK
     string userId FK
     string lessonId FK
+    string idempotencyKey "nullable, unique per user"
     int score
     int maxScore
     datetime completedAt
@@ -102,6 +104,7 @@ erDiagram
     string userId FK
     int amount
     string reason
+    string sourceId "nullable, unique per user+reason"
     datetime createdAt
   }
 ```
@@ -113,12 +116,12 @@ erDiagram
 | `User` | هویت، نقش، XP/سطح کش‌شده | `email` یکتا؛ `role` پیش‌فرض LEARNER |
 | `Course` | دورهٔ یادگیری | `slug` یکتا؛ `published` دروازهٔ نمایش |
 | `Lesson` | درس | یکتا `(courseId, slug)`؛ index روی `(courseId, order)` |
-| `Question` | سؤال | `type` سه‌حالته؛ index `(lessonId, order)` |
+| `Question` | سؤال | `type` سه‌حالته؛ `acceptedAnswers` برای پاسخ کوتاه؛ index `(lessonId, order)` |
 | `Option` | گزینه | `isCorrect` فقط سمت سرور خوانده می‌شود |
 | `Enrollment` | عضویت در دوره | یکتا `(userId, courseId)` |
-| `LessonAttempt` | یک تلاش کامل | index `(userId, lessonId)` |
+| `LessonAttempt` | یک تلاش کامل | یکتا `(userId, idempotencyKey)`؛ index `(userId, lessonId)` |
 | `AttemptAnswer` | پاسخ هر سؤال | `optionId` یا `textAnswer` (نه هر دو) |
-| `XpEvent` | دفتر XP | index `(userId, createdAt)` |
+| `XpEvent` | دفتر XP | یکتا `(userId, reason, sourceId)`؛ index `(userId, createdAt)` |
 
 ### چرا XP دفتر رویداد است؟
 
@@ -160,14 +163,19 @@ erDiagram
 5. `Quest` پس از `expiresAt` قابل تکمیل نیست (بررسی سمت سرور).
 6. حذف `User` → حذف آبشاری داده‌های وابسته (Cascade در schema).
 7. `Course.published = false` → هیچ مسیر یادگیرنده آن را برنمی‌گرداند.
+8. یک `(userId, idempotencyKey)` فقط یک `LessonAttempt` می‌سازد؛ ارسال دوباره همان
+   نتیجه را برمی‌گرداند و XP جدید نمی‌دهد.
+9. یک `(userId, reason, sourceId)` فقط یک `XpEvent` می‌سازد؛ هر منبع پاداش حداکثر یک بار.
 
 ## ۵. استراتژی migration و seed
 
 - هر تغییر schema → یک migration با نام تاریخ‌دار؛ هرگز ویرایش migration قدیمی.
 - `prisma migrate deploy` در CI و محیط تازه؛ `migrate dev` فقط محلی.
 - seed **idempotent** است: `upsert` دوره/درس و بازسازی سؤال‌های همان درس؛
-  اجرای دوباره داده تکراری نمی‌سازد.
-- دادهٔ نمونه: یک دورهٔ System Design + دو درس + چهار سؤال (۱۶ گزینه).
+  اجرای دوباره داده تکراری نمی‌سازد. (بازسازی سؤال‌ها تلاش‌های قبلی همان درس را
+  پاک می‌کند؛ این رفتار فقط برای محیط توسعه/دمو پذیرفتنی است.)
+- دادهٔ نمونه: یک دورهٔ System Design + چهار درس + نه سؤال (۳۰ گزینه، شامل یک
+  سؤال پاسخ کوتاه) + سه حساب دمو (`learner`/`teacher`/`admin`).
 - رمز دیتابیس فقط در `.env` محلی؛ CI مقدار خودش را دارد.
 
 ## ۶. حریم خصوصی و نگهداشت
@@ -193,6 +201,7 @@ erDiagram
 
 | اسپرینت | تغییر |
 |---|---|
+| ۱ | `Question.acceptedAnswers`؛ `LessonAttempt.idempotencyKey` + یکتایی؛ `XpEvent.sourceId` + یکتایی — migration `20261209000000_sprint1_attempt_idempotency` |
 | ۲ | `User.timezone/displayName/streakCount`؛ `StreakDay`, `Badge`, `UserBadge`, `PlacementResult`, `Question.source` |
-| ۳ | `Quest`, `Friendship`, `AiUsageLog`, `LessonAttempt.idempotencyKey` |
+| ۳ | `Quest`, `Friendship`, `AiUsageLog` |
 | ۴ | `Pet`, `PetReaction`, `UserSetting`, `AuditLog`, `Course.authorId/status` |

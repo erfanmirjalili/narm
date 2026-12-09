@@ -7,17 +7,20 @@
 
 ---
 
-## وضعیت فعلی: فاز ۰
+## وضعیت فعلی: Sprint 1 ✅
 
 - [x] ساختار مخزن و پوشه‌ها
 - [x] Next.js 16 + TypeScript + Tailwind CSS 4
 - [x] Prisma + PostgreSQL
-- [x] مدل‌های پایه و اولین migration
-- [x] seed محتوای نمونهٔ System Design (۱ دوره، ۲ درس)
+- [x] مدل‌های پایه و migrationها
+- [x] seed محتوای System Design (۱ دوره، ۴ درس، ۹ سؤال)
 - [x] endpoint سلامت `/api/health`
-- [x] تست واحد قوانین XP/Level (Vitest)
-- [x] CI با GitHub Actions + سرویس PostgreSQL
-- [x] اجرای migration و seed روی دیتابیس محلی (`narm`، UTF8)
+- [x] احراز هویت Credentials + نقش‌ها + محافظت مسیرها
+- [x] صفحه‌های دوره/درس + کوییز با نمره‌دهی سمت سرور
+- [x] XP به‌صورت دفتر رویداد + سطح + سقف روزانه + idempotency
+- [x] حالت‌های loading / empty / error / not-found
+- [x] تست واحد، یکپارچه (PostgreSQL) و E2E (Playwright)
+- [x] CI با GitHub Actions + سرویس PostgreSQL + اجرای E2E
 - [x] تأیید سلامت: `/api/health` → `200 / database: up`
 
 ---
@@ -59,7 +62,7 @@ CREATE DATABASE narm
 .\scripts\setup-db.ps1
 ```
 
-این اسکریپت رمز `postgres` را مخفی می‌پرسد، `web/.env` را با URL امن می‌سازد، migrationها را اعمال و seed را اجرا می‌کند. اگر PowerShell اجرای اسکریپت را بلاک کرد:
+این اسکریپت رمز `postgres` را مخفی می‌پرسد، `web/.env` را با URL امن و یک `AUTH_SECRET` تصادفی می‌سازد (اگر قبلاً وجود داشته باشد نگه می‌دارد)، migrationها را اعمال و seed را اجرا می‌کند. اگر PowerShell اجرای اسکریپت را بلاک کرد:
 
 ```powershell
 powershell -executionpolicy bypass -file .\scripts\setup-db.ps1
@@ -74,10 +77,17 @@ Copy-Item .env.example .env
 notepad .env
 ```
 
-در `web/.env` رمز واقعی `postgres` را جایگزین `CHANGE_ME` کن:
+در `web/.env` رمز واقعی `postgres` را جایگزین `CHANGE_ME` کن و برای `AUTH_SECRET` یک مقدار تصادفی بگذار:
 
 ```env
 DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/narm?schema=public"
+AUTH_SECRET="..."
+```
+
+تولید secret:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
 
 اگر رمز شامل `@`، `:`، `/`، `#`، `?`، `&` یا `%` است، باید URL-encode شود (مثلاً `@` → `%40`).
@@ -99,6 +109,30 @@ npm run dev
 
 - اپ: <http://localhost:3000>
 - سلامت سرور: <http://localhost:3000/api/health>
+
+### حساب‌های دمو (فقط توسعه)
+
+همهٔ حساب‌ها با رمز مشترک `narm-dev-1405` ساخته می‌شوند:
+
+| نقش | ایمیل |
+|---|---|
+| یادگیرنده | `learner@narm.dev` |
+| معلم | `teacher@narm.dev` |
+| مدیر | `admin@narm.dev` |
+
+> این رمزها فقط برای دمو و E2E هستند. در محیط واقعی باید حذف/تغییر کنند.
+
+### مسیرهای اصلی
+
+| مسیر | دسترسی | توضیح |
+|---|---|---|
+| `/` | عمومی | معرفی + CTA |
+| `/register`, `/login` | عمومی | ثبت‌نام و ورود |
+| `/courses` | نیازمند ورود | فهرست دوره‌ها |
+| `/courses/[slug]` | نیازمند ورود | جزئیات و ثبت‌نام دوره |
+| `/courses/[slug]/lessons/[lessonSlug]` | نیازمند ورود | درس + کوییز |
+| `POST /api/lessons/[id]/attempt` | نیازمند ورود | نمره‌دهی و XP |
+| `/api/health` | عمومی | سلامت اپ و دیتابیس |
 
 ---
 
@@ -128,7 +162,10 @@ DATABASE_URL="postgresql://postgres:postgres@localhost:5433/narm?schema=public"
 | `npm run build` | build تولیدی |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | بررسی TypeScript |
-| `npm test` | تست‌های واحد (Vitest) |
+| `npm test` | تست‌های واحد + یکپارچه (Vitest؛ یکپارچه به PostgreSQL نیاز دارد) |
+| `npm run test:e2e` | E2E با Playwright (نیازمند build و دیتابیس) |
+| `npm run test:e2e:ui` | اجرای E2E در حالت UI |
+| `npm run test:e2e:install` | نصب مرورگر Chromium برای Playwright |
 | `npm run db:generate` | تولید Prisma Client |
 | `npm run db:migrate` | ساخت/اعمال migration در توسعه |
 | `npm run db:migrate:deploy` | اعمال migrationهای موجود |
@@ -141,25 +178,29 @@ DATABASE_URL="postgresql://postgres:postgres@localhost:5433/narm?schema=public"
 
 ```
 Narm_project/
-├── .github/workflows/ci.yml   # CI: lint, typecheck, test, build
-├── docs/                      # سند تحلیل و طراحی، UML، ERD
+├── .github/workflows/ci.yml   # CI: lint, typecheck, test, build, e2e
+├── docs/                      # سند تحلیل و طراحی، UML، ERD، معماری، Sprint 1
 ├── prompts/                   # promptهای LLM (از اسپرینت ۲)
-├── scripts/setup-db.ps1       # راه‌اندازی دیتابیس محلی + seed
+├── scripts/setup-db.ps1       # راه‌اندازی دیتابیس محلی + migration + seed
 ├── web/                       # اپ Next.js
-│   ├── prisma.config.ts       # تنظیمات Prisma (schema، seed)
+│   ├── e2e/                   # تست‌های Playwright
+│   ├── playwright.config.ts
+│   ├── prisma.config.ts
 │   ├── prisma/
 │   │   ├── schema.prisma
 │   │   ├── migrations/
 │   │   └── seed.ts
 │   └── src/
 │       ├── app/
-│       │   ├── api/health/route.ts
-│       │   ├── layout.tsx
+│       │   ├── (auth)/        # login, register
+│       │   ├── (app)/         # صفحه‌های محافظت‌شده
+│       │   ├── api/           # health, auth, attempt
 │       │   └── page.tsx
-│       └── lib/
-│           ├── prisma.ts
-│           ├── xp.ts
-│           └── xp.test.ts
+│       ├── components/        # UI و فرم کوییز
+│       ├── domain/            # XP، نمره‌دهی، اعتبارسنجی، throttle
+│       ├── server/            # auth، actions، db، services
+│       ├── lib/prisma.ts
+│       └── types/
 ├── docker-compose.yml         # PostgreSQL اختیاری
 └── README.md
 ```
@@ -180,4 +221,10 @@ Narm_project/
 
 ## قدم بعدی
 
-اسپرینت ۱: احراز هویت و نقش‌ها، مرور دوره/درس، کوییز با نمره‌دهی سمت سرور، XP/Level و سند طراحی نسخهٔ ۱.
+Sprint 2: تعیین سطح، استریک و نشان، منطقهٔ زمانی کاربر، و شروع لایهٔ AI
+(تولید کوییز و بازخورد پاسخ تشریحی با Mock پیش‌فرض). جزئیات Sprint 1 در
+[`docs/sprint-1.md`](./docs/sprint-1.md) و معماری در
+[`docs/architecture.md`](./docs/architecture.md) است.
+
+> محدودیت آگاهانه: throttle ورود در حافظهٔ فرایند است و برای چند instance
+> کافی نیست؛ در استقرار واقعی باید به Redis منتقل شود.

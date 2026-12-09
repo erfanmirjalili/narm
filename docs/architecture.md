@@ -1,65 +1,107 @@
-# معماری — نسخهٔ اول
+# معماری پیاده‌سازی (Sprint 1)
 
-## لایه‌ها
+> این سند تصویر «کد واقعی» است، نه معماری آرمانی. هر مسیر در آن وجود دارد و
+> در CI ساخته و تست می‌شود. برای تصمیم‌ها `docs/decisions.md` را ببین.
 
-طبق صورت‌پروژه، لایه‌ها باید جدا بمانند: **interface / logic / data / AI**.
+## ۱. لایه‌ها
 
-```
-┌──────────────────────────────────────────────┐
-│ Interface (Next.js App Router, React, RTL)   │
-│  pages, components, forms, states            │
-└──────────────────────┬───────────────────────┘
-                       │
-┌──────────────────────▼───────────────────────┐
-│ Logic (domain)                               │
-│  xp rules, streak, quests, pet reactions,    │
-│  scoring, validation                         │
-└──────────────────────┬───────────────────────┘
-                       │
-┌──────────────────────▼───────────────────────┐
-│ Data (Prisma + PostgreSQL)                   │
-│  schema, migrations, repositories, seed      │
-└──────────────────────┬───────────────────────┘
-                       │
-┌──────────────────────▼───────────────────────┐
-│ AI (Sprint 2+)                               │
-│  llm gateway, prompts/, JSON validation,     │
-│  caching, logging, fallback                  │
-└──────────────────────────────────────────────┘
-```
-
-## پوشه‌های پیشنهادی در `web/src`
-
-```
+```text
 src/
-├── app/                 # routes و صفحات
-│   ├── (auth)/          # ورود/ثبت‌نام (اسپرینت ۱)
-│   ├── courses/         # دوره و درس (اسپرینت ۱)
-│   ├── dashboard/       # پیشرفت (اسپرینت ۳)
-│   ├── admin/           # پنل ادمین (اسپرینت ۴)
-│   └── api/             # route handlers
-├── components/          # UI مشترک
-├── lib/                 # ابزارها، prisma، auth
-├── domain/              # قوانین خالص (XP، استریک، پت)
-└── server/              # سرویس‌ها و دسترسی داده
+├─ app/                     رابط (App Router)
+│  ├─ (auth)/               login و register — بدون هدر اپ
+│  ├─ (app)/                صفحه‌های محافظت‌شده + layout با هدر و XP
+│  ├─ api/health/           liveness + دیتابیس
+│  ├─ api/auth/[...]        هندلر Auth.js
+│  └─ api/lessons/[id]/     POST پاسخ کوییز
+├─ components/              UI خالص و کلاینت‌کامپوننت‌ها
+├─ domain/                  منطق خالص، بدون Prisma/Next/React
+│  ├─ gamification/         قواعد XP و سطح
+│  ├─ scoring.ts            نمره‌دهی کوییز
+│  ├─ throttle.ts           محدودیت تلاش ورود
+│  └─ validation/           schemaهای Zod
+├─ server/                  فقط سرور
+│  ├─ auth/                 password، config، guard، redirect، throttle store
+│  ├─ actions/              Server Actions (ثبت‌نام/ورود/خروج/ثبت‌نام دوره)
+│  ├─ db/                   کوئری‌های خواندن
+│  └─ services/             تراکنش‌ها و نوشتن (attempts)
+├─ lib/prisma.ts            کلاینت singleton
+└─ types/                   augmentationهای Auth.js
 ```
 
-## اصول
+قاعدهٔ جهت وابستگی:
 
-- منطق خالص (XP، استریک، واکنش پت) بدون وابستگی به Next.js و DB نوشته شود تا unit test ساده باشد.
-- route handlerها فقط validation، فراخوانی سرویس و ساخت پاسخ انجام دهند.
-- LLM فقط از سرور صدا زده شود؛ کلید در env.
-- هر فیچر AI: schema خروجی + validation + cache + fallback + لاگ.
-- زمان و پاداش‌ها سمت سرور تعیین شوند (anti-cheat).
-
-## جریان نمونه (بعداً)
-
+```text
+app → server → domain
+app → components → domain
+domain → (هیچ‌چیز)
 ```
-POST /api/lessons/:id/attempt
-  → validate input
-  → score answers (server)
-  → award XP + XpEvent
-  → update level
-  → (Sprint 4) award food + pet growth
-  → return result + next state
+
+`domain` هیچ importی از `@prisma/client`، `next/*` یا `react` ندارد؛ به همین دلیل
+تست‌های آن سریع و بدون دیتابیس اجرا می‌شوند.
+
+## ۲. جریان ثبت پاسخ کوییز
+
+```text
+QuizForm (client)
+  └─ POST /api/lessons/:id/attempt { idempotencyKey, answers }
+       ├─ auth() → ۴۰۱ اگر مهمان
+       ├─ Zod → ۴۰۰ برای بدنهٔ نامعتبر / بزرگ
+       ├─ loadLesson()  (کلید پاسخ فقط سمت سرور)
+       ├─ scoreAttempt()  (domain، خالص)
+       ├─ quizXp()        (domain، سقف روزانه و ضدتکرار)
+       └─ prisma.$transaction
+            ├─ LessonAttempt + AttemptAnswer
+            ├─ XpEvent (یکتا روی userId+reason+sourceId)
+            ├─ User.xp / User.level
+            └─ Enrollment.upsert
 ```
+
+نکته‌های امنیتی:
+
+- `isCorrect` و `explanation` هرگز در دادهٔ اولیهٔ صفحه نیستند؛ فقط بعد از
+  نمره‌دهی برگردانده می‌شوند.
+- اگر پاسخ با همان `idempotencyKey` دوباره برسد، نتیجهٔ ذخیره‌شده برمی‌گردد و
+  XP دوباره پرداخت نمی‌شود.
+- یکتایی `(userId, reason, sourceId)` در دیتابیس، آخرین خط دفاع ضدپرداخت دوباره است.
+- سقف روزانه روی `XpEvent.createdAt` (UTC) اعمال می‌شود؛ منطقهٔ زمانی کاربر در
+  Sprint 2 اضافه می‌شود.
+
+## ۳. احراز هویت و نقش‌ها
+
+- `server/auth/config.ts`: Credentials + bcrypt + استراتژی JWT.
+- توکن: `id`, `role` — بدون `xp` یا اطلاعات حساس.
+- `server/auth/guards.ts`: `getCurrentUser`، `requireUser`، `requireRole`.
+  کاربر از دیتابیس خوانده می‌شود تا XP/نقش کهنه نباشد.
+- `server/auth/redirects.ts`: فقط مسیر نسبی و هم‌مبدأ برای `next` پذیرفته می‌شود.
+- `domain/throttle.ts`: حداکثر ۵ تلاش ناموفق در ۱۵ دقیقه (حافظهٔ فرایند).
+  محدودیت: در چند-نمونه‌ای باید Redis شود — در README ذکر شده است.
+
+نقش‌ها: `LEARNER` (پیش‌فرض ثبت‌نام)، `TEACHER`، `ADMIN`. پنل معلم/ادمین در
+Sprint 3–4 اضافه می‌شود؛ زیرساخت نقش از الان هست.
+
+## ۴. حالت‌های رابط
+
+| حالت | پیاده‌سازی |
+|---|---|
+| Loading | `app/(app)/loading.tsx` (اسکلتون) + متن دکمه‌ها در حین ارسال |
+| Empty | پیام «هنوز دوره‌ای منتشر نشده» و «این دوره درس ندارد» |
+| Error | `app/(app)/error.tsx` با `reset` + پیام‌های فارسی API |
+| Not found | `app/(app)/not-found.tsx` برای دوره/درس ناموجود |
+| Validation | Zod در Server Action و API + `aria-describedby` طبیعی برچسب‌ها |
+| Access | ریدایرکت به `/login?next=...` با حفظ مسیر مقصد |
+
+## ۵. استراتژی تست
+
+| نوع | ابزار | نمونه |
+|---|---|---|
+| واحد دامنه | Vitest | XP، سطح، نمره‌دهی، نرمال‌سازی پاسخ فارسی، throttle، Zod |
+| یکپارچه | Vitest + PostgreSQL | تراکنش attempt، برابری `SUM(XpEvent)=User.xp`، idempotency، سقف روزانه |
+| E2E | Playwright | ثبت‌نام → درس → کوییز → XP بعد از reload؛ محافظت مسیر؛ خطای ورود |
+
+`npm test` تست‌های یکپارچه را در صورت نبود `DATABASE_URL` رد می‌کند؛ CI همیشه
+دیتابیس دارد.
+
+## ۶. مرزهای Sprint 1
+
+داخل: احراز هویت، دوره/درس، کوییز سه‌نوعی، XP/سطح، ثبت‌نام دوره، E2E دود.
+خارج: تعیین سطح، استریک، نشان، کوئست، دوستان، لیدربورد، AI، پنل محتوا، پت.
