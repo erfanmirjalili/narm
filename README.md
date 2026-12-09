@@ -7,7 +7,7 @@
 
 ---
 
-## وضعیت فعلی: Sprint 1 ✅ · Sprint 2 ✅
+## وضعیت فعلی: Sprint 1 ✅ · Sprint 2 ✅ · Sprint 3 در حال اجرا (S3-A ✅)
 
 - [x] ساختار مخزن و پوشه‌ها
 - [x] Next.js 16 + TypeScript + Tailwind CSS 4
@@ -33,6 +33,7 @@
 - [x] تست واحد، یکپارچه (PostgreSQL) و E2E (Playwright)
 - [x] CI با GitHub Actions + سرویس PostgreSQL + اجرای E2E
 - [x] تأیید سلامت: `/api/health` → `200 / database: up`
+- [x] نشان‌های داده‌محور با اعطای خودکار idempotent و صفحهٔ `/achievements` (S3-A)
 
 ---
 
@@ -160,6 +161,7 @@ npm run db:reset-progress -- --all
 | `/courses/[slug]/lessons/[lessonSlug]` | نیازمند ورود | درس + کوییز |
 | `/placement` | نیازمند ورود | آزمون تعیین سطح و نتیجه |
 | `/review` | نیازمند ورود | مرور اشتباه‌های اخیر |
+| `/achievements` | نیازمند ورود | کتابخانهٔ نشان‌ها (کسب‌شده/قفل) |
 | `POST /api/lessons/[id]/attempt` | نیازمند ورود | نمره‌دهی و XP |
 | `POST /api/placement` | نیازمند ورود | شروع، پاسخ، رد کردن، پایان و شروع دوبارهٔ آزمون |
 | `POST /api/review` | نیازمند ورود | نمره‌دهی مرور |

@@ -146,6 +146,7 @@ erDiagram
 | `ReviewSession` | یک دور مرور کامل | `(userId, idempotencyKey)` |
 | `ReviewAnswer` | پاسخ هر سؤال در مرور | `(sessionId, questionId)` |
 | `AiQuizGeneration` | کش خروجی معتبر کوییز تألیفی | `cacheKey` یکتا؛ index `(lessonSlug)`, `(createdAt)` |
+| `Badge` + `UserBadge` | تعریف و اعطای نشان (S3-A) | `code` یکتا؛ `(userId, badgeId)` یکتا؛ index `(userId, earnedAt)` |
 
 `PlacementResult.answers` یک JSON با شکل
 `[{ questionId, optionId | null }]` است؛ `optionId: null` یعنی سؤال رد شده و در
@@ -155,7 +156,6 @@ erDiagram
 
 | جدول | اسپرینت | نقش | قید یکتا / کلید |
 |---|---|---|---|
-| `Badge` + `UserBadge` | ۳ | تعریف و اعطای نشان | `code`؛ `(userId, badgeId)` |
 | `Quest` | ۳ | کوئست روزانه | `(userId, day, code)` |
 | `Friendship` | ۳ | دوستی دوطرفه | `(requesterId, addresseeId)` |
 | `AiUsageLog` | ۴ | مصرف/هزینهٔ AI | index `(feature, createdAt)` |
@@ -188,6 +188,8 @@ erDiagram
     `(sessionId, questionId)` یکتاست؛ `XpEvent` مرور `sourceId=questionId` دارد.
 12. `AiQuizGeneration` فقط خروجی معتبر و منطبق با درخواست را نگه می‌دارد؛
     `cacheKey` یکتاست و خطا/خروجی نامعتبر کش نمی‌شود.
+13. نشان هیچ `XpEvent` نمی‌نویسد؛ `(userId, badgeId)` یکتا است و اعطای تکراری
+    بی‌صدا رد می‌شود (S3-A).
 
 ## ۶. استراتژی migration و seed
 
@@ -228,5 +230,5 @@ erDiagram
 |---|---|
 | ۱ | `Question.acceptedAnswers`؛ `LessonAttempt.idempotencyKey` + یکتایی؛ `XpEvent.sourceId` + یکتایی — migration `20261209000000_sprint1_attempt_idempotency` |
 | ۲ | `Question.variant` + `LessonAttempt.variant`؛ `StreakDay`؛ `PlacementQuestion/Option/Result`؛ `ReviewSession/Answer`؛ `AiQuizGeneration` — migrationهای `sprint2_*` |
-| ۳ | `Badge`, `UserBadge`, `Quest`, `Friendship`, `AiUsageLog` |
+| ۳ | `Badge`, `UserBadge` — migration `20261209150000_sprint3_badges`؛ باقی‌مانده: `Quest`, `Friendship`, `AiUsageLog` |
 | ۴ | `Pet`, `PetReaction`, `UserSetting`, `AuditLog`, `Course.authorId/status` |
