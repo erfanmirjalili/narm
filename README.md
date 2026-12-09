@@ -7,13 +7,13 @@
 
 ---
 
-## وضعیت فعلی: Sprint 1 ✅ · Sprint 2 🚧
+## وضعیت فعلی: Sprint 1 ✅ · Sprint 2 ✅
 
 - [x] ساختار مخزن و پوشه‌ها
 - [x] Next.js 16 + TypeScript + Tailwind CSS 4
 - [x] Prisma + PostgreSQL
 - [x] مدل‌های پایه و migrationها
-- [x] seed محتوای System Design (۱ دوره، ۴ درس، ۱۸ سؤال در ۲ نسخه)
+- [x] seed محتوای System Design (۱ دوره، ۱۰ درس، ۴۲ سؤال در ۲ نسخه + ۸ سؤال تعیین سطح)
 - [x] endpoint سلامت `/api/health`
 - [x] احراز هویت Credentials + نقش‌ها + محافظت مسیرها
 - [x] صفحه‌های دوره/درس + کوییز با نمره‌دهی سمت سرور
@@ -24,6 +24,9 @@
 - [x] استریک با مرز روز تهران، نمایش در هدر/داشبورد و ریست پس از وقفه
 - [x] چرخش نسخه‌های هم‌سطح کوییز با بهترین نمرهٔ مشترک در سطح درس
 - [x] seed idempotent با شناسهٔ ثابت سؤال/گزینه؛ بدون پاک‌کردن تلاش‌ها
+- [x] آزمون تعیین سطح تشخیصی ۸ سؤالی، قابل رد کردن/ادامه، فقط مشورتی
+- [x] مرور سبک اشتباه‌های اخیر با XP یک‌باره و بدون فارم
+- [x] گیت‌وی AI با Mock پیش‌فرض و تولید کوییز کش‌شده در زمان تألیف
 - [x] رابط کاربری بازطراحی‌شده با توکن‌های معنایی و انتخاب تم روشن/تاریک/سیستم
 - [x] منوی حساب با XP، سطح و خروج؛ ناوبری فعال و نوار پیشرفت مشترک
 - [x] حالت‌های loading / empty / error / not-found
@@ -155,7 +158,11 @@ npm run db:reset-progress -- --all
 | `/dashboard` | نیازمند ورود | آمار، دوره‌های من و فعالیت اخیر |
 | `/courses/[slug]` | نیازمند ورود | جزئیات و ثبت‌نام دوره |
 | `/courses/[slug]/lessons/[lessonSlug]` | نیازمند ورود | درس + کوییز |
+| `/placement` | نیازمند ورود | آزمون تعیین سطح و نتیجه |
+| `/review` | نیازمند ورود | مرور اشتباه‌های اخیر |
 | `POST /api/lessons/[id]/attempt` | نیازمند ورود | نمره‌دهی و XP |
+| `GET/POST /api/placement` | نیازمند ورود | سؤال‌ها و ثبت نتیجه |
+| `POST /api/review` | نیازمند ورود | نمره‌دهی مرور |
 | `/api/health` | عمومی | سلامت اپ و دیتابیس |
 
 ---
@@ -221,6 +228,7 @@ DATABASE_URL="postgresql://postgres:postgres@localhost:5433/narm?schema=public"
 | `npm run db:seed` | درج محتوای نمونه |
 | `npm run db:reset-progress` | پاک‌کردن XP و تلاش‌ها برای شروع دوباره (فقط توسعه) |
 | `npm run db:studio` | Prisma Studio |
+| `npm run ai:generate-quiz -- --lesson <slug>` | تولید/خواندن کوییز تألیفی با Mock (بدون API key) |
 
 ---
 
@@ -263,7 +271,7 @@ Narm_project/
 - **دیتابیس:** PostgreSQL 17 (بومی)
 - **ORM:** Prisma 6
 - **UI:** فارسی RTL + Tailwind CSS 4
-- **AI:** provider-agnostic؛ از اسپرینت ۲
+- **AI:** provider-agnostic؛ Sprint 2 فقط Mock و تولید کوییز زمان تألیف
 - **پت:** کازمتیک، بدون مرگ، واکنش‌های از پیش‌نوشته (حالت A)
 - **محتوا:** System Design
 
@@ -271,11 +279,13 @@ Narm_project/
 
 ## قدم بعدی
 
-Sprint 2 در جریان است: بانک سؤال چرخشی، seed idempotent و استریک/پاداش روزانه
-انجام شده؛ قدم بعدی تعیین سطح تشخیصی و مرور سبک است. جزئیات Sprint 1 در
-[`docs/sprint-1.md`](./docs/sprint-1.md)، Sprint 2 در
-[`docs/sprint-2.md`](./docs/sprint-2.md) و معماری در
+Sprint 2 کامل شد: چرخش نسخه، استریک/پاداش روزانه، تعیین سطح تشخیصی، مرور سبک،
+۱۰ درس و گیت‌وی Mock AI. Sprint 3 با نشان/دستاورد، کوئست روزانه و مربی AI
+ادامه می‌یابد. جزئیات Sprint 1 در [`docs/sprint-1.md`](./docs/sprint-1.md)،
+Sprint 2 در [`docs/sprint-2.md`](./docs/sprint-2.md)، قابلیت‌های AI در
+[`docs/ai.md`](./docs/ai.md) و معماری در
 [`docs/architecture.md`](./docs/architecture.md) است.
 
 > محدودیت آگاهانه: throttle ورود در حافظهٔ فرایند است و برای چند instance
-> کافی نیست؛ در استقرار واقعی باید به Redis منتقل شود.
+> کافی نیست؛ در استقرار واقعی باید به Redis منتقل شود. پرووایدر واقعی LLM،
+> timeout/retry و لاگ مصرف AI هم پیاده نشده‌اند.

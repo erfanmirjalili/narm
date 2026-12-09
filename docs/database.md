@@ -1,10 +1,11 @@
 # طرح دیتابیس و ERD — نارم
 
-> نسخهٔ ۱٫۰ · اسپرینت ۱
-> بخش «پیاده‌شده» دقیقاً با `web/prisma/schema.prisma` و migration
-> `20261208000000_init` هم‌خوان است. بخش «برنامه‌ریزی‌شده» هدف اسپرینت‌های بعد است.
+> نسخهٔ ۱٫۱ · اسپرینت ۲
+> بخش «پیاده‌شده» با `web/prisma/schema.prisma` و migrationها هم‌خوان است.
+> جدول‌های جدید Sprint 2 (تعیین سطح، مرور، کش AI) در بخش ۳ آمده‌اند. بخش
+> «برنامه‌ریزی‌شده» هدف Sprintهای بعد است.
 
-## ۱. ERD پیاده‌شده (فاز ۰ + اسپرینت ۱)
+## ۱. ERD هسته (فاز ۰ + اسپرینت ۱)
 
 ```mermaid
 erDiagram
@@ -135,16 +136,29 @@ erDiagram
 پیشرفت (عضویت) و عملکرد (تلاش) دو مفهوم‌اند: کاربر می‌تواند چند بار تلاش کند،
 یا عضو شود و هنوز تلاش نکرده باشد.
 
-## ۳. جدول‌های برنامه‌ریزی‌شده (S2–S4)
+## ۳. جدول‌های Sprint ۲ (پیاده‌شده)
+
+| جدول | نقش | قید یکتا / کلید |
+|---|---|---|
+| `StreakDay` | روزهای فعالیت برای استریک | `(userId, day)` |
+| `PlacementQuestion` + `PlacementOption` | بانک ۸ سؤال تشخیصی، جدا از کوییز درس | شناسهٔ ثابت seed؛ index `(order)` و `(questionId, order)` |
+| `PlacementResult` | وضعیت/نمره/پاسخ‌ها و درس پیشنهادی | `userId` یکتا (اپ تک‌دوره‌ای) |
+| `ReviewSession` | یک دور مرور کامل | `(userId, idempotencyKey)` |
+| `ReviewAnswer` | پاسخ هر سؤال در مرور | `(sessionId, questionId)` |
+| `AiQuizGeneration` | کش خروجی معتبر کوییز تألیفی | `cacheKey` یکتا؛ index `(lessonSlug)`, `(createdAt)` |
+
+`PlacementResult.answers` یک JSON با شکل
+`[{ questionId, optionId | null }]` است؛ `optionId: null` یعنی سؤال رد شده و در
+نمره‌دهی شرکت نمی‌کند. حذف کاربر همهٔ این ردیف‌ها را آبشاری پاک می‌کند.
+
+## ۴. جدول‌های برنامه‌ریزی‌شده (S3–S4)
 
 | جدول | اسپرینت | نقش | قید یکتا / کلید |
 |---|---|---|---|
-| `StreakDay` | ۲ | روزهای فعالیت | `(userId, day)` |
-| `Badge` + `UserBadge` | ۲ | تعریف و اعطای نشان | `code`؛ `(userId, badgeId)` |
-| `PlacementResult` | ۲ | نتیجهٔ تعیین سطح | `(userId, courseId)` آخرین |
+| `Badge` + `UserBadge` | ۳ | تعریف و اعطای نشان | `code`؛ `(userId, badgeId)` |
 | `Quest` | ۳ | کوئست روزانه | `(userId, day, code)` |
 | `Friendship` | ۳ | دوستی دوطرفه | `(requesterId, addresseeId)` |
-| `AiUsageLog` | ۳ | مصرف/هزینهٔ AI | index `(feature, createdAt)` |
+| `AiUsageLog` | ۴ | مصرف/هزینهٔ AI | index `(feature, createdAt)` |
 | `Pet` | ۴ | وضعیت پت | `userId` یکتا |
 | `PetReaction` | ۴ | قالب واکنش‌ها | `(species, stage, event, weight)` |
 | `AuditLog` | ۴ | حسابرسی اقدامات ادمین | index `(actorId, createdAt)` |
@@ -153,7 +167,7 @@ erDiagram
 > `User` در اسپرینت ۲–۴ فیلدهای `displayName`, `timezone`, `streakCount`,
 > `lastActiveDay` را می‌گیرد؛ افزودنشان با migration جدا انجام می‌شود.
 
-## ۴. ناوردا (Invariants)
+## ۵. ناوردا (Invariants)
 
 1. `SUM(XpEvent) = User.xp` — همیشه.
 2. هر `AttemptAnswer` دقیقاً یکی از `optionId`/`textAnswer` را دارد.
@@ -166,19 +180,26 @@ erDiagram
 8. یک `(userId, idempotencyKey)` فقط یک `LessonAttempt` می‌سازد؛ ارسال دوباره همان
    نتیجه را برمی‌گرداند و XP جدید نمی‌دهد.
 9. یک `(userId, reason, sourceId)` فقط یک `XpEvent` می‌سازد؛ هر منبع پاداش حداکثر یک بار.
+10. `PlacementResult.userId` یکتاست؛ تعیین سطح یک نتیجه به‌ازای هر کاربر دارد و
+    `optionId: null` در `answers` یعنی سؤال رد شده (بدون نمره).
+11. `ReviewAnswer` فقط از سؤال‌های واجد شرایط همان جلسه است و
+    `(sessionId, questionId)` یکتاست؛ `XpEvent` مرور `sourceId=questionId` دارد.
+12. `AiQuizGeneration` فقط خروجی معتبر و منطبق با درخواست را نگه می‌دارد؛
+    `cacheKey` یکتاست و خطا/خروجی نامعتبر کش نمی‌شود.
 
-## ۵. استراتژی migration و seed
+## ۶. استراتژی migration و seed
 
 - هر تغییر schema → یک migration با نام تاریخ‌دار؛ هرگز ویرایش migration قدیمی.
 - `prisma migrate deploy` در CI و محیط تازه؛ `migrate dev` فقط محلی.
-- seed **idempotent** است: `upsert` دوره/درس و بازسازی سؤال‌های همان درس؛
-  اجرای دوباره داده تکراری نمی‌سازد. (بازسازی سؤال‌ها تلاش‌های قبلی همان درس را
-  پاک می‌کند؛ این رفتار فقط برای محیط توسعه/دمو پذیرفتنی است.)
-- دادهٔ نمونه: یک دورهٔ System Design + چهار درس + نه سؤال (۳۰ گزینه، شامل یک
-  سؤال پاسخ کوتاه) + سه حساب دمو (`learner`/`teacher`/`admin`).
+- seed **idempotent** است: `upsert` دوره/درس/سؤال/گزینه با شناسهٔ ثابت؛ اجرای
+  دوباره داده تکراری نمی‌سازد و تلاش‌های موجود را پاک نمی‌کند. فقط سؤال/گزینه‌ای
+  که از seed حذف شده باشد پاک می‌شود (و در آن حالت پاسخ‌های وابسته هم آبشاری
+  حذف می‌شوند؛ حذف محتوا باید آگاهانه باشد).
+- دادهٔ نمونه: یک دورهٔ System Design + ۱۰ درس + ۴۲ سؤال (۲۱ در هر نسخه) + ۸
+  سؤال تعیین سطح + سه حساب دمو (`learner`/`teacher`/`admin`).
 - رمز دیتابیس فقط در `.env` محلی؛ CI مقدار خودش را دارد.
 
-## ۶. حریم خصوصی و نگهداشت
+## ۷. حریم خصوصی و نگهداشت
 
 - `passwordHash` هرگز در پاسخ API یا لاگ نمی‌آید.
 - `AiUsageLog` محتوای prompt/پاسخ را ذخیره نمی‌کند؛ فقط فراداده.
@@ -186,22 +207,24 @@ erDiagram
 - زمان‌ها UTC؛ محاسبهٔ «روز» با `User.timezone`.
 - حذف حساب کاربر: حذف آبشاری + پاک‌شدن cache لیدربورد.
 
-## ۷. کارایی
+## ۸. کارایی
 
 | مسیر | ایندکس لازم |
 |---|---|
 | فهرست درس‌های دوره | `Lesson(courseId, order)` |
-| سؤال‌های درس | `Question(lessonId, order)` |
+| سؤال‌های درس | `Question(lessonId, variant, order)` |
 | تلاش‌های کاربر | `LessonAttempt(userId, lessonId)` |
 | XP هفته | `XpEvent(userId, createdAt)` |
+| مرور اخیر | `AttemptAnswer(attemptId)` + `LessonAttempt(userId, lessonId)` |
+| کش AI | `AiQuizGeneration(lessonSlug)`, `(createdAt)` |
 | لیدربورد | `XpEvent(createdAt)` + فیلتر دوستان (پس از S3) |
 | صف تأیید محتوا | `Course(published)` + وضعیت (پس از S2) |
 
-## ۸. نقشهٔ مهاجرت از فاز ۰
+## ۹. نقشهٔ مهاجرت از فاز ۰
 
 | اسپرینت | تغییر |
 |---|---|
 | ۱ | `Question.acceptedAnswers`؛ `LessonAttempt.idempotencyKey` + یکتایی؛ `XpEvent.sourceId` + یکتایی — migration `20261209000000_sprint1_attempt_idempotency` |
-| ۲ | `User.timezone/displayName/streakCount`؛ `StreakDay`, `Badge`, `UserBadge`, `PlacementResult`, `Question.source` |
-| ۳ | `Quest`, `Friendship`, `AiUsageLog` |
+| ۲ | `Question.variant` + `LessonAttempt.variant`؛ `StreakDay`؛ `PlacementQuestion/Option/Result`؛ `ReviewSession/Answer`؛ `AiQuizGeneration` — migrationهای `sprint2_*` |
+| ۳ | `Badge`, `UserBadge`, `Quest`, `Friendship`, `AiUsageLog` |
 | ۴ | `Pet`, `PetReaction`, `UserSetting`, `AuditLog`, `Course.authorId/status` |
