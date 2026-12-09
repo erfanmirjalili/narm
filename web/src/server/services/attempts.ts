@@ -9,6 +9,7 @@ import {
 } from "@/domain/gamification/rules";
 import { dailyRewardXp } from "@/domain/gamification/daily";
 import { addDays, localDayKey, localDayStart } from "@/domain/local-day";
+import { awardEligibleBadges, type BadgeAward } from "@/server/services/badges";
 import type { AttemptPayload } from "@/domain/validation/attempt";
 
 export class AttemptError extends Error {
@@ -66,6 +67,8 @@ export type AttemptResponse = {
     /** Streak and daily-habit bonuses paid by this attempt. */
     daily: DailyXpView;
   };
+  /** Badges earned by this attempt (empty when none became eligible). */
+  badges: BadgeAward[];
 };
 
 type LessonWithKey = {
@@ -242,6 +245,8 @@ async function findExistingAttempt(
         goalCompleted: false,
       },
     },
+    // A replayed submit never awards anything new.
+    badges: [],
   };
 }
 
@@ -450,7 +455,16 @@ export async function submitAttempt(input: {
         update: {},
       });
 
-      return { totalXp, level, attemptId: attempt.id, daily };
+      // Badge eligibility is evaluated here, after the XP and streak rows are
+      // written, so the counters see this attempt. The award itself is
+      // idempotent: the (userId, badgeId) unique key makes a replay a no-op.
+      const badges = await awardEligibleBadges(tx, userId, {
+        currentStreak: firstActivityToday ? daily.streak : user.currentStreak,
+        level,
+        now,
+      });
+
+      return { totalXp, level, attemptId: attempt.id, daily, badges };
     });
 
     return {
@@ -487,6 +501,7 @@ export async function submitAttempt(input: {
           goalCompleted: outcome.daily.goalPaid,
         },
       },
+      badges: outcome.badges,
     };
   } catch (error) {
     if (

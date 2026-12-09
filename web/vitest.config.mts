@@ -9,6 +9,12 @@ export default defineConfig({
     // when DATABASE_URL is missing instead of failing the whole suite.
     testTimeout: 20_000,
     hookTimeout: 20_000,
+    // Test files share one PostgreSQL database. Integration files create and
+    // delete fixture rows (badges, courses, users) while other files submit
+    // attempts against the same tables, so files must not interleave: a badge
+    // deleted mid-transaction by another file's cleanup fails the attempt with
+    // an FK violation. Unit files are cheap, so serializing costs little.
+    fileParallelism: false,
   },
   resolve: {
     alias: {
