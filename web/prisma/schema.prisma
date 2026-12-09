@@ -72,12 +72,15 @@ model Lesson {
 }
 
 model Question {
-  id          String       @id @default(cuid())
-  lessonId    String
-  type        QuestionType @default(SINGLE_CHOICE)
-  prompt      String
-  explanation String?
-  order       Int          @default(0)
+  id               String       @id @default(cuid())
+  lessonId         String
+  type             QuestionType @default(SINGLE_CHOICE)
+  prompt           String
+  explanation      String?
+  order            Int          @default(0)
+  // Used to grade SHORT_TEXT answers in Sprint 1 with a normalised match.
+  // Sprint 2 replaces this with rubric-based AI feedback.
+  acceptedAnswers  String[]     @default([])
 
   lesson  Lesson          @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   options Option[]
@@ -112,18 +115,22 @@ model Enrollment {
 }
 
 model LessonAttempt {
-  id          String    @id @default(cuid())
-  userId      String
-  lessonId    String
-  score       Int       @default(0)
-  maxScore    Int       @default(0)
-  completedAt DateTime?
-  createdAt   DateTime  @default(now())
+  id             String    @id @default(cuid())
+  userId         String
+  lessonId       String
+  // Client-generated key that makes retries safe: the same key returns the
+  // original result instead of creating a second attempt (and second XP).
+  idempotencyKey String?
+  score          Int       @default(0)
+  maxScore       Int       @default(0)
+  completedAt    DateTime?
+  createdAt      DateTime  @default(now())
 
   user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   lesson  Lesson          @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   answers AttemptAnswer[]
 
+  @@unique([userId, idempotencyKey])
   @@index([userId, lessonId])
 }
 
@@ -147,9 +154,13 @@ model XpEvent {
   userId    String
   amount    Int
   reason    String
+  // Which attempt/lesson/quest produced this award. Together with the unique
+  // constraint it prevents paying twice for the same completion.
+  sourceId  String?
   createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, reason, sourceId])
   @@index([userId, createdAt])
 }
