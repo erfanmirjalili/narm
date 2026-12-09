@@ -26,6 +26,7 @@ type AttemptResult = {
   score: number;
   maxScore: number;
   duplicate: boolean;
+  variant: number;
   answers: AttemptAnswerView[];
   xp: {
     awarded: number;
@@ -55,11 +56,15 @@ function isAnswered(question: QuizQuestion, draft: Draft): boolean {
 export function QuizForm({
   courseSlug,
   lessonId,
+  variant,
+  variantCount,
   questions,
   nextLesson,
 }: {
   courseSlug: string;
   lessonId: string;
+  variant: number;
+  variantCount: number;
   questions: QuizQuestion[];
   nextLesson: { slug: string; title: string } | null;
 }) {
@@ -129,6 +134,7 @@ export function QuizForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           idempotencyKey: idempotencyKey.current,
+          variant,
           answers,
         }),
       });
@@ -149,7 +155,6 @@ export function QuizForm({
       }
 
       setResult(payload as AttemptResult);
-      router.refresh();
     } catch {
       setError("ارتباط با سرور برقرار نشد. اتصال را بررسی کن و دوباره تلاش کن.");
     } finally {
@@ -162,6 +167,9 @@ export function QuizForm({
     setError(null);
     setDrafts({});
     idempotencyKey.current = null;
+    // The server picks the next variant from the attempt count; refresh so the
+    // next round (and the header XP) come from fresh data.
+    router.refresh();
   }
 
   const answeredCount = questions.filter((question) =>
@@ -171,7 +179,14 @@ export function QuizForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-bold text-ink">کوییز درس</h2>
+        <div>
+          <h2 className="text-lg font-bold text-ink">کوییز درس</h2>
+          {variantCount > 1 ? (
+            <p className="mt-1 text-xs text-muted">
+              نسخهٔ {variant} از {variantCount} · سؤال‌های هر دور عوض می‌شوند
+            </p>
+          ) : null}
+        </div>
         <span className="rounded-full border border-line bg-surface px-3 py-1 text-xs text-muted">
           {answeredCount} از {questions.length} پاسخ داده شده
         </span>
@@ -356,7 +371,7 @@ export function QuizForm({
               onClick={retry}
               className="rounded-xl border border-line px-4 py-2 text-sm font-medium text-ink-soft transition hover:bg-surface-2 hover:text-ink"
             >
-              تمرین دوباره (بدون XP)
+              تمرین دوباره
             </button>
           </>
         ) : (

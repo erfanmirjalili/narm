@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
+import { getLessonForLearner } from "@/server/db/courses";
 import { AttemptError, submitAttempt } from "./attempts";
 
 /**
@@ -17,6 +18,7 @@ const ids = {
   userId: "",
   cappedUserId: "",
   improvementUserId: "",
+  variantUserId: "",
   courseId: "",
   lessonId: "",
   secondLessonId: "",
@@ -26,6 +28,12 @@ const ids = {
   secondQuestionId: "",
   secondCorrectOptionId: "",
   secondWrongOptionId: "",
+  variantQuestionId: "",
+  variantCorrectOptionId: "",
+  variantWrongOptionId: "",
+  variantSecondQuestionId: "",
+  variantSecondCorrectOptionId: "",
+  variantSecondWrongOptionId: "",
 };
 
 function answersForBothQuestions() {
@@ -59,9 +67,17 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
       },
       select: { id: true },
     });
+    const variantUser = await prisma.user.create({
+      data: {
+        email: `attempt-variant-${suffix}@narm.test`,
+        name: "Variant Learner",
+      },
+      select: { id: true },
+    });
     ids.userId = user.id;
     ids.cappedUserId = cappedUser.id;
     ids.improvementUserId = improvementUser.id;
+    ids.variantUserId = variantUser.id;
 
     const course = await prisma.course.create({
       data: {
@@ -131,6 +147,58 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
     ids.secondCorrectOptionId = second.options.find((option) => option.isCorrect)!.id;
     ids.secondWrongOptionId = second.options.find((option) => !option.isCorrect)!.id;
 
+    const variantFirst = await prisma.question.create({
+      data: {
+        lessonId: first.lessonId,
+        variant: 2,
+        type: "SINGLE_CHOICE",
+        prompt: "First question, variant two?",
+        explanation: "Variant two explanation.",
+        order: 1,
+        options: {
+          create: [
+            { text: "Correct v2", isCorrect: true, order: 1 },
+            { text: "Wrong v2", isCorrect: false, order: 2 },
+          ],
+        },
+      },
+      select: {
+        id: true,
+        options: { select: { id: true, isCorrect: true } },
+      },
+    });
+    ids.variantQuestionId = variantFirst.id;
+    ids.variantCorrectOptionId = variantFirst.options.find((option) => option.isCorrect)!.id;
+    ids.variantWrongOptionId = variantFirst.options.find((option) => !option.isCorrect)!.id;
+
+    const variantSecond = await prisma.question.create({
+      data: {
+        lessonId: first.lessonId,
+        variant: 2,
+        type: "SINGLE_CHOICE",
+        prompt: "Second question, variant two?",
+        explanation: "Variant two explanation.",
+        order: 2,
+        options: {
+          create: [
+            { text: "Wrong v2", isCorrect: false, order: 1 },
+            { text: "Correct v2", isCorrect: true, order: 2 },
+          ],
+        },
+      },
+      select: {
+        id: true,
+        options: { select: { id: true, isCorrect: true } },
+      },
+    });
+    ids.variantSecondQuestionId = variantSecond.id;
+    ids.variantSecondCorrectOptionId = variantSecond.options.find(
+      (option) => option.isCorrect,
+    )!.id;
+    ids.variantSecondWrongOptionId = variantSecond.options.find(
+      (option) => !option.isCorrect,
+    )!.id;
+
     const secondLesson = await prisma.lesson.create({
       data: {
         courseId: course.id,
@@ -169,6 +237,7 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
             `attempt-test-${suffix}@narm.test`,
             `attempt-cap-${suffix}@narm.test`,
             `attempt-improve-${suffix}@narm.test`,
+            `attempt-variant-${suffix}@narm.test`,
           ],
         },
       },
@@ -300,6 +369,70 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
 
     expect(user.xp).toBe(30);
     expect(sum._sum.amount).toBe(user.xp);
+  });
+
+  it("scores only the requested quiz variant", async () => {
+    const result = await submitAttempt({
+      userId: ids.variantUserId,
+      lessonId: ids.lessonId,
+      payload: {
+        idempotencyKey: `variant-${suffix}`,
+        variant: 2,
+        answers: [
+          { questionId: ids.variantQuestionId, optionId: ids.variantCorrectOptionId },
+          {
+            questionId: ids.variantSecondQuestionId,
+            optionId: ids.variantSecondCorrectOptionId,
+          },
+        ],
+      },
+    });
+
+    expect(result.variant).toBe(2);
+    expect(result.score).toBe(2);
+    expect(result.maxScore).toBe(2);
+    expect(result.xp.awarded).toBe(30);
+
+    const stored = await prisma.lessonAttempt.findFirstOrThrow({
+      where: { userId: ids.variantUserId },
+      select: { variant: true },
+    });
+    expect(stored.variant).toBe(2);
+  });
+
+  it("rotates the served variant with the attempt count", async () => {
+    const lesson = await getLessonForLearner(
+      `attempt-test-${suffix}`,
+      "lesson-one",
+      ids.variantUserId,
+    );
+
+    expect(lesson).not.toBeNull();
+    expect(lesson!.variantCount).toBe(2);
+    expect(lesson!.variant).toBe(2);
+    expect(new Set(lesson!.questions.map((question) => question.id))).toEqual(
+      new Set([ids.variantQuestionId, ids.variantSecondQuestionId]),
+    );
+  });
+
+  it("rejects an unknown quiz variant", async () => {
+    await expect(
+      submitAttempt({
+        userId: ids.variantUserId,
+        lessonId: ids.lessonId,
+        payload: {
+          idempotencyKey: `variant-missing-${suffix}`,
+          variant: 9,
+          answers: [
+            { questionId: ids.variantQuestionId, optionId: ids.variantCorrectOptionId },
+            {
+              questionId: ids.variantSecondQuestionId,
+              optionId: ids.variantSecondCorrectOptionId,
+            },
+          ],
+        },
+      }),
+    ).rejects.toMatchObject({ code: "invalid" });
   });
 
   it("clamps the award at the daily XP cap", async () => {

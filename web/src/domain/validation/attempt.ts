@@ -25,6 +25,8 @@ export const attemptPayloadSchema = z
       .min(8, "کلید درخواست نامعتبر است.")
       .max(100)
       .regex(/^[A-Za-z0-9_-]+$/, "کلید درخواست نامعتبر است."),
+    /** Quiz variant the learner saw. Omitted by older clients and defaults to 1. */
+    variant: z.number().int().min(1).max(20).optional(),
     answers: z
       .array(submittedAnswerSchema)
       .min(1, "حداقل به یک پاسخ نیاز است.")

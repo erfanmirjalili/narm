@@ -4,7 +4,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "prisma/**/*.test.ts"],
     // Integration tests talk to the real local/CI database. They are skipped
     // when DATABASE_URL is missing instead of failing the whole suite.
     testTimeout: 20_000,

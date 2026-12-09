@@ -7,19 +7,21 @@
 
 ---
 
-## وضعیت فعلی: Sprint 1 ✅
+## وضعیت فعلی: Sprint 1 ✅ · Sprint 2 🚧
 
 - [x] ساختار مخزن و پوشه‌ها
 - [x] Next.js 16 + TypeScript + Tailwind CSS 4
 - [x] Prisma + PostgreSQL
 - [x] مدل‌های پایه و migrationها
-- [x] seed محتوای System Design (۱ دوره، ۴ درس، ۹ سؤال)
+- [x] seed محتوای System Design (۱ دوره، ۴ درس، ۱۸ سؤال در ۲ نسخه)
 - [x] endpoint سلامت `/api/health`
 - [x] احراز هویت Credentials + نقش‌ها + محافظت مسیرها
 - [x] صفحه‌های دوره/درس + کوییز با نمره‌دهی سمت سرور
 - [x] داشبورد پیشرفت + نمایش درصد پیشرفت در فهرست دوره‌ها
 - [x] XP به‌صورت دفتر رویداد + سطح + سقف روزانه + idempotency
 - [x] XP بهبود در تلاش تکراری؛ کاربر با هر شروع می‌تواند به سقف درس برسد
+- [x] چرخش نسخه‌های هم‌سطح کوییز با بهترین نمرهٔ مشترک در سطح درس
+- [x] seed idempotent با شناسهٔ ثابت سؤال/گزینه؛ بدون پاک‌کردن تلاش‌ها
 - [x] رابط کاربری بازطراحی‌شده با توکن‌های معنایی و انتخاب تم روشن/تاریک/سیستم
 - [x] منوی حساب با XP، سطح و خروج؛ ناوبری فعال و نوار پیشرفت مشترک
 - [x] حالت‌های loading / empty / error / not-found
@@ -225,7 +227,7 @@ DATABASE_URL="postgresql://postgres:postgres@localhost:5433/narm?schema=public"
 ```
 Narm_project/
 ├── .github/workflows/ci.yml   # CI: lint, typecheck, test, build, e2e
-├── docs/                      # سند تحلیل و طراحی، UML، ERD، معماری، Sprint 1
+├── docs/                      # سند تحلیل و طراحی، UML، ERD، معماری، Sprint 1 و 2
 ├── prompts/                   # promptهای LLM (از اسپرینت ۲)
 ├── scripts/setup-db.ps1       # راه‌اندازی دیتابیس محلی + migration + seed
 ├── web/                       # اپ Next.js
@@ -267,9 +269,10 @@ Narm_project/
 
 ## قدم بعدی
 
-Sprint 2: تعیین سطح، استریک و نشان، منطقهٔ زمانی کاربر، و شروع لایهٔ AI
-(تولید کوییز و بازخورد پاسخ تشریحی با Mock پیش‌فرض). جزئیات Sprint 1 در
-[`docs/sprint-1.md`](./docs/sprint-1.md) و معماری در
+Sprint 2 در جریان است: بانک سؤال چرخشی و seed idempotent انجام شده؛ قدم بعدی
+استریک/هدف روزانه، تعیین سطح و مرور سبک است. جزئیات Sprint 1 در
+[`docs/sprint-1.md`](./docs/sprint-1.md)، Sprint 2 در
+[`docs/sprint-2.md`](./docs/sprint-2.md) و معماری در
 [`docs/architecture.md`](./docs/architecture.md) است.
 
 > محدودیت آگاهانه: throttle ورود در حافظهٔ فرایند است و برای چند instance

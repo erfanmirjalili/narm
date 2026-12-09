@@ -33,6 +33,8 @@ export type AttemptResponse = {
   score: number;
   maxScore: number;
   duplicate: boolean;
+  /** Quiz variant that was served and scored. */
+  variant: number;
   answers: AttemptAnswerView[];
   xp: {
     awarded: number;
@@ -59,22 +61,28 @@ function startOfUtcDay(now: Date): Date {
 type LessonWithKey = {
   id: string;
   courseId: string;
+  variant: number;
+  variantCount: number;
   questions: (ScoringQuestion & { explanation: string | null })[];
 };
 
-async function loadLesson(lessonId: string): Promise<LessonWithKey> {
+async function loadLesson(
+  lessonId: string,
+  requestedVariant: number,
+): Promise<LessonWithKey> {
   const lesson = await prisma.lesson.findFirst({
     where: { id: lessonId, course: { published: true } },
     select: {
       id: true,
       courseId: true,
       questions: {
-        orderBy: { order: "asc" },
+        orderBy: [{ variant: "asc" }, { order: "asc" }],
         select: {
           id: true,
           type: true,
           explanation: true,
           acceptedAnswers: true,
+          variant: true,
           options: { select: { id: true, isCorrect: true } },
         },
       },
@@ -85,7 +93,26 @@ async function loadLesson(lessonId: string): Promise<LessonWithKey> {
     throw new AttemptError("not_found", "این درس پیدا نشد.");
   }
 
-  return lesson;
+  const variants = [...new Set(lesson.questions.map((question) => question.variant))]
+    .sort((a, b) => a - b);
+
+  if (variants.length === 0) {
+    throw new AttemptError("invalid", "این درس هنوز سؤالی ندارد.");
+  }
+
+  if (!variants.includes(requestedVariant)) {
+    throw new AttemptError("invalid", "نسخهٔ کوییز نامعتبر است.");
+  }
+
+  return {
+    id: lesson.id,
+    courseId: lesson.courseId,
+    variant: requestedVariant,
+    variantCount: variants.length,
+    questions: lesson.questions.filter(
+      (question) => question.variant === requestedVariant,
+    ),
+  };
 }
 
 function buildAnswerViews(
@@ -119,7 +146,6 @@ async function findExistingAttempt(
   userId: string,
   lessonId: string,
   idempotencyKey: string,
-  lesson: LessonWithKey,
 ): Promise<AttemptResponse | null> {
   const attempt = await prisma.lessonAttempt.findUnique({
     where: { userId_idempotencyKey: { userId, idempotencyKey } },
@@ -128,6 +154,7 @@ async function findExistingAttempt(
       lessonId: true,
       score: true,
       maxScore: true,
+      variant: true,
       answers: {
         select: {
           questionId: true,
@@ -143,6 +170,8 @@ async function findExistingAttempt(
   if (attempt.lessonId !== lessonId) {
     throw new AttemptError("invalid", "این کلید درخواست برای درس دیگری استفاده شده است.");
   }
+
+  const lesson = await loadLesson(lessonId, attempt.variant ?? 1);
 
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
@@ -173,6 +202,7 @@ async function findExistingAttempt(
     score: attempt.score,
     maxScore: attempt.maxScore,
     duplicate: true,
+    variant: lesson.variant,
     answers: buildAnswerViews(
       lesson,
       scored,
@@ -206,7 +236,7 @@ export async function submitAttempt(input: {
   const { userId, lessonId, payload } = input;
   const now = input.now ?? new Date();
 
-  const lesson = await loadLesson(lessonId);
+  const lesson = await loadLesson(lessonId, payload.variant ?? 1);
 
   const questionIds = new Set(lesson.questions.map((question) => question.id));
   if (payload.answers.some((answer) => !questionIds.has(answer.questionId))) {
@@ -217,7 +247,6 @@ export async function submitAttempt(input: {
     userId,
     lessonId,
     payload.idempotencyKey,
-    lesson,
   );
   if (existing) return existing;
 
@@ -266,6 +295,7 @@ export async function submitAttempt(input: {
           idempotencyKey: payload.idempotencyKey,
           score: scored.score,
           maxScore: scored.maxScore,
+          variant: lesson.variant,
           completedAt: now,
           answers: {
             create: payload.answers.map((answer) => ({
@@ -313,6 +343,7 @@ export async function submitAttempt(input: {
       score: scored.score,
       maxScore: scored.maxScore,
       duplicate: false,
+      variant: lesson.variant,
       answers: buildAnswerViews(
         lesson,
         scored,
@@ -344,7 +375,6 @@ export async function submitAttempt(input: {
         userId,
         lessonId,
         payload.idempotencyKey,
-        lesson,
       );
       if (raced) return raced;
     }

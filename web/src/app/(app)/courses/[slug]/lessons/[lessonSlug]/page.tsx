@@ -19,9 +19,9 @@ export async function generateMetadata({ params }: LessonPageProps): Promise<Met
 
 export default async function LessonPage({ params }: LessonPageProps) {
   const { slug, lessonSlug } = await params;
-  await requireUser(`/courses/${slug}/lessons/${lessonSlug}`);
+  const user = await requireUser(`/courses/${slug}/lessons/${lessonSlug}`);
 
-  const lesson = await getLessonForLearner(slug, lessonSlug);
+  const lesson = await getLessonForLearner(slug, lessonSlug, user.id);
   if (!lesson) notFound();
 
   const maxXp =
@@ -67,6 +67,8 @@ export default async function LessonPage({ params }: LessonPageProps) {
         <QuizForm
           courseSlug={lesson.course.slug}
           lessonId={lesson.id}
+          variant={lesson.variant}
+          variantCount={lesson.variantCount}
           questions={lesson.questions}
           nextLesson={lesson.nextLesson}
         />

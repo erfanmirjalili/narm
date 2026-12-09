@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { pickVariant } from "@/domain/quiz-variant";
 
 export type CourseSummary = {
   slug: string;
@@ -77,7 +78,7 @@ export async function getCourseDetail(
           title: true,
           order: true,
           xpReward: true,
-          _count: { select: { questions: true } },
+          questions: { select: { variant: true } },
         },
       },
       enrollments: { where: { userId }, select: { id: true } },
@@ -102,11 +103,18 @@ export async function getCourseDetail(
     title: course.title,
     description: course.description,
     enrolled: course.enrollments.length > 0,
-    lessons: course.lessons.map(({ _count, ...lesson }) => ({
-      ...lesson,
-      questionCount: _count.questions,
-      completed: completedLessonIds.has(lesson.id),
-    })),
+    lessons: course.lessons.map(({ questions, ...lesson }) => {
+      const counts = new Map<number, number>();
+      for (const question of questions) {
+        counts.set(question.variant, (counts.get(question.variant) ?? 0) + 1);
+      }
+
+      return {
+        ...lesson,
+        questionCount: counts.size > 0 ? Math.max(...counts.values()) : 0,
+        completed: completedLessonIds.has(lesson.id),
+      };
+    }),
   };
 }
 
@@ -117,6 +125,10 @@ export type LearnerLesson = {
   content: string;
   xpReward: number;
   course: { slug: string; title: string };
+  /** Which question variant this visit serves. */
+  variant: number;
+  /** How many equivalent variants the lesson has. */
+  variantCount: number;
   questions: {
     id: string;
     type: "SINGLE_CHOICE" | "TRUE_FALSE" | "SHORT_TEXT";
@@ -130,10 +142,14 @@ export type LearnerLesson = {
  * Lesson data for the learner. Deliberately excludes `isCorrect` and
  * `explanation`: the answer key and the explanation are only returned after
  * the attempt is scored on the server.
+ *
+ * The served variant rotates with the learner's attempt count so repeat visits
+ * see a different (equivalent) question set.
  */
 export async function getLessonForLearner(
   courseSlug: string,
   lessonSlug: string,
+  userId: string,
 ): Promise<LearnerLesson | null> {
   const lesson = await prisma.lesson.findFirst({
     where: {
@@ -149,11 +165,12 @@ export async function getLessonForLearner(
       order: true,
       course: { select: { slug: true, title: true } },
       questions: {
-        orderBy: { order: "asc" },
+        orderBy: [{ variant: "asc" }, { order: "asc" }],
         select: {
           id: true,
           type: true,
           prompt: true,
+          variant: true,
           options: {
             orderBy: { order: "asc" },
             select: { id: true, text: true },
@@ -164,6 +181,16 @@ export async function getLessonForLearner(
   });
 
   if (!lesson) return null;
+
+  const variants = [...new Set(lesson.questions.map((question) => question.variant))]
+    .sort((a, b) => a - b);
+  const variantCount = variants.length;
+
+  const attemptCount = await prisma.lessonAttempt.count({
+    where: { userId, lessonId: lesson.id },
+  });
+  const variant =
+    variantCount > 0 ? variants[pickVariant(attemptCount, variantCount) - 1] : 1;
 
   const next = await prisma.lesson.findFirst({
     where: { course: { slug: courseSlug }, order: { gt: lesson.order } },
@@ -178,7 +205,16 @@ export async function getLessonForLearner(
     content: lesson.content,
     xpReward: lesson.xpReward,
     course: lesson.course,
-    questions: lesson.questions,
+    variant,
+    variantCount,
+    questions: lesson.questions
+      .filter((question) => question.variant === variant)
+      .map((question) => ({
+        id: question.id,
+        type: question.type,
+        prompt: question.prompt,
+        options: question.options,
+      })),
     nextLesson: next,
   };
 }

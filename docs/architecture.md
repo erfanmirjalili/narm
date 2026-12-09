@@ -47,10 +47,10 @@ domain → (هیچ‌چیز)
 
 ```text
 QuizForm (client)
-  └─ POST /api/lessons/:id/attempt { idempotencyKey, answers }
+  └─ POST /api/lessons/:id/attempt { idempotencyKey, variant, answers }
        ├─ auth() → ۴۰۱ اگر مهمان
        ├─ Zod → ۴۰۰ برای بدنهٔ نامعتبر / بزرگ
-       ├─ loadLesson()  (کلید پاسخ فقط سمت سرور)
+       ├─ loadLesson(variant)  (کلید پاسخ فقط سمت سرور)
        ├─ scoreAttempt()  (domain، خالص)
        ├─ quizXp()        (domain، سقف روزانه و ضدتکرار)
        └─ prisma.$transaction
@@ -59,6 +59,18 @@ QuizForm (client)
             ├─ User.xp / User.level
             └─ Enrollment.upsert
 ```
+
+### ۲٫۱ چرخش نسخه‌های کوییز
+
+- `Question.variant` نسخهٔ سؤال را نگه می‌دارد. هر نسخه باید همان تعداد سؤال و
+  همان ترکیب نوع سؤال را داشته باشد؛ تست `prisma/seed-data.test.ts` این را
+  تضمین می‌کند.
+- `getLessonForLearner` تعداد تلاش‌های کاربر را می‌شمارد و با
+  `pickVariant(attemptCount, variantCount)` نسخهٔ بعدی را انتخاب می‌کند.
+- `LessonAttempt.variant` نسخهٔ پاسخ‌داده‌شده را ثبت می‌کند؛ بهترین نمره در
+  سطح درس محاسبه می‌شود تا XP بین نسخه‌ها تکرار نشود.
+- seed با شناسهٔ ثابت (`q_<lesson>_v<variant>_<order>`) و `upsert` اجرا می‌شود؛
+  دیگر سؤال‌ها را پاک و از نو نمی‌سازد.
 
 نکته‌های امنیتی:
 
@@ -121,8 +133,9 @@ Sprint 3–4 اضافه می‌شود؛ زیرساخت نقش از الان هس
 
 | نوع | ابزار | نمونه |
 |---|---|---|
-| واحد دامنه | Vitest | XP، سطح، نمره‌دهی، نرمال‌سازی پاسخ فارسی، throttle، تم، Zod |
-| یکپارچه | Vitest + PostgreSQL | تراکنش attempt، برابری `SUM(XpEvent)=User.xp`، idempotency، XP بهبود، سقف روزانه |
+| واحد دامنه | Vitest | XP، سطح، نمره‌دهی، نرمال‌سازی پاسخ فارسی، چرخش نسخهٔ کوییز، throttle، تم، Zod |
+| محتوا | Vitest | invariant نسخه‌های seed: تعداد و نوع برابر، دقیقاً یک گزینهٔ درست، ترتیب یکتا |
+| یکپارچه | Vitest + PostgreSQL | تراکنش attempt، برابری `SUM(XpEvent)=User.xp`، idempotency، XP بهبود، سقف روزانه، نمره‌دهی نسخهٔ انتخابی |
 | E2E | Playwright | ثبت‌نام → درس → کوییز → XP پایدار و داشبورد؛ محافظت مسیر؛ خطای ورود؛ پایداری تم؛ ۳۲۰px |
 
 `npm test` تست‌های یکپارچه را در صورت نبود `DATABASE_URL` رد می‌کند؛ CI همیشه

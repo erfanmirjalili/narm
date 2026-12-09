@@ -78,6 +78,9 @@ model Question {
   prompt           String
   explanation      String?
   order            Int          @default(0)
+  // Quiz variants let a lesson rotate between equivalent question sets on
+  // repeat visits. Variant 1 is the default set.
+  variant          Int          @default(1)
   // Used to grade SHORT_TEXT answers in Sprint 1 with a normalised match.
   // Sprint 2 replaces this with rubric-based AI feedback.
   acceptedAnswers  String[]     @default([])
@@ -86,7 +89,7 @@ model Question {
   options Option[]
   answers AttemptAnswer[]
 
-  @@index([lessonId, order])
+  @@index([lessonId, variant, order])
 }
 
 model Option {
@@ -123,6 +126,8 @@ model LessonAttempt {
   idempotencyKey String?
   score          Int       @default(0)
   maxScore       Int       @default(0)
+  // Which quiz variant the learner answered. Null for pre-variant attempts.
+  variant        Int?
   completedAt    DateTime?
   createdAt      DateTime  @default(now())
 
