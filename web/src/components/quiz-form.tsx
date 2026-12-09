@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
+import { CheckIcon } from "@/components/icons";
 
 export type QuizQuestion = {
   id: string;
@@ -77,7 +78,7 @@ export function QuizForm({
 
   if (questions.length === 0) {
     return (
-      <section className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">
+      <section className="rounded-2xl border border-dashed border-line-strong bg-surface p-6 text-sm text-muted">
         برای این درس هنوز کوییز ساخته نشده است. محتوا را بخوان و بعداً برگرد.
       </section>
     );
@@ -167,14 +168,14 @@ export function QuizForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-bold text-slate-900">کوییز درس</h2>
-        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">
+        <h2 className="text-lg font-bold text-ink">کوییز درس</h2>
+        <span className="rounded-full border border-line bg-surface px-3 py-1 text-xs text-muted">
           {answeredCount} از {questions.length} پاسخ داده شده
         </span>
       </div>
 
       {error ? (
-        <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger-ink">
           {error}
         </p>
       ) : null}
@@ -184,26 +185,26 @@ export function QuizForm({
           aria-live="polite"
           className={`rounded-2xl border p-5 ${
             result.xp.levelUp
-              ? "border-emerald-200 bg-emerald-50"
-              : "border-indigo-200 bg-indigo-50"
+              ? "border-accent/40 bg-accent-soft"
+              : "border-brand/30 bg-brand-soft"
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-sm text-slate-600">
-                نمرهٔ تو: <strong className="text-slate-900">{result.score}</strong> از{" "}
-                <strong className="text-slate-900">{result.maxScore}</strong>
+              <p className="text-sm text-muted">
+                نمرهٔ تو: <strong className="text-ink">{result.score}</strong> از{" "}
+                <strong className="text-ink">{result.maxScore}</strong>
               </p>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-ink-soft">
                 {result.xp.awarded > 0
                   ? `+${result.xp.awarded} XP گرفتی (مجموع: ${result.xp.total} XP)`
                   : "برای این تلاش XP اضافه نشد (تکرار درس یا سقف روزانه)."}
               </p>
             </div>
             <div className="text-end">
-              <p className="text-sm font-bold text-slate-900">سطح {result.xp.level}</p>
+              <p className="text-sm font-bold text-ink">سطح {result.xp.level}</p>
               {result.xp.levelUp ? (
-                <p className="mt-1 rounded-full bg-emerald-600 px-3 py-1 text-xs font-bold text-white">
+                <p className="mt-1 rounded-full bg-accent px-3 py-1 text-xs font-bold text-on-accent">
                   سطح جدید! 🎉
                 </p>
               ) : null}
@@ -211,13 +212,13 @@ export function QuizForm({
           </div>
 
           {result.xp.capped ? (
-            <p className="mt-3 text-xs text-amber-700">
+            <p className="mt-3 text-xs text-warn-ink">
               به سقف XP روزانه رسیدی؛ بخشی از پاداش امروز ذخیره نشد.
             </p>
           ) : null}
 
           {result.duplicate ? (
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-3 text-xs text-muted">
               این ارسال قبلاً ثبت شده بود؛ نتیجهٔ همان تلاش نمایش داده می‌شود.
             </p>
           ) : null}
@@ -233,13 +234,15 @@ export function QuizForm({
           return (
             <li
               key={question.id}
-              className={`rounded-2xl border bg-white p-5 ${
-                missing ? "border-rose-300" : "border-slate-200"
+              className={`rounded-2xl border bg-surface p-5 shadow-card transition ${
+                missing ? "border-danger/60" : "border-line"
               }`}
             >
               <fieldset disabled={pending || Boolean(result)}>
-                <legend className="w-full text-sm font-semibold leading-7 text-slate-900">
-                  <span className="me-2 text-slate-400">{index + 1}.</span>
+                <legend className="w-full text-sm font-semibold leading-7 text-ink">
+                  <span className="me-2.5 inline-grid size-6 place-items-center rounded-lg bg-surface-2 text-xs font-bold text-ink-soft">
+                    {index + 1}
+                  </span>
                   {question.prompt}
                 </legend>
 
@@ -252,14 +255,14 @@ export function QuizForm({
                     }
                     placeholder="پاسخ کوتاه…"
                     aria-label="پاسخ کوتاه"
-                    className="mt-3 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50"
+                    className="mt-3 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none transition placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:bg-surface-2 disabled:text-muted"
                   />
                 ) : (
                   <div className="mt-3 space-y-2">
                     {question.options.map((option) => (
                       <label
                         key={option.id}
-                        className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40"
+                        className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-ink-soft transition hover:border-brand/40 hover:bg-brand-soft/40 has-[:checked]:border-brand has-[:checked]:bg-brand-soft has-[:checked]:font-medium has-[:checked]:text-brand-ink"
                       >
                         <input
                           type="radio"
@@ -269,7 +272,7 @@ export function QuizForm({
                           onChange={() =>
                             updateDraft(question.id, { optionId: option.id })
                           }
-                          className="size-4 accent-indigo-600"
+                          className="size-4 accent-brand"
                         />
                         {option.text}
                       </label>
@@ -282,12 +285,19 @@ export function QuizForm({
                 <div
                   className={`mt-4 rounded-xl px-4 py-3 text-sm ${
                     answer.isCorrect
-                      ? "bg-emerald-50 text-emerald-800"
-                      : "bg-rose-50 text-rose-800"
+                      ? "bg-accent-soft text-accent-ink"
+                      : "bg-danger-soft text-danger-ink"
                   }`}
                 >
-                  <p className="font-semibold">
-                    {answer.isCorrect ? "درست بود ✓" : "درست نبود ✗"}
+                  <p className="flex items-center gap-1.5 font-semibold">
+                    {answer.isCorrect ? (
+                      <>
+                        <CheckIcon className="size-4" />
+                        درست بود
+                      </>
+                    ) : (
+                      "درست نبود ✗"
+                    )}
                   </p>
                   {!answer.isCorrect ? (
                     <p className="mt-1">
@@ -302,7 +312,7 @@ export function QuizForm({
                     </p>
                   ) : null}
                   {answer.explanation ? (
-                    <p className="mt-2 leading-7 text-slate-600">{answer.explanation}</p>
+                    <p className="mt-2 leading-7 text-ink-soft">{answer.explanation}</p>
                   ) : null}
                 </div>
               ) : null}
@@ -317,14 +327,14 @@ export function QuizForm({
             {nextLesson ? (
               <Link
                 href={`/courses/${courseSlug}/lessons/${nextLesson.slug}`}
-                className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500"
+                className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-on-brand shadow-sm transition hover:bg-brand-strong"
               >
                 درس بعدی: {nextLesson.title}
               </Link>
             ) : (
               <Link
                 href={`/courses/${courseSlug}`}
-                className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500"
+                className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-on-brand shadow-sm transition hover:bg-brand-strong"
               >
                 بازگشت به دوره
               </Link>
@@ -332,7 +342,7 @@ export function QuizForm({
             <button
               type="button"
               onClick={retry}
-              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-white"
+              className="rounded-xl border border-line px-4 py-2 text-sm font-medium text-ink-soft transition hover:bg-surface-2 hover:text-ink"
             >
               تمرین دوباره (بدون XP)
             </button>
@@ -341,7 +351,7 @@ export function QuizForm({
           <button
             type="submit"
             disabled={pending}
-            className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-on-brand shadow-sm transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
           >
             {pending ? "در حال ثبت…" : "ارسال پاسخ‌ها"}
           </button>

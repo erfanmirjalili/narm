@@ -71,7 +71,8 @@ test("register, complete a lesson, keep XP and sign out", async ({ page }) => {
   await expect(page.getByText("درس کامل‌شده", { exact: true })).toBeVisible();
   await expect(page.getByText("مقیاس‌پذیری (Scalability)").first()).toBeVisible();
 
-  await page.getByRole("button", { name: "خروج" }).click();
+  await page.getByRole("button", { name: "منوی حساب کاربری" }).click();
+  await page.getByRole("button", { name: "خروج از حساب" }).click();
   await expect(page).toHaveURL("/");
 
   await page.goto("/courses");

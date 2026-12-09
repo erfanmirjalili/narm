@@ -1,9 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { XpBar } from "@/components/xp-bar";
+import type { ComponentType } from "react";
 import { requireUser } from "@/server/auth/guards";
 import { getDashboardData } from "@/server/db/dashboard";
 import { xpForLevel, xpIntoLevel, xpToNextLevel } from "@/domain/gamification/rules";
+import { ProgressBar } from "@/components/progress-bar";
+import {
+  BoltIcon,
+  BookIcon,
+  LayersIcon,
+  TargetIcon,
+} from "@/components/icons";
 
 export const metadata: Metadata = {
   title: "پیشرفت من",
@@ -13,12 +20,27 @@ function formatDate(date: Date): string {
   return new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium" }).format(date);
 }
 
-function StatCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function StatCard({
+  label,
+  value,
+  hint,
+  icon: Icon,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  icon: ComponentType<{ className?: string }>;
+}) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5">
-      <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className="mt-2 text-2xl font-black text-slate-900">{value}</p>
-      {hint ? <p className="mt-1 text-[11px] text-slate-400">{hint}</p> : null}
+    <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-medium text-muted">{label}</p>
+        <span className="grid size-8 place-items-center rounded-lg bg-surface-2 text-ink-soft">
+          <Icon className="size-4" />
+        </span>
+      </div>
+      <p className="mt-2 text-2xl font-black text-ink">{value}</p>
+      {hint ? <p className="mt-1 text-[11px] leading-5 text-muted">{hint}</p> : null}
     </div>
   );
 }
@@ -33,57 +55,78 @@ export default async function DashboardPage() {
     100,
     Math.round((xpIntoLevel(user.xp) / levelSpan) * 100),
   );
+  const remaining = Math.max(0, xpForLevel(user.level + 1) - user.xp);
 
   return (
     <div className="space-y-8">
       <header className="space-y-2">
-        <p className="text-xs font-semibold tracking-widest text-indigo-500">پیشرفت من</p>
-        <h1 className="text-2xl font-bold text-slate-900">
+        <p className="text-xs font-semibold tracking-widest text-brand">پیشرفت من</p>
+        <h1 className="text-2xl font-bold text-ink sm:text-3xl">
           {user.name ?? "یادگیرنده"}، اینجا مسیرت را می‌بینی
         </h1>
-        <p className="max-w-2xl text-sm leading-7 text-slate-500">
+        <p className="max-w-2xl text-sm leading-7 text-muted">
           همهٔ اعداد این صفحه از دیتابیس می‌آیند؛ بعد از هر کوییز و هر refresh همان چیزی
           را می‌بینی که واقعاً ذخیره شده است.
         </p>
       </header>
 
-      <section className="grid gap-4 lg:grid-cols-[1.2fr_2fr]">
-        <div className="rounded-3xl bg-slate-950 p-6 text-slate-100">
-          <div className="flex items-baseline justify-between">
-            <div>
-              <p className="text-xs text-slate-400">سطح فعلی</p>
-              <p className="mt-1 text-3xl font-black">{user.level}</p>
+      <section className="grid gap-4 lg:grid-cols-[1.15fr_2fr]">
+        <div className="relative overflow-hidden rounded-3xl bg-slate-950 p-6 text-slate-100 shadow-2xl ring-1 ring-white/10">
+          <div className="pointer-events-none absolute -end-16 -top-20 size-52 rounded-full bg-indigo-500/30 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-20 -start-16 size-52 rounded-full bg-emerald-400/15 blur-3xl" />
+
+          <div className="relative flex items-center gap-5">
+            <div
+              className="grid size-24 shrink-0 place-items-center rounded-full"
+              style={{
+                background: `conic-gradient(#818cf8 ${levelProgress * 3.6}deg, rgba(255,255,255,0.12) 0deg)`,
+              }}
+              role="img"
+              aria-label={`${levelProgress}% پیشرفت تا سطح ${user.level + 1}`}
+            >
+              <div className="grid size-[84px] place-items-center rounded-full bg-slate-950">
+                <span className="text-[10px] text-slate-400">سطح</span>
+                <span className="text-3xl font-black leading-none">{user.level}</span>
+              </div>
             </div>
-            <p className="text-sm text-slate-300">{user.xp} XP</p>
-          </div>
 
-          <div className="mt-5">
-            <XpBar xp={user.xp} level={user.level} size="full" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-slate-200">{user.xp} XP</p>
+              <p className="mt-1 text-xs leading-6 text-slate-400">
+                از {currentLevelXp} XP شروع سطح {user.level}؛ {levelProgress}% تا سطح{" "}
+                {user.level + 1}
+              </p>
+              <ProgressBar
+                value={levelProgress}
+                label={`پیشرفت تا سطح ${user.level + 1}`}
+                tone="inverse"
+                size="md"
+                className="mt-2"
+              />
+              <p className="mt-1.5 text-[11px] text-slate-400">
+                {remaining > 0 ? `${remaining} XP تا سطح بعد` : "آمادهٔ سطح بعدی"}
+              </p>
+            </div>
           </div>
-
-          <p className="mt-4 text-xs leading-6 text-slate-400">
-            از {currentLevelXp} XP شروع سطح {user.level}؛ {levelProgress}% تا سطح{" "}
-            {user.level + 1} طی شده است.
-          </p>
 
           {data.nextLesson ? (
             <Link
               href={`/courses/${data.nextLesson.courseSlug}/lessons/${data.nextLesson.lessonSlug}`}
-              className="mt-5 block rounded-xl bg-emerald-400 px-4 py-2.5 text-center text-sm font-bold text-emerald-950 transition hover:bg-emerald-300"
+              className="relative mt-5 block rounded-xl bg-emerald-400 px-4 py-2.5 text-center text-sm font-bold text-emerald-950 transition hover:bg-emerald-300"
             >
               ادامهٔ یادگیری: {data.nextLesson.lessonTitle}
             </Link>
           ) : data.courses.length > 0 ? (
             <Link
               href={`/courses/${data.courses[0].slug}`}
-              className="mt-5 block rounded-xl bg-emerald-400 px-4 py-2.5 text-center text-sm font-bold text-emerald-950 transition hover:bg-emerald-300"
+              className="relative mt-5 block rounded-xl bg-emerald-400 px-4 py-2.5 text-center text-sm font-bold text-emerald-950 transition hover:bg-emerald-300"
             >
               مرور دورهٔ {data.courses[0].title}
             </Link>
           ) : (
             <Link
               href="/courses"
-              className="mt-5 block rounded-xl bg-emerald-400 px-4 py-2.5 text-center text-sm font-bold text-emerald-950 transition hover:bg-emerald-300"
+              className="relative mt-5 block rounded-xl bg-emerald-400 px-4 py-2.5 text-center text-sm font-bold text-emerald-950 transition hover:bg-emerald-300"
             >
               شروع یک دوره
             </Link>
@@ -95,44 +138,51 @@ export default async function DashboardPage() {
             label="درس کامل‌شده"
             value={String(data.stats.completedLessons)}
             hint="درس‌های یکتایی که حداقل یک بار کامل کرده‌ای"
+            icon={BookIcon}
           />
           <StatCard
             label="تلاش در کوییز"
             value={String(data.stats.totalAttempts)}
             hint="شامل تمرین‌های تکراری"
+            icon={LayersIcon}
           />
           <StatCard
             label="دقت پاسخ‌ها"
             value={`${data.stats.accuracy}%`}
             hint={`${data.stats.correctAnswers} درست از ${data.stats.totalAnswers} پاسخ`}
+            icon={TargetIcon}
           />
           <StatCard
             label="XP کل"
             value={String(user.xp)}
-            hint={`${Math.max(0, xpForLevel(user.level + 1) - user.xp)} XP تا سطح بعد`}
+            hint={`${remaining} XP تا سطح بعد`}
+            icon={BoltIcon}
           />
         </div>
       </section>
 
       <section aria-labelledby="my-courses" className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="my-courses" className="text-lg font-bold text-slate-900">
+          <h2 id="my-courses" className="text-lg font-bold text-ink">
             دوره‌های من
           </h2>
-          <Link href="/courses" className="text-sm font-medium text-indigo-600 hover:text-indigo-500">
+          <Link
+            href="/courses"
+            className="text-sm font-medium text-brand-ink transition hover:text-brand"
+          >
             همهٔ دوره‌ها ←
           </Link>
         </div>
 
         {data.courses.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-            <p className="text-sm font-semibold text-slate-700">هنوز در دوره‌ای ثبت‌نام نکرده‌ای.</p>
-            <p className="mt-2 text-sm text-slate-500">
+          <div className="rounded-2xl border border-dashed border-line-strong bg-surface p-8 text-center">
+            <p className="text-sm font-semibold text-ink">هنوز در دوره‌ای ثبت‌نام نکرده‌ای.</p>
+            <p className="mt-2 text-sm text-muted">
               از فهرست دوره‌ها یکی را انتخاب کن؛ با اولین کوییز، پیشرفتت اینجا ساخته می‌شود.
             </p>
             <Link
               href="/courses"
-              className="mt-4 inline-block rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500"
+              className="mt-4 inline-block rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-on-brand shadow-sm transition hover:bg-brand-strong"
             >
               دیدن دوره‌ها
             </Link>
@@ -148,45 +198,44 @@ export default async function DashboardPage() {
               return (
                 <li
                   key={course.slug}
-                  className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5"
+                  className="flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-card"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <h3 className="font-bold text-slate-900">{course.title}</h3>
-                    <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">
+                    <h3 className="font-bold text-ink">{course.title}</h3>
+                    <span className="shrink-0 rounded-full bg-surface-2 px-3 py-1 text-xs text-ink-soft">
                       {course.completedLessons} از {course.totalLessons}
                     </span>
                   </div>
 
-                  <div
-                    className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"
-                    role="progressbar"
-                    aria-valuenow={percent}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-label={`پیشرفت ${course.title}`}
-                  >
-                    <div
-                      className="h-full rounded-full bg-indigo-500"
-                      style={{ width: `${percent}%` }}
+                  <div className="mt-3">
+                    <div className="flex items-center justify-between text-[11px] text-muted">
+                      <span>پیشرفت دوره</span>
+                      <span className="font-semibold tabular-nums text-ink-soft">{percent}%</span>
+                    </div>
+                    <ProgressBar
+                      value={percent}
+                      label={`پیشرفت ${course.title}`}
+                      size="sm"
+                      className="mt-1"
                     />
                   </div>
 
                   <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
                     <Link
                       href={`/courses/${course.slug}`}
-                      className="font-medium text-indigo-600 hover:text-indigo-500"
+                      className="font-medium text-brand-ink transition hover:text-brand"
                     >
                       جزئیات دوره
                     </Link>
                     {course.nextLesson ? (
                       <Link
                         href={`/courses/${course.slug}/lessons/${course.nextLesson.slug}`}
-                        className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-700"
+                        className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-canvas transition hover:opacity-85"
                       >
                         ادامه: {course.nextLesson.title}
                       </Link>
                     ) : (
-                      <span className="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+                      <span className="rounded-lg bg-accent-soft px-3 py-1.5 text-xs font-semibold text-accent-ink">
                         همهٔ درس‌ها را دیده‌ای ✓
                       </span>
                     )}
@@ -199,36 +248,36 @@ export default async function DashboardPage() {
       </section>
 
       <section aria-labelledby="recent-activity" className="space-y-3">
-        <h2 id="recent-activity" className="text-lg font-bold text-slate-900">
+        <h2 id="recent-activity" className="text-lg font-bold text-ink">
           فعالیت اخیر
         </h2>
 
         {data.recentAttempts.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+          <div className="rounded-2xl border border-dashed border-line-strong bg-surface p-8 text-center text-sm text-muted">
             هنوز کوییزی نداده‌ای. اولین درس را باز کن و بعد از خواندن، کوییز را کامل کن.
           </div>
         ) : (
-          <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
             {data.recentAttempts.map((attempt) => (
               <li
                 key={attempt.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
+                className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition hover:bg-surface-2"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-900">
+                  <p className="truncate text-sm font-semibold text-ink">
                     {attempt.lessonTitle}
                   </p>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="mt-0.5 text-xs text-muted">
                     {attempt.courseTitle} · {formatDate(attempt.createdAt)}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3 text-xs">
+                <div className="flex items-center gap-2 text-xs">
                   <span
                     className={`rounded-full px-3 py-1 font-semibold ${
                       attempt.score === attempt.maxScore
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-slate-100 text-slate-600"
+                        ? "bg-accent-soft text-accent-ink"
+                        : "bg-surface-2 text-ink-soft"
                     }`}
                   >
                     {attempt.score} از {attempt.maxScore}
@@ -236,15 +285,15 @@ export default async function DashboardPage() {
                   <span
                     className={`rounded-full px-3 py-1 font-semibold ${
                       attempt.xpEarned > 0
-                        ? "bg-indigo-50 text-indigo-700"
-                        : "bg-slate-100 text-slate-500"
+                        ? "bg-brand-soft text-brand-ink"
+                        : "bg-surface-2 text-muted"
                     }`}
                   >
                     {attempt.xpEarned > 0 ? `+${attempt.xpEarned} XP` : "بدون XP"}
                   </span>
                   <Link
                     href={`/courses/${attempt.courseSlug}/lessons/${attempt.lessonSlug}`}
-                    className="font-medium text-indigo-600 hover:text-indigo-500"
+                    className="font-medium text-brand-ink transition hover:text-brand"
                   >
                     مرور
                   </Link>

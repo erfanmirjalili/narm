@@ -7,6 +7,16 @@ import { expect, test } from "@playwright/test";
  */
 test.use({ viewport: { width: 320, height: 720 } });
 
+test("guest pages do not overflow horizontally at 320px", async ({ page }) => {
+  for (const path of ["/", "/login", "/register"]) {
+    await page.goto(path);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow, `horizontal overflow on ${path}`).toBeLessThanOrEqual(1);
+  }
+});
+
 test("logged-in pages do not overflow horizontally at 320px", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("ایمیل", { exact: true }).fill("learner@narm.dev");

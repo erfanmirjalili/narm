@@ -16,9 +16,11 @@ src/
 │  ├─ api/auth/[...]        هندلر Auth.js
 │  └─ api/lessons/[id]/     POST پاسخ کوییز
 ├─ components/              UI خالص و کلاینت‌کامپوننت‌ها
+│                             (theme-toggle، account-menu، main-nav، progress-bar، quiz-form)
 ├─ domain/                  منطق خالص، بدون Prisma/Next/React
 │  ├─ gamification/         قواعد XP و سطح
 │  ├─ scoring.ts            نمره‌دهی کوییز
+│  ├─ theme.ts              ترجیح تم + اسکریپت پیش از paint
 │  ├─ throttle.ts           محدودیت تلاش ورود
 │  └─ validation/           schemaهای Zod
 ├─ server/                  فقط سرور
@@ -92,18 +94,41 @@ Sprint 3–4 اضافه می‌شود؛ زیرساخت نقش از الان هس
 | Validation | Zod در Server Action و API + `aria-describedby` طبیعی برچسب‌ها |
 | Access | ریدایرکت به `/login?next=...` با حفظ مسیر مقصد |
 
-## ۵. استراتژی تست
+## ۵. سیستم طراحی و تم
+
+- همهٔ رنگ‌ها در `app/globals.css` توکن معنایی دارند: `--canvas`, `--surface`,
+  `--surface-2/3`, `--ink`, `--ink-soft`, `--muted`, `--line`, `--brand`,
+  `--accent`, `--danger` و `--on-brand/…`. `@theme inline` آن‌ها را به
+  utilityهای Tailwind (`bg-surface`, `text-ink`, `border-line`, …) وصل می‌کند.
+- تم تاریک فقط با کلاس `.dark` روی `<html>` و بازتعریف همان توکن‌ها اعمال
+  می‌شود؛ کامپوننت‌ها هیچ کلاس `dark:` ندارند و دو تم نمی‌توانند از هم دور بیفتند.
+- `domain/theme.ts` کلید ذخیره، سه گزینه و `resolveTheme` را نگه می‌دارد.
+  اسکریپت کوچک داخل `app/layout.tsx` پیش از اولین paint تم ذخیره‌شده را اعمال
+  می‌کند تا فلش سفید/تاریک رخ ندهد.
+- `ThemeToggle` با `useSyncExternalStore` هم `localStorage` و هم تغییر
+  `prefers-color-scheme` را دنبال می‌کند؛ سه حالت روشن/تاریک/سیستم دارد.
+- `main-nav` مسیر فعال را با `usePathname` و `aria-current="page"` نشان می‌دهد.
+- منوی حساب (`account-menu`) نام، ایمیل، نقش، XP/سطح و خروج را نگه می‌دارد؛
+  دکمهٔ خروج از هدر شلوغ به داخل منو منتقل شده است.
+- `ProgressBar` یک کامپوننت مشترک با toneهای `brand | accent | inverse` است و
+  در `XpBar`، کارت دوره و داشبورد استفاده می‌شود؛ `role="progressbar"` و
+  `aria-valuetext` دارد.
+- دسترسی‌پذیری: لینک پرش به محتوا، `:focus-visible` سراسری، بستن منوها با
+  `Escape` و کلیک بیرون، و رنگ متن جداگانه (`--on-brand`) برای کنتراست در
+  هر دو تم.
+
+## ۶. استراتژی تست
 
 | نوع | ابزار | نمونه |
 |---|---|---|
-| واحد دامنه | Vitest | XP، سطح، نمره‌دهی، نرمال‌سازی پاسخ فارسی، throttle، Zod |
+| واحد دامنه | Vitest | XP، سطح، نمره‌دهی، نرمال‌سازی پاسخ فارسی، throttle، تم، Zod |
 | یکپارچه | Vitest + PostgreSQL | تراکنش attempt، برابری `SUM(XpEvent)=User.xp`، idempotency، سقف روزانه |
-| E2E | Playwright | ثبت‌نام → درس → کوییز → XP پایدار و داشبورد؛ محافظت مسیر؛ خطای ورود؛ ۳۲۰px |
+| E2E | Playwright | ثبت‌نام → درس → کوییز → XP پایدار و داشبورد؛ محافظت مسیر؛ خطای ورود؛ پایداری تم؛ ۳۲۰px |
 
 `npm test` تست‌های یکپارچه را در صورت نبود `DATABASE_URL` رد می‌کند؛ CI همیشه
 دیتابیس دارد.
 
-## ۶. مرزهای Sprint 1
+## ۷. مرزهای Sprint 1
 
 داخل: احراز هویت، دوره/درس، کوییز سه‌نوعی، XP/سطح، ثبت‌نام دوره، E2E دود.
 خارج: تعیین سطح، استریک، نشان، کوئست، دوستان، لیدربورد، AI، پنل محتوا، پت.
