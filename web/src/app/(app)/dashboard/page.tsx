@@ -6,6 +6,7 @@ import { getDashboardData } from "@/server/db/dashboard";
 import { getDailyStatus } from "@/server/db/daily";
 import { getPlacementSummary } from "@/server/db/placement";
 import { getReviewSummary } from "@/server/db/review";
+import { getBadgeLibrary } from "@/server/db/badges";
 import { xpForLevel, xpIntoLevel, xpToNextLevel } from "@/domain/gamification/rules";
 import { ProgressBar } from "@/components/progress-bar";
 import {
@@ -50,12 +51,14 @@ function StatCard({
 
 export default async function DashboardPage() {
   const user = await requireUser("/dashboard");
-  const [data, daily, placement, review] = await Promise.all([
+  const [data, daily, placement, review, badges] = await Promise.all([
     getDashboardData(user.id),
     getDailyStatus(user.id),
     getPlacementSummary(user.id),
     getReviewSummary(user.id),
+    getBadgeLibrary(user.id),
   ]);
+  const earnedBadges = badges.filter((badge) => badge.earnedAt !== null);
 
   const currentLevelXp = xpForLevel(user.level);
   const levelSpan = Math.max(1, xpToNextLevel(user.xp));
@@ -318,6 +321,54 @@ export default async function DashboardPage() {
               سقف روزانه {daily.dailyCap} XP؛ فردا از صفر شروع می‌شود.
             </p>
           </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="badges" className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="badges" className="text-lg font-bold text-ink">
+            نشان‌ها
+          </h2>
+          <Link
+            href="/achievements"
+            className="text-sm font-medium text-brand-ink transition hover:text-brand"
+          >
+            همهٔ دستاوردها ←
+          </Link>
+        </div>
+
+        <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+          {earnedBadges.length > 0 ? (
+            <>
+              <ul className="flex flex-wrap gap-2">
+                {earnedBadges.slice(0, 4).map((badge) => (
+                  <li
+                    key={badge.code}
+                    className="rounded-full bg-brand-soft px-3 py-1.5 text-xs font-semibold text-brand-ink"
+                  >
+                    {badge.title}
+                  </li>
+                ))}
+                {earnedBadges.length > 4 ? (
+                  <li className="rounded-full bg-surface-2 px-3 py-1.5 text-xs font-semibold text-ink-soft">
+                    +{earnedBadges.length - 4} تای دیگر
+                  </li>
+                ) : null}
+              </ul>
+              <p className="mt-3 text-[11px] leading-5 text-muted">
+                {earnedBadges.length} از {badges.length} نشان کسب شده؛ نشان‌ها XP نمی‌دهند و
+                فقط ثبت پیشرفت واقعی‌ت‌اند.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-semibold text-ink">هنوز نشانی نگرفته‌ای.</p>
+              <p className="mt-2 text-sm leading-6 text-muted">
+                با اولین درس کامل‌شده اولین نشانت را می‌گیری؛ شرایط همهٔ نشان‌ها در صفحهٔ
+                دستاوردها نوشته شده است.
+              </p>
+            </>
+          )}
         </div>
       </section>
 

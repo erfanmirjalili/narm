@@ -106,3 +106,13 @@ export function SparklesIcon(props: IconProps) {
     </svg>
   );
 }
+
+/** Medal used by the achievements (badges) surface. */
+export function AwardIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="12" cy="9" r="5.5" />
+      <path d="M8.5 13.6 7 21l5-2.5L17 21l-1.5-7.4" />
+    </svg>
+  );
+}

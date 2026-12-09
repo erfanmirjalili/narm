@@ -24,7 +24,12 @@ test("logged-in pages do not overflow horizontally at 320px", async ({ page }) =
   await page.getByRole("button", { name: "ورود", exact: true }).click();
   await expect(page).toHaveURL(/\/courses/);
 
-  for (const path of ["/courses", "/courses/system-design-basics", "/dashboard"]) {
+  for (const path of [
+    "/courses",
+    "/courses/system-design-basics",
+    "/dashboard",
+    "/achievements",
+  ]) {
     await page.goto(path);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
