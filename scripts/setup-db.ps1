@@ -6,7 +6,7 @@
     1. Asks for the PostgreSQL password (masked while typing).
     2. Writes web/.env with a correctly URL-encoded connection string.
     3. Applies Prisma migrations to the local "narm" database.
-    4. Runs the seed (one System Design course + two lessons).
+    4. Runs the seed (System Design course, four lessons, demo accounts).
 
   Usage (from the repository root):
     .\scripts\setup-db.ps1
@@ -45,10 +45,25 @@ if ([string]::IsNullOrWhiteSpace($plain)) {
 # Encode so characters like @ : / # ? & % survive inside the URL.
 $encoded = [uri]::EscapeDataString($plain)
 
+# Keep an existing AUTH_SECRET so sessions survive re-running the setup.
+$authSecret = $null
+if (Test-Path $envFile) {
+  $existing = Get-Content $envFile | Where-Object { $_ -match '^AUTH_SECRET=' } | Select-Object -First 1
+  if ($existing) {
+    $authSecret = ($existing -replace '^AUTH_SECRET=', '').Trim('"')
+  }
+}
+if ([string]::IsNullOrWhiteSpace($authSecret)) {
+  $bytes = New-Object byte[] 32
+  [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+  $authSecret = [Convert]::ToBase64String($bytes)
+}
+
 $lines = @(
   "# Local development environment. This file is gitignored.",
   "DATABASE_URL=`"postgresql://postgres:$encoded@localhost:5432/narm?schema=public`"",
-  "NEXT_PUBLIC_APP_URL=`"http://localhost:3000`""
+  "NEXT_PUBLIC_APP_URL=`"http://localhost:3000`"",
+  "AUTH_SECRET=`"$authSecret`""
 )
 
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
