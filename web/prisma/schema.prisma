@@ -51,6 +51,42 @@ model User {
   streakDays      StreakDay[]
   placementResult PlacementResult?
   reviewSessions  ReviewSession[]
+  badges          UserBadge[]
+}
+
+/// A data-driven achievement definition. `criteria` is a small JSON document
+/// validated by `badgeCriteriaSchema`; `threshold` is the number to reach.
+/// Badges never grant XP: they are a pure record of what the learner did.
+model Badge {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  title       String
+  description String
+  criteria    Json
+  threshold   Int      @default(1)
+  active      Boolean  @default(true)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  userBadges UserBadge[]
+
+  @@index([active, order])
+}
+
+/// One earned badge per learner. The unique pair is the idempotency key: a
+/// replayed attempt or a repeated friendship event can never award twice.
+model UserBadge {
+  id       String   @id @default(cuid())
+  userId   String
+  badgeId  String
+  earnedAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge Badge @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, badgeId])
+  @@index([userId, earnedAt])
 }
 
 /// One row per learner per local day. It is the idempotency key for daily

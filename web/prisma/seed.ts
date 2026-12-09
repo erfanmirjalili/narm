@@ -1,6 +1,7 @@
 import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { PrismaClient, Role } from "@prisma/client";
+import { BADGE_DEFINITIONS } from "../src/domain/gamification/badges";
 import { course, placementQuestions } from "./seed-data";
 
 const prisma = new PrismaClient();
@@ -192,6 +193,32 @@ async function main() {
     where: { id: { notIn: keepPlacementQuestionIds } },
   });
   console.log(`  - ${placementQuestions.length} placement questions ready`);
+
+  // Badges are data: the same definitions the evaluator reads, upserted by a
+  // stable code so re-seeding never duplicates or re-dates an award.
+  for (const badge of BADGE_DEFINITIONS) {
+    await prisma.badge.upsert({
+      where: { code: badge.code },
+      update: {
+        title: badge.title,
+        description: badge.description,
+        criteria: badge.criteria,
+        threshold: badge.threshold,
+        order: badge.order,
+        active: true,
+      },
+      create: {
+        code: badge.code,
+        title: badge.title,
+        description: badge.description,
+        criteria: badge.criteria,
+        threshold: badge.threshold,
+        order: badge.order,
+        active: true,
+      },
+    });
+  }
+  console.log(`  - ${BADGE_DEFINITIONS.length} badges ready`);
 
   // Demo accounts — development and E2E only. Never use these passwords in
   // production; the README lists them and says so explicitly.
