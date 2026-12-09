@@ -34,6 +34,9 @@ type AttemptResult = {
     total: number;
     level: number;
     levelUp: boolean;
+    previousBest: number;
+    best: number;
+    improved: boolean;
   };
 };
 
@@ -195,12 +198,19 @@ export function QuizForm({
                 نمرهٔ تو: <strong className="text-ink">{result.score}</strong> از{" "}
                 <strong className="text-ink">{result.maxScore}</strong>
               </p>
+              {result.xp.previousBest > 0 ? (
+                <p className="mt-1 text-xs text-muted">
+                  بهترین نمرهٔ قبلی‌ات: {result.xp.previousBest} از {result.maxScore}
+                </p>
+              ) : null}
               <p className="mt-1 text-sm text-ink-soft">
                 {result.xp.awarded > 0
                   ? `+${result.xp.awarded} XP گرفتی (مجموع: ${result.xp.total} XP)`
                   : result.xp.capped
                     ? "به سقف XP روزانه رسیدی؛ پاداش این تلاش ذخیره نشد."
-                    : "این تلاش XP نداشت؛ برای XP بهترین نتیجه‌ات را بهتر کن."}
+                    : result.xp.best >= result.maxScore
+                      ? "این درس را قبلاً بی‌نقص کامل کرده‌ای؛ تکرار برای تمرین است و XP ندارد. یک درس دیگر را امتحان کن."
+                      : `این تلاش XP نداشت؛ برای XP باید از بهترین نمره‌ات (${result.xp.previousBest} از ${result.maxScore}) بهتر شوی.`}
               </p>
             </div>
             <div className="text-end">

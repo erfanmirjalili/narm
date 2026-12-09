@@ -41,6 +41,12 @@ export type AttemptResponse = {
     total: number;
     level: number;
     levelUp: boolean;
+    /** Best score before this attempt (for explaining a repeat award). */
+    previousBest: number;
+    /** Best score after this attempt. */
+    best: number;
+    /** True when this attempt beat the previous best score. */
+    improved: boolean;
   };
 };
 
@@ -148,6 +154,12 @@ async function findExistingAttempt(
     _sum: { amount: true },
   });
 
+  const best = await prisma.lessonAttempt.aggregate({
+    where: { userId, lessonId, completedAt: { not: null } },
+    _max: { score: true },
+  });
+  const bestScore = best._max.score ?? attempt.score;
+
   const scored = scoreAttempt(
     lesson.questions,
     attempt.answers.map((answer) => ({
@@ -178,6 +190,9 @@ async function findExistingAttempt(
       total: user.xp,
       level: user.level,
       levelUp: false,
+      previousBest: bestScore,
+      best: bestScore,
+      improved: false,
     },
   };
 }
@@ -315,6 +330,9 @@ export async function submitAttempt(input: {
         total: outcome.totalXp,
         level: outcome.level,
         levelUp: outcome.level > user.level,
+        previousBest: previousBestCorrect,
+        best: Math.max(previousBestCorrect, scored.score),
+        improved: scored.score > previousBestCorrect,
       },
     };
   } catch (error) {

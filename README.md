@@ -126,6 +126,21 @@ npm run dev
 
 > این رمزها فقط برای دمو و E2E هستند. در محیط واقعی باید حذف/تغییر کنند.
 
+### ریست پیشرفت (فقط توسعه)
+
+اگر می‌خواهی XP و تلاش‌های یک حساب را پاک کنی و درس‌ها را از صفر بازی کنی:
+
+```powershell
+npm run db:reset-progress -- learner@narm.dev
+
+# یا برای همهٔ حساب‌ها
+npm run db:reset-progress -- --all
+```
+
+حساب، ثبت‌نام و محتوا دست‌نخورده می‌مانند؛ فقط تلاش‌ها، رویدادهای XP و مقدار
+`User.xp`/`User.level` صفر می‌شوند. این اسکریپت در `NODE_ENV=production` اجرا
+نمی‌شود مگر با `ALLOW_PROGRESS_RESET=1`.
+
 ### مسیرهای اصلی
 
 | مسیر | دسترسی | توضیح |
@@ -200,6 +215,7 @@ DATABASE_URL="postgresql://postgres:postgres@localhost:5433/narm?schema=public"
 | `npm run db:migrate` | ساخت/اعمال migration در توسعه |
 | `npm run db:migrate:deploy` | اعمال migrationهای موجود |
 | `npm run db:seed` | درج محتوای نمونه |
+| `npm run db:reset-progress` | پاک‌کردن XP و تلاش‌ها برای شروع دوباره (فقط توسعه) |
 | `npm run db:studio` | Prisma Studio |
 
 ---

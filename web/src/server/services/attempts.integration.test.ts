@@ -261,6 +261,9 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
     });
     expect(second.score).toBe(1);
     expect(second.xp.awarded).toBe(5); // only the newly-correct answer
+    expect(second.xp.previousBest).toBe(0);
+    expect(second.xp.best).toBe(1);
+    expect(second.xp.improved).toBe(true);
 
     const third = await submitAttempt({
       userId: ids.improvementUserId,
@@ -282,6 +285,9 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
       },
     });
     expect(fourth.xp.awarded).toBe(0); // no further improvement
+    expect(fourth.xp.previousBest).toBe(2);
+    expect(fourth.xp.best).toBe(2);
+    expect(fourth.xp.improved).toBe(false);
 
     const user = await prisma.user.findUniqueOrThrow({
       where: { id: ids.improvementUserId },
