@@ -162,12 +162,13 @@ Sprint 3–4 اضافه می‌شود؛ زیرساخت نقش از الان هس
 
 - بانک جدا: `PlacementQuestion` / `PlacementOption` با هشت سؤال ثابت و ترتیب
   `order`. این بانک از `Question` درس‌ها جداست و از seed پر می‌شود.
-- `GET /api/placement` سؤال‌ها را **بدون** `isCorrect` و `explanation` برمی‌گرداند؛
-  `POST /api/placement` با Zod اعتبارسنجی و با همان `scoreAttempt` کوییز نمره
-  می‌دهد (منطق نمره‌دهی دوباره نوشته نشده است).
-- `PlacementResult` وضعیت (`NOT_STARTED` / `IN_PROGRESS` / `COMPLETED`)، پاسخ‌ها،
-  نمره و `recommendedLessonId` را نگه می‌دارد. یک رکورد برای هر
-  `(userId, courseId)`.
+- صفحهٔ تعیین سطح سؤال‌ها را سمت سرور و **بدون** `isCorrect` و `explanation`
+  می‌گیرد؛ `POST /api/placement` با Zod اعتبارسنجی و با همان `scoreAttempt` کوییز
+  نمره می‌دهد (منطق نمره‌دهی دوباره نوشته نشده است).
+- `PlacementResult` وضعیت (`IN_PROGRESS` / `COMPLETED`)، پاسخ‌ها، نمره و
+  `recommendedLessonId` را نگه می‌دارد. `userId` یکتاست، پس برای هر کاربر حداکثر
+  یک رکورد وجود دارد؛ `NOT_STARTED` یک وضعیت نمایشی است که از نبودِ رکورد
+  استنتاج می‌شود و در دیتابیس ذخیره نمی‌شود.
 - پاسخ ردشده با `optionId: null` و بدون نمره ذخیره می‌شود؛ آزمون ادامه می‌یابد.
 - `recommendLessonIndex` یک قاعدهٔ قطعی روی نسبت پاسخ درست به تعداد درس‌هاست.
   نتیجه فقط مشورتی است: هیچ درسی قفل نمی‌شود و `User.xp`/`User.level` تغییر

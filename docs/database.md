@@ -164,8 +164,10 @@ erDiagram
 | `AuditLog` | ۴ | حسابرسی اقدامات ادمین | index `(actorId, createdAt)` |
 | `UserSetting` | ۴ | صدا، سکوت، منطقهٔ زمانی | `userId` یکتا |
 
-> `User` در اسپرینت ۲–۴ فیلدهای `displayName`, `timezone`, `streakCount`,
-> `lastActiveDay` را می‌گیرد؛ افزودنشان با migration جدا انجام می‌شود.
+> `User` در Sprint 2 فیلدهای `currentStreak`, `longestStreak`, `lastActiveDay`
+> را دارد. روز فعالیت با منطقهٔ زمانی ثابت `Asia/Tehran` (`APP_TIME_ZONE` در
+> `src/domain/local-day.ts`) محاسبه می‌شود؛ `displayName` و `timezone` هنوز
+> پیاده نشده‌اند و در صورت نیاز با migration جدا اضافه می‌شوند.
 
 ## ۵. ناوردا (Invariants)
 
@@ -204,7 +206,7 @@ erDiagram
 - `passwordHash` هرگز در پاسخ API یا لاگ نمی‌آید.
 - `AiUsageLog` محتوای prompt/پاسخ را ذخیره نمی‌کند؛ فقط فراداده.
 - `AuditLog.meta` نباید رمز یا کلید داشته باشد.
-- زمان‌ها UTC؛ محاسبهٔ «روز» با `User.timezone`.
+- زمان‌ها UTC؛ محاسبهٔ «روز» با منطقهٔ زمانی ثابت `Asia/Tehran` انجام می‌شود.
 - حذف حساب کاربر: حذف آبشاری + پاک‌شدن cache لیدربورد.
 
 ## ۸. کارایی

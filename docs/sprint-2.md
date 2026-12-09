@@ -25,7 +25,7 @@
   وضعیت `NOT_STARTED | IN_PROGRESS | COMPLETED`.
 - [x] هشت سؤال تشخیصی **ثابت** در بانک جدا از کوییز درس‌ها؛ بدون کلید پاسخ در
   پاسخ شبکه.
-- [x] `GET/POST /api/placement` با همان `scoreAttempt` کوییز و Zod.
+- [x] `POST /api/placement` با همان `scoreAttempt` کوییز و Zod.
 - [x] صفحهٔ `/placement` با سه حالت شروع/ادامه/نتیجه، رد کردن هر سؤال و
   ذخیرهٔ پیشرفت.
 - [x] پیشنهاد درس با `recommendLessonIndex` (قطعی)؛ فقط مشورتی، بدون قفل درس و
