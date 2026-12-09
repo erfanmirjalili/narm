@@ -53,6 +53,7 @@ export type CourseDetail = {
     title: string;
     order: number;
     xpReward: number;
+    questionCount: number;
     completed: boolean;
   }[];
 };
@@ -70,7 +71,14 @@ export async function getCourseDetail(
       description: true,
       lessons: {
         orderBy: { order: "asc" },
-        select: { id: true, slug: true, title: true, order: true, xpReward: true },
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          order: true,
+          xpReward: true,
+          _count: { select: { questions: true } },
+        },
       },
       enrollments: { where: { userId }, select: { id: true } },
     },
@@ -94,8 +102,9 @@ export async function getCourseDetail(
     title: course.title,
     description: course.description,
     enrolled: course.enrollments.length > 0,
-    lessons: course.lessons.map((lesson) => ({
+    lessons: course.lessons.map(({ _count, ...lesson }) => ({
       ...lesson,
+      questionCount: _count.questions,
       completed: completedLessonIds.has(lesson.id),
     })),
   };

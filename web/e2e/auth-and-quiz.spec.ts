@@ -61,7 +61,9 @@ test("register, complete a lesson, keep XP and sign out", async ({ page }) => {
 
   // The XP total survives a full reload (it lives in PostgreSQL, not state).
   await page.reload();
-  await expect(page.locator("header").getByText(`${totalXp} XP`)).toBeVisible();
+  await expect(
+    page.locator("header").getByText(`${totalXp} XP`, { exact: true }),
+  ).toBeVisible();
 
   // The dashboard reads the same persisted rows and shows the completed lesson.
   await page.getByRole("link", { name: "پیشرفت من" }).click();

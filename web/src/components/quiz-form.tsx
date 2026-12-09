@@ -198,7 +198,9 @@ export function QuizForm({
               <p className="mt-1 text-sm text-ink-soft">
                 {result.xp.awarded > 0
                   ? `+${result.xp.awarded} XP گرفتی (مجموع: ${result.xp.total} XP)`
-                  : "برای این تلاش XP اضافه نشد (تکرار درس یا سقف روزانه)."}
+                  : result.xp.capped
+                    ? "به سقف XP روزانه رسیدی؛ پاداش این تلاش ذخیره نشد."
+                    : "این تلاش XP نداشت؛ برای XP بهترین نتیجه‌ات را بهتر کن."}
               </p>
             </div>
             <div className="text-end">
@@ -211,7 +213,7 @@ export function QuizForm({
             </div>
           </div>
 
-          {result.xp.capped ? (
+          {result.xp.capped && result.xp.awarded > 0 ? (
             <p className="mt-3 text-xs text-warn-ink">
               به سقف XP روزانه رسیدی؛ بخشی از پاداش امروز ذخیره نشد.
             </p>

@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import { QuizForm } from "@/components/quiz-form";
 import { getLessonForLearner } from "@/server/db/courses";
 import { requireUser } from "@/server/auth/guards";
+import { RULES } from "@/domain/gamification/rules";
 
 type LessonPageProps = {
   params: Promise<{ slug: string; lessonSlug: string }>;
@@ -22,6 +23,11 @@ export default async function LessonPage({ params }: LessonPageProps) {
 
   const lesson = await getLessonForLearner(slug, lessonSlug);
   if (!lesson) notFound();
+
+  const maxXp =
+    lesson.xpReward +
+    lesson.questions.length * RULES.correctAnswerXp +
+    RULES.perfectBonusXp;
 
   return (
     <div className="space-y-8">
@@ -40,7 +46,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
       <article className="rounded-3xl border border-line bg-surface p-6 shadow-card sm:p-8">
         <header className="mb-6 border-b border-line pb-5">
           <p className="text-xs font-semibold tracking-widest text-brand">
-            درس · پاداش {lesson.xpReward} XP
+            درس · تا {maxXp} XP
           </p>
           <h1 className="mt-2 text-2xl font-bold text-ink sm:text-3xl">{lesson.title}</h1>
         </header>

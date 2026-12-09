@@ -122,7 +122,7 @@ Sprint 3–4 اضافه می‌شود؛ زیرساخت نقش از الان هس
 | نوع | ابزار | نمونه |
 |---|---|---|
 | واحد دامنه | Vitest | XP، سطح، نمره‌دهی، نرمال‌سازی پاسخ فارسی، throttle، تم، Zod |
-| یکپارچه | Vitest + PostgreSQL | تراکنش attempt، برابری `SUM(XpEvent)=User.xp`، idempotency، سقف روزانه |
+| یکپارچه | Vitest + PostgreSQL | تراکنش attempt، برابری `SUM(XpEvent)=User.xp`، idempotency، XP بهبود، سقف روزانه |
 | E2E | Playwright | ثبت‌نام → درس → کوییز → XP پایدار و داشبورد؛ محافظت مسیر؛ خطای ورود؛ پایداری تم؛ ۳۲۰px |
 
 `npm test` تست‌های یکپارچه را در صورت نبود `DATABASE_URL` رد می‌کند؛ CI همیشه

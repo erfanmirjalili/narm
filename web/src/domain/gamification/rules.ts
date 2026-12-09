@@ -58,6 +58,12 @@ export type QuizXpInput = {
   total: number;
   /** True when the learner already completed this lesson before. */
   alreadyCompleted: boolean;
+  /**
+   * Best correct-answer count from previous attempts. 0 on the first attempt.
+   * Repeats pay only for answers that beat this best score, so a learner who
+   * starts with everything wrong can still recover all the XP by improving.
+   */
+  previousBestCorrect: number;
   /** XP already earned today, before this attempt. */
   dailyXpSoFar: number;
 };
@@ -79,27 +85,26 @@ export type QuizXpResult = {
 /**
  * XP for one quiz attempt.
  *
- * - Repeating an already completed lesson pays 0 (anti-farm).
+ * - Repeating a lesson pays only for newly-correct answers (best-score delta),
+ *   plus the perfect bonus the first time the quiz is aced. Repeating the same
+ *   score pays 0 (anti-farm), but improving always moves the learner forward.
  * - The daily cap is applied last and never negative.
- * - A perfect quiz earns the bonus only on first completion.
  */
 export function quizXp(input: QuizXpInput): QuizXpResult {
   const total = Math.max(0, Math.trunc(input.total));
   const correct = Math.min(Math.max(0, Math.trunc(input.correct)), total);
+  const previousBest = Math.min(
+    Math.max(0, Math.trunc(input.previousBestCorrect)),
+    total,
+  );
 
-  if (input.alreadyCompleted) {
-    return {
-      awarded: 0,
-      raw: 0,
-      capped: false,
-      breakdown: { lesson: 0, correctAnswers: 0, perfectBonus: 0 },
-    };
-  }
-
-  const lesson = RULES.lessonCompleteXp;
-  const correctAnswers = correct * RULES.correctAnswerXp;
+  const lesson = input.alreadyCompleted ? 0 : RULES.lessonCompleteXp;
+  const newlyCorrect = Math.max(0, correct - previousBest);
+  const correctAnswers = newlyCorrect * RULES.correctAnswerXp;
   const perfectBonus =
-    total > 0 && correct === total ? RULES.perfectBonusXp : 0;
+    total > 0 && correct === total && previousBest < total
+      ? RULES.perfectBonusXp
+      : 0;
 
   const raw = lesson + correctAnswers + perfectBonus;
   const remaining = Math.max(0, RULES.dailyXpCap - Math.max(0, input.dailyXpSoFar));

@@ -55,7 +55,12 @@ describe("level progress helpers", () => {
 });
 
 describe("quizXp", () => {
-  const base = { total: 4, alreadyCompleted: false, dailyXpSoFar: 0 };
+  const base = {
+    total: 4,
+    alreadyCompleted: false,
+    previousBestCorrect: 0,
+    dailyXpSoFar: 0,
+  };
 
   it("pays lesson XP plus per-correct XP", () => {
     const result = quizXp({ ...base, correct: 2 });
@@ -73,10 +78,107 @@ describe("quizXp", () => {
     expect(result.awarded).toBe(10 + 20 + 10);
   });
 
-  it("pays nothing for repeating a completed lesson", () => {
-    const result = quizXp({ ...base, correct: 4, alreadyCompleted: true });
+  it("pays nothing for repeating a completed lesson with the same score", () => {
+    const result = quizXp({
+      ...base,
+      correct: 4,
+      alreadyCompleted: true,
+      previousBestCorrect: 4,
+    });
     expect(result.awarded).toBe(0);
     expect(result.capped).toBe(false);
+  });
+
+  it("pays only for answers that beat the previous best", () => {
+    const result = quizXp({
+      ...base,
+      correct: 3,
+      alreadyCompleted: true,
+      previousBestCorrect: 1,
+    });
+
+    expect(result.awarded).toBe(2 * RULES.correctAnswerXp);
+    expect(result.breakdown).toEqual({
+      lesson: 0,
+      correctAnswers: 2 * RULES.correctAnswerXp,
+      perfectBonus: 0,
+    });
+  });
+
+  it("adds the perfect bonus the first time an improved quiz is aced", () => {
+    const result = quizXp({
+      ...base,
+      correct: 4,
+      alreadyCompleted: true,
+      previousBestCorrect: 3,
+    });
+
+    expect(result.breakdown.perfectBonus).toBe(RULES.perfectBonusXp);
+    expect(result.awarded).toBe(RULES.correctAnswerXp + RULES.perfectBonusXp);
+  });
+
+  it("does not repeat the perfect bonus after it was already earned", () => {
+    const result = quizXp({
+      ...base,
+      correct: 4,
+      alreadyCompleted: true,
+      previousBestCorrect: 4,
+    });
+
+    expect(result.awarded).toBe(0);
+    expect(result.breakdown.perfectBonus).toBe(0);
+  });
+
+  it("lets a learner who failed every answer recover the full lesson XP", () => {
+    const first = quizXp({
+      total: 3,
+      alreadyCompleted: false,
+      previousBestCorrect: 0,
+      correct: 0,
+      dailyXpSoFar: 0,
+    });
+    const second = quizXp({
+      total: 3,
+      alreadyCompleted: true,
+      previousBestCorrect: 0,
+      correct: 1,
+      dailyXpSoFar: first.awarded,
+    });
+    const third = quizXp({
+      total: 3,
+      alreadyCompleted: true,
+      previousBestCorrect: 1,
+      correct: 2,
+      dailyXpSoFar: first.awarded + second.awarded,
+    });
+    const fourth = quizXp({
+      total: 3,
+      alreadyCompleted: true,
+      previousBestCorrect: 2,
+      correct: 3,
+      dailyXpSoFar: first.awarded + second.awarded + third.awarded,
+    });
+
+    expect(first.awarded).toBe(RULES.lessonCompleteXp);
+    expect(second.awarded).toBe(RULES.correctAnswerXp);
+    expect(third.awarded).toBe(RULES.correctAnswerXp);
+    expect(fourth.awarded).toBe(
+      RULES.correctAnswerXp + RULES.perfectBonusXp,
+    );
+    expect(first.awarded + second.awarded + third.awarded + fourth.awarded).toBe(
+      35,
+    );
+  });
+
+  it("clamps a previous best above the question count", () => {
+    const result = quizXp({
+      ...base,
+      correct: 4,
+      alreadyCompleted: true,
+      previousBestCorrect: 99,
+    });
+
+    expect(result.awarded).toBe(0);
   });
 
   it("applies the daily cap and reports it", () => {

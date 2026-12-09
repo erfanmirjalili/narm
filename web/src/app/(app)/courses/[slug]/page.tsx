@@ -7,6 +7,7 @@ import { CheckIcon } from "@/components/icons";
 import { getCourseDetail } from "@/server/db/courses";
 import { requireUser } from "@/server/auth/guards";
 import { enrollAction } from "@/server/actions/enrollment";
+import { RULES } from "@/domain/gamification/rules";
 
 type CoursePageProps = {
   params: Promise<{ slug: string }>;
@@ -140,8 +141,12 @@ export default async function CoursePage({ params }: CoursePageProps) {
                   </span>
                   <span className="mt-1 block text-xs text-muted">
                     {lesson.completed
-                      ? "قبلاً کامل کرده‌ای · می‌توانی دوباره تمرین کنی"
-                      : `پاداش: ${lesson.xpReward} XP`}
+                      ? "قبلاً کامل کرده‌ای · با بهترکردن نمره XP بگیر"
+                      : `تا ${
+                          lesson.xpReward +
+                          lesson.questionCount * RULES.correctAnswerXp +
+                          RULES.perfectBonusXp
+                        } XP`}
                   </span>
                 </span>
 

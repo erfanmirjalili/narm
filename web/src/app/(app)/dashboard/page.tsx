@@ -143,7 +143,7 @@ export default async function DashboardPage() {
           <StatCard
             label="تلاش در کوییز"
             value={String(data.stats.totalAttempts)}
-            hint="شامل تمرین‌های تکراری"
+            hint="شامل تمرین‌های تکراری و بهبود نمره"
             icon={LayersIcon}
           />
           <StatCard

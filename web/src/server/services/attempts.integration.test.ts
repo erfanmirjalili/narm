@@ -16,19 +16,29 @@ const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const ids = {
   userId: "",
   cappedUserId: "",
+  improvementUserId: "",
   courseId: "",
   lessonId: "",
   secondLessonId: "",
   firstQuestionId: "",
   firstCorrectOptionId: "",
+  firstWrongOptionId: "",
   secondQuestionId: "",
   secondCorrectOptionId: "",
+  secondWrongOptionId: "",
 };
 
 function answersForBothQuestions() {
   return [
     { questionId: ids.firstQuestionId, optionId: ids.firstCorrectOptionId },
     { questionId: ids.secondQuestionId, optionId: ids.secondCorrectOptionId },
+  ];
+}
+
+function wrongAnswersForBothQuestions() {
+  return [
+    { questionId: ids.firstQuestionId, optionId: ids.firstWrongOptionId },
+    { questionId: ids.secondQuestionId, optionId: ids.secondWrongOptionId },
   ];
 }
 
@@ -42,8 +52,16 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
       data: { email: `attempt-cap-${suffix}@narm.test`, name: "Capped Learner" },
       select: { id: true },
     });
+    const improvementUser = await prisma.user.create({
+      data: {
+        email: `attempt-improve-${suffix}@narm.test`,
+        name: "Improving Learner",
+      },
+      select: { id: true },
+    });
     ids.userId = user.id;
     ids.cappedUserId = cappedUser.id;
+    ids.improvementUserId = improvementUser.id;
 
     const course = await prisma.course.create({
       data: {
@@ -80,13 +98,14 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
       select: {
         id: true,
         lessonId: true,
-        options: { where: { isCorrect: true }, select: { id: true } },
+        options: { select: { id: true, isCorrect: true } },
       },
     });
 
     ids.lessonId = first.lessonId;
     ids.firstQuestionId = first.id;
-    ids.firstCorrectOptionId = first.options[0].id;
+    ids.firstCorrectOptionId = first.options.find((option) => option.isCorrect)!.id;
+    ids.firstWrongOptionId = first.options.find((option) => !option.isCorrect)!.id;
 
     const second = await prisma.question.create({
       data: {
@@ -104,12 +123,13 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
       },
       select: {
         id: true,
-        options: { where: { isCorrect: true }, select: { id: true } },
+        options: { select: { id: true, isCorrect: true } },
       },
     });
 
     ids.secondQuestionId = second.id;
-    ids.secondCorrectOptionId = second.options[0].id;
+    ids.secondCorrectOptionId = second.options.find((option) => option.isCorrect)!.id;
+    ids.secondWrongOptionId = second.options.find((option) => !option.isCorrect)!.id;
 
     const secondLesson = await prisma.lesson.create({
       data: {
@@ -143,7 +163,15 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
     // Deleting the users removes attempts and XP events; deleting the course
     // removes lessons, questions and answers.
     await prisma.user.deleteMany({
-      where: { email: { in: [`attempt-test-${suffix}@narm.test`, `attempt-cap-${suffix}@narm.test`] } },
+      where: {
+        email: {
+          in: [
+            `attempt-test-${suffix}@narm.test`,
+            `attempt-cap-${suffix}@narm.test`,
+            `attempt-improve-${suffix}@narm.test`,
+          ],
+        },
+      },
     });
     await prisma.course.deleteMany({ where: { id: ids.courseId } });
     await prisma.$disconnect();
@@ -206,6 +234,66 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
       select: { xp: true },
     });
     expect(user.xp).toBe(30);
+  });
+
+  it("lets a learner recover XP by improving after a zero-score attempt", async () => {
+    const first = await submitAttempt({
+      userId: ids.improvementUserId,
+      lessonId: ids.lessonId,
+      payload: {
+        idempotencyKey: `improve-1-${suffix}`,
+        answers: wrongAnswersForBothQuestions(),
+      },
+    });
+    expect(first.score).toBe(0);
+    expect(first.xp.awarded).toBe(10); // first completion, no correct answers
+
+    const second = await submitAttempt({
+      userId: ids.improvementUserId,
+      lessonId: ids.lessonId,
+      payload: {
+        idempotencyKey: `improve-2-${suffix}`,
+        answers: [
+          { questionId: ids.firstQuestionId, optionId: ids.firstCorrectOptionId },
+          { questionId: ids.secondQuestionId, optionId: ids.secondWrongOptionId },
+        ],
+      },
+    });
+    expect(second.score).toBe(1);
+    expect(second.xp.awarded).toBe(5); // only the newly-correct answer
+
+    const third = await submitAttempt({
+      userId: ids.improvementUserId,
+      lessonId: ids.lessonId,
+      payload: {
+        idempotencyKey: `improve-3-${suffix}`,
+        answers: answersForBothQuestions(),
+      },
+    });
+    expect(third.score).toBe(2);
+    expect(third.xp.awarded).toBe(15); // one new answer + first perfect bonus
+
+    const fourth = await submitAttempt({
+      userId: ids.improvementUserId,
+      lessonId: ids.lessonId,
+      payload: {
+        idempotencyKey: `improve-4-${suffix}`,
+        answers: answersForBothQuestions(),
+      },
+    });
+    expect(fourth.xp.awarded).toBe(0); // no further improvement
+
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { id: ids.improvementUserId },
+      select: { xp: true },
+    });
+    const sum = await prisma.xpEvent.aggregate({
+      where: { userId: ids.improvementUserId },
+      _sum: { amount: true },
+    });
+
+    expect(user.xp).toBe(30);
+    expect(sum._sum.amount).toBe(user.xp);
   });
 
   it("clamps the award at the daily XP cap", async () => {

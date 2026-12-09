@@ -221,10 +221,11 @@ export async function submitAttempt(input: {
     })),
   );
 
-  const previousCompletion = await prisma.lessonAttempt.findFirst({
+  const previousBest = await prisma.lessonAttempt.aggregate({
     where: { userId, lessonId, completedAt: { not: null } },
-    select: { id: true },
+    _max: { score: true },
   });
+  const previousBestCorrect = previousBest._max.score ?? 0;
 
   const dailyXp = await prisma.xpEvent.aggregate({
     where: { userId, createdAt: { gte: startOfUtcDay(now) } },
@@ -234,7 +235,8 @@ export async function submitAttempt(input: {
   const xpResult = quizXp({
     correct: scored.score,
     total: scored.maxScore,
-    alreadyCompleted: previousCompletion !== null,
+    alreadyCompleted: previousBest._max.score !== null,
+    previousBestCorrect,
     dailyXpSoFar: dailyXp._sum.amount ?? 0,
   });
 
