@@ -53,7 +53,7 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
         aria-expanded={open}
         className="flex items-center gap-2 rounded-full border border-line bg-surface p-1 pe-2 text-sm transition hover:border-line-strong hover:bg-surface-2"
       >
-        <span className="grid size-7 place-items-center rounded-full bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-xs font-black text-white">
+        <span className="grid size-7 place-items-center rounded-full bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-xs font-black text-on-brand">
           {initials}
         </span>
         <span className="hidden max-w-28 truncate font-semibold text-ink sm:block">
@@ -68,7 +68,7 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
         <div className="absolute end-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-2xl border border-line bg-surface shadow-pop">
           <div className="border-b border-line p-4">
             <div className="flex items-center gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-sm font-black text-white">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-sm font-black text-on-brand">
                 {initials}
               </span>
               <div className="min-w-0">

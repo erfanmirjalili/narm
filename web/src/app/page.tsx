@@ -30,7 +30,7 @@ const features = [
 ];
 
 const steps = [
-  { title: "یک دوره انتخاب کن", text: "از مبانی طراحی سیستم شروع کن؛ چهار درس کوتاه و هدفمند." },
+  { title: "یک دوره انتخاب کن", text: "از مبانی طراحی سیستم شروع کن؛ ده درس کوتاه و هدفمند." },
   { title: "بخوان و کوییز بده", text: "بعد از هر درس، چند سؤال کوتاه با بازخورد فوری." },
   { title: "پیشرفتت را ببین", text: "XP، سطح و درصد دوره در داشبورد ذخیره و به‌روز می‌شود." },
 ];
@@ -38,7 +38,7 @@ const steps = [
 function BrandMark() {
   return (
     <Link href="/" className="flex items-center gap-2.5">
-      <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-sm font-black text-white shadow-sm">
+      <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-sm font-black text-on-brand shadow-sm">
         ن
       </span>
       <span className="flex flex-col leading-none">
@@ -96,12 +96,12 @@ export default async function Home() {
             <div>
               <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2 px-3.5 py-1 text-xs font-medium text-ink-soft">
                 <SparklesIcon className="size-3.5 text-brand" />
-                اسپرینت ۱ · آمادهٔ دمو
+                اسپرینت ۲ · آمادهٔ دمو
               </span>
 
               <h1 className="mt-5 text-3xl font-black leading-[1.35] text-ink sm:text-5xl sm:leading-[1.25]">
                 طراحی سیستم را
-                <span className="block bg-gradient-to-l from-indigo-500 via-violet-500 to-fuchsia-500 bg-clip-text text-transparent">
+                <span className="block bg-gradient-to-l from-brand via-brand-strong to-brand-ink bg-clip-text text-transparent">
                   مثل یک بازی یاد بگیر
                 </span>
               </h1>
@@ -149,7 +149,7 @@ export default async function Home() {
               <ul className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted">
                 <li className="inline-flex items-center gap-1.5">
                   <CheckIcon className="size-3.5 text-accent" />
-                  ۴ درس کوتاه
+                  ۱۰ درس کوتاه
                 </li>
                 <li className="inline-flex items-center gap-1.5">
                   <CheckIcon className="size-3.5 text-accent" />
@@ -248,10 +248,11 @@ export default async function Home() {
           </div>
 
           <div className="mt-6 grid gap-4 sm:grid-cols-3">
-            {features.map((feature) => (
+            {features.map((feature, index) => (
               <article
                 key={feature.title}
-                className="group rounded-2xl border border-line bg-surface p-6 shadow-card transition hover:-translate-y-0.5 hover:border-line-strong"
+                style={{ animationDelay: `${index * 60}ms` }}
+                className="rise-in group rounded-2xl border border-line bg-surface p-6 shadow-card transition motion-safe:hover:-translate-y-0.5 hover:border-line-strong"
               >
                 <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand-ink">
                   <feature.icon className="size-5" />
@@ -273,7 +274,11 @@ export default async function Home() {
 
           <ol className="mt-6 grid gap-4 sm:grid-cols-3">
             {steps.map((step, index) => (
-              <li key={step.title} className="rounded-2xl bg-surface p-5 shadow-card">
+              <li
+                key={step.title}
+                style={{ animationDelay: `${index * 60}ms` }}
+                className="rise-in rounded-2xl bg-surface p-5 shadow-card"
+              >
                 <span className="grid size-8 place-items-center rounded-full bg-brand text-sm font-black text-on-brand">
                   {index + 1}
                 </span>

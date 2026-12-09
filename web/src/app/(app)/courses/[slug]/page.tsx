@@ -44,8 +44,8 @@ export default async function CoursePage({ params }: CoursePageProps) {
       </nav>
 
       <header className="relative overflow-hidden rounded-3xl bg-slate-950 p-6 text-slate-100 shadow-2xl ring-1 ring-white/10 sm:p-8">
-        <div className="pointer-events-none absolute -end-20 -top-24 size-64 rounded-full bg-indigo-500/30 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-28 -start-16 size-64 rounded-full bg-emerald-400/15 blur-3xl" />
+        <div className="pointer-events-none absolute -end-20 -top-24 size-64 rounded-full bg-brand/30 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 -start-16 size-64 rounded-full bg-accent/15 blur-3xl" />
 
         <div className="relative flex flex-wrap items-start justify-between gap-6">
           <div className="max-w-2xl">
@@ -64,7 +64,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
               <span className="rounded-full bg-white/10 px-3 py-1 text-slate-200">
                 {completedCount} درس کامل‌شده
               </span>
-              <span className="rounded-full bg-emerald-400/15 px-3 py-1 font-semibold text-emerald-300">
+              <span className="rounded-full bg-accent/15 px-3 py-1 font-semibold text-accent">
                 {coursePercent}% پیشرفت
               </span>
             </div>
@@ -84,7 +84,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
             {course.lessons.length > 0 && nextLesson ? (
               <Link
                 href={`/courses/${course.slug}/lessons/${nextLesson.slug}`}
-                className="mt-4 block rounded-xl bg-emerald-400 px-4 py-2.5 text-center text-sm font-bold text-emerald-950 transition hover:bg-emerald-300"
+                className="mt-4 block rounded-xl bg-accent px-4 py-2.5 text-center text-sm font-bold text-on-accent transition hover:bg-accent/90"
               >
                 {completedCount === 0 ? "شروع دوره" : "ادامهٔ یادگیری"}
               </Link>

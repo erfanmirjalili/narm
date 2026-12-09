@@ -275,7 +275,7 @@ export function PlacementRunner({ initial }: { initial: PlacementViewData }) {
                     checked={selected === option.id}
                     onChange={() => setSelected(option.id)}
                     disabled={pending}
-                    className="size-4 accent-indigo-600"
+                    className="size-4 accent-brand"
                   />
                   <span>{option.text}</span>
                 </label>

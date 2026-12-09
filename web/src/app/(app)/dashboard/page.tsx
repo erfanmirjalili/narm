@@ -35,10 +35,10 @@ function StatCard({
   icon: ComponentType<{ className?: string }>;
 }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+    <div className="group rounded-2xl border border-line bg-surface p-5 shadow-card transition motion-safe:hover:-translate-y-0.5 hover:border-line-strong hover:shadow-pop">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-medium text-muted">{label}</p>
-        <span className="grid size-8 place-items-center rounded-lg bg-surface-2 text-ink-soft">
+        <span className="grid size-8 place-items-center rounded-lg bg-surface-2 text-ink-soft transition group-hover:bg-brand-soft group-hover:text-brand-ink">
           <Icon className="size-4" />
         </span>
       </div>
@@ -87,14 +87,14 @@ export default async function DashboardPage() {
 
       <section className="grid gap-4 lg:grid-cols-[1.15fr_2fr]">
         <div className="relative overflow-hidden rounded-3xl bg-slate-950 p-6 text-slate-100 shadow-2xl ring-1 ring-white/10">
-          <div className="pointer-events-none absolute -end-16 -top-20 size-52 rounded-full bg-indigo-500/30 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-20 -start-16 size-52 rounded-full bg-emerald-400/15 blur-3xl" />
+          <div className="pointer-events-none absolute -end-16 -top-20 size-52 rounded-full bg-brand/30 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-20 -start-16 size-52 rounded-full bg-accent/15 blur-3xl" />
 
           <div className="relative flex items-center gap-5">
             <div
               className="grid size-24 shrink-0 place-items-center rounded-full"
               style={{
-                background: `conic-gradient(#818cf8 ${levelProgress * 3.6}deg, rgba(255,255,255,0.12) 0deg)`,
+                background: `conic-gradient(color-mix(in srgb, var(--brand) 65%, white) ${levelProgress * 3.6}deg, rgba(255,255,255,0.12) 0deg)`,
               }}
               role="img"
               aria-label={`${levelProgress}% پیشرفت تا سطح ${user.level + 1}`}
@@ -127,21 +127,21 @@ export default async function DashboardPage() {
           {data.nextLesson ? (
             <Link
               href={`/courses/${data.nextLesson.courseSlug}/lessons/${data.nextLesson.lessonSlug}`}
-              className="relative mt-5 block rounded-xl bg-emerald-400 px-4 py-2.5 text-center text-sm font-bold text-emerald-950 transition hover:bg-emerald-300"
+              className="relative mt-5 block rounded-xl bg-accent px-4 py-2.5 text-center text-sm font-bold text-on-accent transition hover:bg-accent/90"
             >
               ادامهٔ یادگیری: {data.nextLesson.lessonTitle}
             </Link>
           ) : data.courses.length > 0 ? (
             <Link
               href={`/courses/${data.courses[0].slug}`}
-              className="relative mt-5 block rounded-xl bg-emerald-400 px-4 py-2.5 text-center text-sm font-bold text-emerald-950 transition hover:bg-emerald-300"
+              className="relative mt-5 block rounded-xl bg-accent px-4 py-2.5 text-center text-sm font-bold text-on-accent transition hover:bg-accent/90"
             >
               مرور دورهٔ {data.courses[0].title}
             </Link>
           ) : (
             <Link
               href="/courses"
-              className="relative mt-5 block rounded-xl bg-emerald-400 px-4 py-2.5 text-center text-sm font-bold text-emerald-950 transition hover:bg-emerald-300"
+              className="relative mt-5 block rounded-xl bg-accent px-4 py-2.5 text-center text-sm font-bold text-on-accent transition hover:bg-accent/90"
             >
               شروع یک دوره
             </Link>

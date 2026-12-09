@@ -14,9 +14,9 @@ const trackSizes = {
 } as const;
 
 const fills = {
-  brand: "bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500",
-  accent: "bg-gradient-to-r from-emerald-400 to-teal-500",
-  inverse: "bg-gradient-to-r from-indigo-300 via-violet-300 to-fuchsia-300",
+  brand: "bg-gradient-to-r from-brand via-brand-strong to-brand-ink",
+  accent: "bg-gradient-to-r from-accent to-accent-ink",
+  inverse: "bg-gradient-to-r from-brand via-brand-strong to-brand-ink",
 } as const;
 
 export function ProgressBar({
@@ -41,7 +41,7 @@ export function ProgressBar({
       aria-valuetext={`${percent}%`}
     >
       <div
-        className={`relative h-full rounded-full transition-[width] duration-700 ease-out ${fills[tone]}`}
+        className={`relative h-full rounded-full motion-safe:transition-[width] motion-safe:duration-700 motion-safe:ease-out ${fills[tone]}`}
         style={{ width: `${percent}%` }}
       >
         <span className="pointer-events-none absolute inset-x-0 top-0 h-1/2 rounded-full bg-white/25" />

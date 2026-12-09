@@ -47,7 +47,7 @@ export default async function CoursesPage() {
         </section>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
-          {courses.map((course) => {
+          {courses.map((course, index) => {
             const percent =
               course.lessonCount === 0
                 ? 0
@@ -55,13 +55,13 @@ export default async function CoursesPage() {
             const started = course.completedCount > 0;
 
             return (
-              <li key={course.slug}>
+              <li key={course.slug} style={{ animationDelay: `${index * 60}ms` }} className="rise-in">
                 <Link
                   href={`/courses/${course.slug}`}
-                  className="group flex h-full flex-col rounded-2xl border border-line bg-surface p-6 shadow-card transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-pop"
+                  className="group flex h-full flex-col rounded-2xl border border-line bg-surface p-6 shadow-card transition motion-safe:hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-pop"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <span className="grid size-11 place-items-center rounded-xl bg-brand-soft text-brand-ink">
+                    <span className="grid size-11 place-items-center rounded-xl bg-brand-soft text-brand-ink transition group-hover:bg-brand group-hover:text-on-brand">
                       <BookIcon className="size-5" />
                     </span>
                     <span className="shrink-0 rounded-full bg-surface-2 px-3 py-1 text-xs font-semibold text-ink-soft">
