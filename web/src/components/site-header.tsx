@@ -23,13 +23,13 @@ export function SiteHeader({ user }: { user: CurrentUser }) {
           </Link>
         </nav>
 
-        <div className="ms-auto flex items-center gap-4">
+        <div className="ms-auto flex flex-wrap items-center justify-end gap-3">
           <XpBar xp={user.xp} level={user.level} />
-          <div className="text-end">
-            <p className="text-sm font-semibold text-slate-800">
+          <div className="min-w-0 text-end">
+            <p className="truncate text-sm font-semibold text-slate-800">
               {user.name ?? "یادگیرنده"}
             </p>
-            <p className="text-[11px] text-slate-500" dir="ltr">
+            <p className="truncate text-[11px] text-slate-500" dir="ltr">
               {user.email}
             </p>
           </div>
