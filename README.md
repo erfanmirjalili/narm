@@ -17,7 +17,8 @@
 - [x] endpoint سلامت `/api/health`
 - [x] تست واحد قوانین XP/Level (Vitest)
 - [x] CI با GitHub Actions + سرویس PostgreSQL
-- [ ] اجرای migration و seed روی دیتابیس محلی (نیاز به رمز در `.env`)
+- [x] اجرای migration و seed روی دیتابیس محلی (`narm`، UTF8)
+- [x] تأیید سلامت: `/api/health` → `200 / database: up`
 
 ---
 
@@ -145,6 +146,7 @@ Narm_project/
 ├── prompts/                   # promptهای LLM (از اسپرینت ۲)
 ├── scripts/setup-db.ps1       # راه‌اندازی دیتابیس محلی + seed
 ├── web/                       # اپ Next.js
+│   ├── prisma.config.ts       # تنظیمات Prisma (schema، seed)
 │   ├── prisma/
 │   │   ├── schema.prisma
 │   │   ├── migrations/

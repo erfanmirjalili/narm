@@ -37,8 +37,24 @@
 - [x] `/api/health`
 - [x] `.github/workflows/ci.yml`
 - [x] `README.md`
-- [x] `docker-compose.yml` اختیاری
-- [ ] اجرای migration و seed روی دیتابیس محلی
+- [x] اجرای migration و seed روی دیتابیس محلی (`narm`، UTF8)
+- [x] `prisma.config.ts` (به‌جای کلید منسوخ `package.json#prisma`)
+- [x] `scripts/setup-db.ps1` برای راه‌اندازی یک‌دستوری دیتابیس
+- [x] اولین کامیت‌ها ثبت شدند (`78b0980`، `fe30943`)
+
+## تأیید نهایی (۹ دسامبر ۲۰۲۶)
+
+| بررسی | نتیجه |
+|---|---|
+| `prisma validate` | ✅ schema valid |
+| `prisma migrate status` | ✅ up to date |
+| `prisma db seed` | ✅ idempotent |
+| `npm test` | ✅ ۶/۶ |
+| `npm run typecheck` | ✅ بدون خطا |
+| `npm run lint` | ✅ بدون خطا |
+| `npm run build` | ✅ سبز |
+| `/api/health` | ✅ ۲۰۰ / database up |
+| داده | ۱ دوره · ۲ درس · ۴ سؤال · ۱۶ گزینه |
 
 ## مدل‌های فعلی
 
