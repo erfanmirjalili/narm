@@ -18,7 +18,8 @@
     "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:reset-progress": "tsx scripts/reset-progress.ts",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "ai:generate-quiz": "tsx --conditions=react-server scripts/generate-quiz.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const links = [
   { href: "/courses", label: "دوره‌ها", match: (path: string) => path.startsWith("/courses") },
   { href: "/dashboard", label: "پیشرفت من", match: (path: string) => path === "/dashboard" },
+  { href: "/review", label: "مرور", match: (path: string) => path === "/review" },
 ];
 
 export function MainNav() {

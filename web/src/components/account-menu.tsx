@@ -110,6 +110,20 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
               پیشرفت من
             </Link>
             <Link
+              href="/placement"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
+            >
+              تعیین سطح
+            </Link>
+            <Link
+              href="/review"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
+            >
+              مرور اشتباه‌ها
+            </Link>
+            <Link
               href="/courses"
               onClick={() => setOpen(false)}
               className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"

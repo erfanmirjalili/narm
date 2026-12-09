@@ -4,6 +4,8 @@ import type { ComponentType } from "react";
 import { requireUser } from "@/server/auth/guards";
 import { getDashboardData } from "@/server/db/dashboard";
 import { getDailyStatus } from "@/server/db/daily";
+import { getPlacementSummary } from "@/server/db/placement";
+import { getReviewSummary } from "@/server/db/review";
 import { xpForLevel, xpIntoLevel, xpToNextLevel } from "@/domain/gamification/rules";
 import { ProgressBar } from "@/components/progress-bar";
 import {
@@ -48,9 +50,11 @@ function StatCard({
 
 export default async function DashboardPage() {
   const user = await requireUser("/dashboard");
-  const [data, daily] = await Promise.all([
+  const [data, daily, placement, review] = await Promise.all([
     getDashboardData(user.id),
     getDailyStatus(user.id),
+    getPlacementSummary(user.id),
+    getReviewSummary(user.id),
   ]);
 
   const currentLevelXp = xpForLevel(user.level);
@@ -169,6 +173,72 @@ export default async function DashboardPage() {
             hint={`${remaining} XP تا سطح بعد`}
             icon={BoltIcon}
           />
+        </div>
+      </section>
+
+      <section aria-labelledby="placement" className="space-y-3">
+        <h2 id="placement" className="text-lg font-bold text-ink">
+          قدم بعدی
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-ink">تعیین سطح اختیاری</p>
+                <p className="mt-1 text-sm leading-6 text-muted">
+                  {placement.status === "COMPLETED" && placement.recommendedLesson
+                    ? `درس پیشنهادی تو: ${placement.recommendedLesson.title}`
+                    : placement.status === "IN_PROGRESS"
+                      ? "آزمون تعیین سطح نیمه‌کاره مانده است؛ از همان‌جا ادامه بده."
+                      : `${placement.totalQuestions} سؤال کوتاه برای پیدا کردن نقطهٔ شروع. هیچ درسی قفل نمی‌شود.`}
+                </p>
+              </div>
+              <Link
+                href="/placement"
+                className="shrink-0 rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-canvas transition hover:opacity-85"
+              >
+                {placement.status === "COMPLETED"
+                  ? "دیدن نتیجه"
+                  : placement.status === "IN_PROGRESS"
+                    ? "ادامهٔ تعیین سطح"
+                    : "شروع تعیین سطح"}
+              </Link>
+            </div>
+
+            {placement.status === "COMPLETED" && placement.recommendedLesson ? (
+              <Link
+                href={`/courses/${placement.recommendedLesson.courseSlug}/lessons/${placement.recommendedLesson.slug}`}
+                className="mt-3 inline-block text-sm font-medium text-brand-ink transition hover:text-brand"
+              >
+                شروع از درس پیشنهادی ←
+              </Link>
+            ) : null}
+          </div>
+
+          <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-ink">مرور اشتباه‌ها</p>
+                <p className="mt-1 text-sm leading-6 text-muted">
+                  {review.eligibleCount >= review.minQuestions
+                    ? `${review.eligibleCount} سؤال از اشتباه‌های ${review.windowDays} روز گذشته آمادهٔ مرور است.`
+                    : `با ${review.minQuestions} اشتباه در ${review.windowDays} روز گذشته، مرور فعال می‌شود.`}
+                </p>
+              </div>
+              {review.eligibleCount >= review.minQuestions ? (
+                <Link
+                  href="/review"
+                  className="shrink-0 rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-canvas transition hover:opacity-85"
+                >
+                  شروع مرور
+                </Link>
+              ) : (
+                <span className="shrink-0 rounded-xl border border-line px-4 py-2 text-sm font-semibold text-muted">
+                  در انتظار
+                </span>
+              )}
+            </div>
+          </div>
         </div>
       </section>
 

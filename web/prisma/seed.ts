@@ -1,7 +1,7 @@
 import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { PrismaClient, Role } from "@prisma/client";
-import { course } from "./seed-data";
+import { course, placementQuestions } from "./seed-data";
 
 const prisma = new PrismaClient();
 
@@ -132,6 +132,66 @@ async function main() {
 
     console.log(`  - lesson "${lesson.title}" ready`);
   }
+
+  // Placement questions live in their own bank. Stable IDs keep the upsert
+  // idempotent; nothing references them except the stored answer JSON.
+  console.log("Seeding placement questions...");
+  const keepPlacementQuestionIds: string[] = [];
+
+  for (const question of placementQuestions) {
+    keepPlacementQuestionIds.push(question.id);
+
+    await prisma.placementQuestion.upsert({
+      where: { id: question.id },
+      update: {
+        type: question.type,
+        prompt: question.prompt,
+        explanation: question.explanation,
+        difficulty: question.difficulty,
+        order: question.order,
+      },
+      create: {
+        id: question.id,
+        type: question.type,
+        prompt: question.prompt,
+        explanation: question.explanation,
+        difficulty: question.difficulty,
+        order: question.order,
+      },
+    });
+
+    const keepOptionIds: string[] = [];
+    for (const option of question.options) {
+      const optionKey = `${question.id}__o${option.order}`;
+      keepOptionIds.push(optionKey);
+
+      await prisma.placementOption.upsert({
+        where: { id: optionKey },
+        update: {
+          questionId: question.id,
+          text: option.text,
+          isCorrect: option.isCorrect,
+          order: option.order,
+        },
+        create: {
+          id: optionKey,
+          questionId: question.id,
+          text: option.text,
+          isCorrect: option.isCorrect,
+          order: option.order,
+        },
+      });
+    }
+
+    await prisma.placementOption.deleteMany({
+      where: { questionId: question.id, id: { notIn: keepOptionIds } },
+    });
+  }
+
+  await prisma.placementQuestion.deleteMany({
+    where: { id: { notIn: keepPlacementQuestionIds } },
+  });
+  console.log(`  - ${placementQuestions.length} placement questions ready`);
 
   // Demo accounts — development and E2E only. Never use these passwords in
   // production; the README lists them and says so explicitly.

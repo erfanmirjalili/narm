@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { course, type SeedQuestion } from "./seed-data";
+import { RULES, xpForLevel } from "../src/domain/gamification/rules";
+import { course, placementQuestions, type SeedQuestion } from "./seed-data";
 
 function variantGroups(questions: SeedQuestion[]) {
   const groups = new Map<number, SeedQuestion[]>();
@@ -83,6 +84,65 @@ describe("seed content invariants", () => {
   it("rewards every lesson with positive XP", () => {
     for (const lesson of course.lessons) {
       expect(lesson.xpReward, lesson.slug).toBeGreaterThan(0);
+    }
+  });
+
+  it("includes the six Sprint 2 expansion lessons", () => {
+    const slugs = new Set(course.lessons.map((lesson) => lesson.slug));
+    const expected = [
+      "databases-indexing",
+      "sharding-partitioning",
+      "replication-consistency",
+      "cap-tradeoffs",
+      "cdn-edge-caching",
+      "rate-limiting-resilience",
+    ];
+
+    expect(course.lessons.length).toBeGreaterThanOrEqual(10);
+    for (const slug of expected) {
+      expect(slugs.has(slug), slug).toBe(true);
+    }
+  });
+
+  it("makes level 3 reachable from the seeded content", () => {
+    const available = course.lessons.reduce((total, lesson) => {
+      const groups = variantGroups(lesson.questions);
+      const bestVariant = Math.max(
+        ...[...groups.values()].map(
+          (questions) =>
+            RULES.lessonCompleteXp +
+            questions.length * RULES.correctAnswerXp +
+            RULES.perfectBonusXp,
+        ),
+      );
+      return total + bestVariant;
+    }, 0);
+
+    expect(available).toBeGreaterThanOrEqual(xpForLevel(3));
+  });
+});
+
+describe("placement seed invariants", () => {
+  it("ships exactly eight diagnostic questions in a stable order", () => {
+    expect(placementQuestions).toHaveLength(8);
+    const orders = placementQuestions.map((question) => question.order).sort((a, b) => a - b);
+    expect(orders).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(new Set(placementQuestions.map((question) => question.id)).size).toBe(8);
+  });
+
+  it("keeps every placement question valid for scoring", () => {
+    for (const question of placementQuestions) {
+      expect(question.prompt.trim(), `${question.id} prompt`).not.toBe("");
+      expect(question.explanation.trim(), `${question.id} explanation`).not.toBe("");
+
+      const correct = question.options.filter((option) => option.isCorrect);
+      expect(correct, `${question.id} correct options`).toHaveLength(1);
+      expect(question.options.length, `${question.id} option count`).toBeGreaterThanOrEqual(2);
+
+      const optionOrders = question.options.map((option) => option.order).sort((a, b) => a - b);
+      expect(optionOrders, `${question.id} option orders`).toEqual(
+        Array.from({ length: question.options.length }, (_, index) => index + 1),
+      );
     }
   });
 });

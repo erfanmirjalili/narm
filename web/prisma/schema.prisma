@@ -23,6 +23,11 @@ enum QuestionType {
   SHORT_TEXT
 }
 
+enum PlacementStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
@@ -40,10 +45,12 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  enrollments Enrollment[]
-  attempts    LessonAttempt[]
-  xpEvents    XpEvent[]
-  streakDays  StreakDay[]
+  enrollments     Enrollment[]
+  attempts        LessonAttempt[]
+  xpEvents        XpEvent[]
+  streakDays      StreakDay[]
+  placementResult PlacementResult?
+  reviewSessions  ReviewSession[]
 }
 
 /// One row per learner per local day. It is the idempotency key for daily
@@ -96,6 +103,7 @@ model Lesson {
   course    Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
   questions Question[]
   attempts  LessonAttempt[]
+  placementResults PlacementResult[]
 
   @@unique([courseId, slug])
   @@index([courseId, order])
@@ -118,6 +126,7 @@ model Question {
   lesson  Lesson          @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   options Option[]
   answers AttemptAnswer[]
+  reviewAnswers ReviewAnswer[]
 
   @@index([lessonId, variant, order])
 }
@@ -131,6 +140,7 @@ model Option {
 
   question Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
   answers  AttemptAnswer[]
+  reviewAnswers ReviewAnswer[]
 
   @@index([questionId, order])
 }
@@ -198,4 +208,107 @@ model XpEvent {
 
   @@unique([userId, reason, sourceId])
   @@index([userId, createdAt])
+}
+
+/// Diagnostic questions used by the optional placement test. They are a
+/// separate bank from lesson quizzes and never gate course content.
+model PlacementQuestion {
+  id          String       @id
+  type        QuestionType @default(SINGLE_CHOICE)
+  prompt      String
+  explanation String?
+  /// 1 = warm-up, 2 = intermediate, 3 = advanced. Used for ordering only.
+  difficulty  Int          @default(1)
+  order       Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  options PlacementOption[]
+
+  @@index([order])
+}
+
+model PlacementOption {
+  id         String  @id
+  questionId String
+  text       String
+  isCorrect  Boolean @default(false)
+  order      Int     @default(0)
+
+  question PlacementQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId, order])
+}
+
+/// One current placement result per learner. It stores partial answers so an
+/// unfinished test can be resumed, and the recommendation is advisory only.
+model PlacementResult {
+  id                  String          @id @default(cuid())
+  userId              String          @unique
+  status              PlacementStatus @default(IN_PROGRESS)
+  score               Int             @default(0)
+  maxScore            Int             @default(0)
+  recommendedLessonId String?
+  /// Answers in the shape [{ "questionId": "...", "optionId": "..." | null }].
+  answers             Json            @default("[]")
+  startedAt           DateTime        @default(now())
+  completedAt         DateTime?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recommendedLesson Lesson? @relation(fields: [recommendedLessonId], references: [id], onDelete: SetNull)
+}
+
+/// A completed review round over a small set of recently missed questions.
+/// `idempotencyKey` makes double submits safe, and `xpAwarded` lets a duplicate
+/// request return the original result without paying XP again.
+model ReviewSession {
+  id             String   @id @default(cuid())
+  userId         String
+  idempotencyKey String?
+  score          Int      @default(0)
+  maxScore       Int      @default(0)
+  xpAwarded      Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers ReviewAnswer[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt])
+}
+
+model ReviewAnswer {
+  id         String  @id @default(cuid())
+  sessionId  String
+  questionId String
+  optionId   String?
+  textAnswer String?
+  isCorrect  Boolean @default(false)
+
+  session  ReviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question Question      @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  option   Option?       @relation(fields: [optionId], references: [id], onDelete: SetNull)
+
+  @@unique([sessionId, questionId])
+  @@index([sessionId])
+}
+
+/// Authoring-time cache for AI-generated quizzes. Learners never call the
+/// provider: an authoring script generates once, validates the output, and the
+/// cache serves the same result on repeat runs.
+model AiQuizGeneration {
+  id         String   @id @default(cuid())
+  /// SHA-256 of the canonical input; makes generation idempotent.
+  cacheKey   String   @unique
+  lessonSlug String
+  provider   String
+  model      String
+  input      Json
+  output     Json
+  createdAt  DateTime @default(now())
+
+  @@index([lessonSlug])
+  @@index([createdAt])
 }
