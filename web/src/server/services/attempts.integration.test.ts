@@ -1,0 +1,249 @@
+import "dotenv/config";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { prisma } from "@/lib/prisma";
+import { AttemptError, submitAttempt } from "./attempts";
+
+/**
+ * Integration tests for the attempt + XP pipeline.
+ *
+ * They run against the real PostgreSQL database (local `narm`, or the CI
+ * service) and create their own isolated course/user rows, so they never touch
+ * the seeded demo data. Skipped when DATABASE_URL is absent.
+ */
+const hasDatabase = Boolean(process.env.DATABASE_URL);
+const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+const ids = {
+  userId: "",
+  cappedUserId: "",
+  courseId: "",
+  lessonId: "",
+  secondLessonId: "",
+  firstQuestionId: "",
+  firstCorrectOptionId: "",
+  secondQuestionId: "",
+  secondCorrectOptionId: "",
+};
+
+function answersForBothQuestions() {
+  return [
+    { questionId: ids.firstQuestionId, optionId: ids.firstCorrectOptionId },
+    { questionId: ids.secondQuestionId, optionId: ids.secondCorrectOptionId },
+  ];
+}
+
+describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
+  beforeAll(async () => {
+    const user = await prisma.user.create({
+      data: { email: `attempt-test-${suffix}@narm.test`, name: "Test Learner" },
+      select: { id: true },
+    });
+    const cappedUser = await prisma.user.create({
+      data: { email: `attempt-cap-${suffix}@narm.test`, name: "Capped Learner" },
+      select: { id: true },
+    });
+    ids.userId = user.id;
+    ids.cappedUserId = cappedUser.id;
+
+    const course = await prisma.course.create({
+      data: {
+        slug: `attempt-test-${suffix}`,
+        title: "Attempt test course",
+        published: true,
+      },
+      select: { id: true },
+    });
+    ids.courseId = course.id;
+
+    const first = await prisma.question.create({
+      data: {
+        lesson: {
+          create: {
+            courseId: course.id,
+            slug: "lesson-one",
+            title: "Lesson one",
+            content: "# One",
+            order: 1,
+          },
+        },
+        type: "SINGLE_CHOICE",
+        prompt: "First question?",
+        explanation: "First explanation.",
+        order: 1,
+        options: {
+          create: [
+            { text: "Correct", isCorrect: true, order: 1 },
+            { text: "Wrong", isCorrect: false, order: 2 },
+          ],
+        },
+      },
+      select: {
+        id: true,
+        lessonId: true,
+        options: { where: { isCorrect: true }, select: { id: true } },
+      },
+    });
+
+    ids.lessonId = first.lessonId;
+    ids.firstQuestionId = first.id;
+    ids.firstCorrectOptionId = first.options[0].id;
+
+    const second = await prisma.question.create({
+      data: {
+        lessonId: first.lessonId,
+        type: "SINGLE_CHOICE",
+        prompt: "Second question?",
+        explanation: "Second explanation.",
+        order: 2,
+        options: {
+          create: [
+            { text: "Wrong", isCorrect: false, order: 1 },
+            { text: "Correct", isCorrect: true, order: 2 },
+          ],
+        },
+      },
+      select: {
+        id: true,
+        options: { where: { isCorrect: true }, select: { id: true } },
+      },
+    });
+
+    ids.secondQuestionId = second.id;
+    ids.secondCorrectOptionId = second.options[0].id;
+
+    const secondLesson = await prisma.lesson.create({
+      data: {
+        courseId: course.id,
+        slug: "lesson-two",
+        title: "Lesson two",
+        content: "# Two",
+        order: 2,
+        questions: {
+          create: {
+            type: "TRUE_FALSE",
+            prompt: "True or false?",
+            order: 1,
+            options: {
+              create: [
+                { text: "True", isCorrect: true, order: 1 },
+                { text: "False", isCorrect: false, order: 2 },
+              ],
+            },
+          },
+        },
+      },
+      select: { id: true },
+    });
+    ids.secondLessonId = secondLesson.id;
+  });
+
+  afterAll(async () => {
+    if (!hasDatabase) return;
+
+    // Deleting the users removes attempts and XP events; deleting the course
+    // removes lessons, questions and answers.
+    await prisma.user.deleteMany({
+      where: { email: { in: [`attempt-test-${suffix}@narm.test`, `attempt-cap-${suffix}@narm.test`] } },
+    });
+    await prisma.course.deleteMany({ where: { id: ids.courseId } });
+    await prisma.$disconnect();
+  });
+
+  it("awards lesson, per-answer and perfect XP on first completion", async () => {
+    const result = await submitAttempt({
+      userId: ids.userId,
+      lessonId: ids.lessonId,
+      payload: { idempotencyKey: `first-${suffix}`, answers: answersForBothQuestions() },
+    });
+
+    expect(result.score).toBe(2);
+    expect(result.maxScore).toBe(2);
+    expect(result.duplicate).toBe(false);
+    expect(result.xp.awarded).toBe(30); // 10 lesson + 2*5 answers + 10 perfect
+    expect(result.xp.level).toBe(1);
+
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { id: ids.userId },
+      select: { xp: true, level: true },
+    });
+    const sum = await prisma.xpEvent.aggregate({
+      where: { userId: ids.userId },
+      _sum: { amount: true },
+    });
+
+    expect(user.xp).toBe(30);
+    expect(sum._sum.amount).toBe(user.xp);
+  });
+
+  it("returns the original result when the same key is retried", async () => {
+    const replay = await submitAttempt({
+      userId: ids.userId,
+      lessonId: ids.lessonId,
+      payload: { idempotencyKey: `first-${suffix}`, answers: answersForBothQuestions() },
+    });
+
+    expect(replay.duplicate).toBe(true);
+    expect(replay.score).toBe(2);
+    expect(replay.xp.awarded).toBe(30);
+
+    const eventCount = await prisma.xpEvent.count({ where: { userId: ids.userId } });
+    expect(eventCount).toBe(1);
+  });
+
+  it("never pays twice for repeating a completed lesson", async () => {
+    const repeat = await submitAttempt({
+      userId: ids.userId,
+      lessonId: ids.lessonId,
+      payload: { idempotencyKey: `second-${suffix}`, answers: answersForBothQuestions() },
+    });
+
+    expect(repeat.duplicate).toBe(false);
+    expect(repeat.score).toBe(2);
+    expect(repeat.xp.awarded).toBe(0);
+
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { id: ids.userId },
+      select: { xp: true },
+    });
+    expect(user.xp).toBe(30);
+  });
+
+  it("clamps the award at the daily XP cap", async () => {
+    await prisma.xpEvent.create({
+      data: { userId: ids.cappedUserId, amount: 300, reason: "test_seed" },
+    });
+
+    const result = await submitAttempt({
+      userId: ids.cappedUserId,
+      lessonId: ids.lessonId,
+      payload: { idempotencyKey: `cap-${suffix}`, answers: answersForBothQuestions() },
+    });
+
+    expect(result.xp.raw).toBe(30);
+    expect(result.xp.awarded).toBe(0);
+    expect(result.xp.capped).toBe(true);
+  });
+
+  it("rejects an answer for a question that is not in the lesson", async () => {
+    await expect(
+      submitAttempt({
+        userId: ids.userId,
+        lessonId: ids.secondLessonId,
+        payload: {
+          idempotencyKey: `wrong-question-${suffix}`,
+          answers: [{ questionId: ids.firstQuestionId, optionId: ids.firstCorrectOptionId }],
+        },
+      }),
+    ).rejects.toBeInstanceOf(AttemptError);
+  });
+
+  it("rejects an unknown lesson", async () => {
+    await expect(
+      submitAttempt({
+        userId: ids.userId,
+        lessonId: "does-not-exist",
+        payload: { idempotencyKey: `missing-${suffix}`, answers: answersForBothQuestions() },
+      }),
+    ).rejects.toMatchObject({ code: "not_found" });
+  });
+});
