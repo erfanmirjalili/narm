@@ -52,6 +52,7 @@ model User {
   placementResult PlacementResult?
   reviewSessions  ReviewSession[]
   badges          UserBadge[]
+  quests          Quest[]
 }
 
 /// A data-driven achievement definition. `criteria` is a small JSON document
@@ -87,6 +88,58 @@ model UserBadge {
 
   @@unique([userId, badgeId])
   @@index([userId, earnedAt])
+}
+
+enum QuestKind {
+  /// Correct answers inside one specific lesson (a weak topic).
+  LESSON_CORRECT
+  /// Correct answers in any lesson.
+  ANY_CORRECT
+  /// Finish (submit) any lesson quiz.
+  COMPLETE_LESSON
+}
+
+enum QuestStatus {
+  PENDING
+  COMPLETED
+}
+
+/// One of the three daily quests, created lazily on the first dashboard load
+/// of the local day. `(userId, day, code)` is the idempotency key: reopening
+/// the dashboard can never create a second copy of the day's set.
+///
+/// Progress is written only inside the attempt transaction, and completion
+/// requires `expiresAt` (start of the next local day) to be in the future, so
+/// a quest from yesterday can never be finished late.
+model Quest {
+  id     String   @id @default(cuid())
+  userId String
+  /// Local calendar day as a UTC-midnight DATE (Asia/Tehran).
+  day    DateTime @db.Date
+  /// Slot: focus / practice / variety. Unique together with user and day.
+  code   String
+
+  kind        QuestKind
+  title       String
+  description String
+  /// Only for LESSON_CORRECT.
+  lessonId    String?
+  target      Int
+  progress    Int         @default(0)
+  rewardXp    Int
+  /// XP actually paid; may be lower than `rewardXp` when the daily cap ran out.
+  paidXp      Int         @default(0)
+  status      QuestStatus @default(PENDING)
+  completedAt DateTime?
+  expiresAt   DateTime
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson? @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, day, code])
+  @@index([userId, status])
 }
 
 /// One row per learner per local day. It is the idempotency key for daily
@@ -140,6 +193,7 @@ model Lesson {
   questions Question[]
   attempts  LessonAttempt[]
   placementResults PlacementResult[]
+  quests    Quest[]
 
   @@unique([courseId, slug])
   @@index([courseId, order])

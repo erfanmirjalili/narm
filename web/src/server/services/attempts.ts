@@ -2,14 +2,11 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { scoreAttempt, type ScoringQuestion } from "@/domain/scoring";
-import {
-  XP_REASONS,
-  levelFromXp,
-  quizXp,
-} from "@/domain/gamification/rules";
+import { RULES, XP_REASONS, levelFromXp, quizXp } from "@/domain/gamification/rules";
 import { dailyRewardXp } from "@/domain/gamification/daily";
 import { addDays, localDayKey, localDayStart } from "@/domain/local-day";
 import { awardEligibleBadges, type BadgeAward } from "@/server/services/badges";
+import { applyAttemptToQuests, type QuestCompletion } from "@/server/services/quests";
 import type { AttemptPayload } from "@/domain/validation/attempt";
 
 export class AttemptError extends Error {
@@ -69,6 +66,8 @@ export type AttemptResponse = {
   };
   /** Badges earned by this attempt (empty when none became eligible). */
   badges: BadgeAward[];
+  /** Daily quests this attempt completed (empty when none finished). */
+  quests: QuestCompletion[];
 };
 
 type LessonWithKey = {
@@ -247,6 +246,7 @@ async function findExistingAttempt(
     },
     // A replayed submit never awards anything new.
     badges: [],
+    quests: [],
   };
 }
 
@@ -428,7 +428,20 @@ export async function submitAttempt(input: {
         });
       }
 
-      const totalAwarded = xpResult.awarded + daily.awarded;
+      // Quest progress and completion are written in this same transaction,
+      // after the daily rewards, so the remaining cap is the real one and the
+      // quest XP lands in the same `user.xp` update as the quiz XP.
+      const quests = await applyAttemptToQuests(tx, {
+        userId,
+        lessonId,
+        correctAnswers: scored.score,
+        now,
+        day: today,
+        capRemaining:
+          RULES.dailyXpCap - (dailyXpBefore + xpResult.awarded + daily.awarded),
+      });
+
+      const totalAwarded = xpResult.awarded + daily.awarded + quests.paidXp;
       const totalXp = user.xp + totalAwarded;
       const level = levelFromXp(totalXp);
 
@@ -464,7 +477,17 @@ export async function submitAttempt(input: {
         now,
       });
 
-      return { totalXp, level, attemptId: attempt.id, daily, badges };
+      return {
+        totalXp,
+        level,
+        attemptId: attempt.id,
+        daily,
+        badges,
+        questsPaidXp: quests.paidXp,
+        questsRawXp: quests.rawXp,
+        questsCapped: quests.capped,
+        quests: quests.completed,
+      };
     });
 
     return {
@@ -483,9 +506,10 @@ export async function submitAttempt(input: {
         })),
       ),
       xp: {
-        awarded: xpResult.awarded + outcome.daily.awarded,
-        raw: xpResult.raw + outcome.daily.raw,
-        capped: xpResult.capped || outcome.daily.capped,
+        awarded:
+          xpResult.awarded + outcome.daily.awarded + outcome.questsPaidXp,
+        raw: xpResult.raw + outcome.daily.raw + outcome.questsRawXp,
+        capped: xpResult.capped || outcome.daily.capped || outcome.questsCapped,
         total: outcome.totalXp,
         level: outcome.level,
         levelUp: outcome.level > user.level,
@@ -502,6 +526,7 @@ export async function submitAttempt(input: {
         },
       },
       badges: outcome.badges,
+      quests: outcome.quests,
     };
   } catch (error) {
     if (

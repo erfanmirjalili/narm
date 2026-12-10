@@ -25,6 +25,7 @@ export const XP_REASONS = {
   streakMilestone: "streak_milestone",
   dailyGoal: "daily_goal",
   reviewCorrect: "review_correct",
+  questComplete: "quest_complete",
 } as const;
 
 /** Total XP required to reach the given level (level 1 = 0). */
