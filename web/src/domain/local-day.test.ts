@@ -28,6 +28,22 @@ describe("localDayStart", () => {
     const day = localDayStart(new Date("2026-12-09T20:30:00.000Z"));
     expect(day.toISOString()).toBe("2026-12-10T00:00:00.000Z");
   });
+
+  it("moves the boundary for a zone west of UTC", () => {
+    // 2026-12-10 04:00 UTC is still 2026-12-09 20:00 in Los Angeles (PST).
+    const instant = new Date("2026-12-10T04:00:00.000Z");
+    expect(localDayKey(instant, "America/Los_Angeles")).toBe("2026-12-09");
+    expect(localDayStart(instant, "America/Los_Angeles").toISOString()).toBe(
+      "2026-12-09T00:00:00.000Z",
+    );
+
+    // One minute into the Los Angeles midnight rollover.
+    const afterMidnight = new Date("2026-12-10T08:00:00.000Z");
+    expect(localDayKey(afterMidnight, "America/Los_Angeles")).toBe("2026-12-10");
+    expect(localDayStart(afterMidnight, "America/Los_Angeles").toISOString()).toBe(
+      "2026-12-10T00:00:00.000Z",
+    );
+  });
 });
 
 describe("zonedDayStart", () => {

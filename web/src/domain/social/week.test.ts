@@ -28,6 +28,26 @@ describe("weekly range", () => {
       expect(range.end.getTime() - range.start.getTime()).toBe(7 * 24 * 60 * 60 * 1000);
     }
   });
+
+  it("uses the viewer's timezone for the Monday boundary", () => {
+    // 2026-12-13 22:00 in Los Angeles (PST) is still Sunday there, while it is
+    // already Monday morning in Tehran/UTC.
+    const sundayNight = new Date("2026-12-14T06:00:00Z");
+    const la = weekRangeFor(sundayNight, "America/Los_Angeles");
+    expect(la.startDay).toBe("2026-12-07");
+    expect(la.start.toISOString()).toBe("2026-12-07T08:00:00.000Z");
+    expect(la.end.toISOString()).toBe("2026-12-14T08:00:00.000Z");
+    expect(weekRangeFor(sundayNight).startDay).toBe("2026-12-14");
+
+    // 2026-12-14 01:00 in Los Angeles has crossed into the new local week.
+    const monday = weekRangeFor(
+      new Date("2026-12-14T09:00:00Z"),
+      "America/Los_Angeles",
+    );
+    expect(monday.startDay).toBe("2026-12-14");
+    expect(monday.start.toISOString()).toBe("2026-12-14T08:00:00.000Z");
+    expect(monday.end.toISOString()).toBe("2026-12-21T08:00:00.000Z");
+  });
 });
 
 describe("leaderboard ranking", () => {
