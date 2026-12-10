@@ -37,9 +37,119 @@ export const DEFAULT_AI_PRICES: AiPrices = {
   outputPerMillion: 0,
 };
 
-const MAX_REQUESTS_PER_MINUTE = 600;
-const MAX_DAILY_TOKEN_BUDGET = 10_000_000;
+export type AiFeatureFlags = Record<AiFeature, boolean>;
+
+/** Limits plus the two global kill switches managed from the admin panel. */
+export type AiRuntimeSettings = AiQuotaLimits & {
+  enabled: AiFeatureFlags;
+};
+
+export const DEFAULT_AI_FEATURE_FLAGS: AiFeatureFlags = {
+  tutor: true,
+  short_answer_feedback: true,
+};
+
+/** Fixed primary key of the singleton `AiSetting` row. */
+export const AI_SETTING_ID = "global";
+
+export const AI_QUOTA_BOUNDS = {
+  requestsPerMinute: { min: 1, max: 600 },
+  dailyTokenBudget: { min: 0, max: 10_000_000 },
+} as const;
+
 const MAX_PRICE_PER_MILLION = 1_000;
+
+function clampInteger(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.min(Math.max(Math.trunc(value), min), max);
+}
+
+/** Clamps stored limits into the same safe range as the admin form. */
+export function normalizeAiQuotaLimits(input: AiQuotaLimits): AiQuotaLimits {
+  return {
+    requestsPerMinute: clampInteger(
+      input.requestsPerMinute,
+      AI_QUOTA_BOUNDS.requestsPerMinute.min,
+      AI_QUOTA_BOUNDS.requestsPerMinute.max,
+    ),
+    dailyTokenBudget: clampInteger(
+      input.dailyTokenBudget,
+      AI_QUOTA_BOUNDS.dailyTokenBudget.min,
+      AI_QUOTA_BOUNDS.dailyTokenBudget.max,
+    ),
+  };
+}
+
+/** `true` when the admin kill switch for this feature is on. */
+export function isAiFeatureEnabled(
+  settings: Pick<AiRuntimeSettings, "enabled">,
+  feature: AiFeature,
+): boolean {
+  return settings.enabled[feature];
+}
+
+export type AiSettingsFormValues = {
+  requestsPerMinute: string;
+  dailyTokenBudget: string;
+  tutorEnabled: boolean;
+  feedbackEnabled: boolean;
+};
+
+export type AiSettingsParseResult =
+  | { ok: true; settings: AiRuntimeSettings }
+  | { ok: false; message: string };
+
+function parseUnsignedInteger(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const parsed = Number.parseInt(trimmed, 10);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
+/**
+ * Validates the admin form without silently clamping: a typo must produce a
+ * clear error instead of an unexpected budget. The database row is still
+ * clamped on read in case it was edited outside the app.
+ */
+export function parseAiSettingsForm(
+  values: AiSettingsFormValues,
+): AiSettingsParseResult {
+  const requests = parseUnsignedInteger(values.requestsPerMinute);
+  if (
+    requests === null ||
+    requests < AI_QUOTA_BOUNDS.requestsPerMinute.min ||
+    requests > AI_QUOTA_BOUNDS.requestsPerMinute.max
+  ) {
+    return {
+      ok: false,
+      message: "سقف درخواست در دقیقه باید عددی بین ۱ تا ۶۰۰ باشد.",
+    };
+  }
+
+  const budget = parseUnsignedInteger(values.dailyTokenBudget);
+  if (
+    budget === null ||
+    budget < AI_QUOTA_BOUNDS.dailyTokenBudget.min ||
+    budget > AI_QUOTA_BOUNDS.dailyTokenBudget.max
+  ) {
+    return {
+      ok: false,
+      message: "بودجهٔ توکن روزانه باید عددی بین ۰ تا ۱۰٬۰۰۰٬۰۰۰ باشد.",
+    };
+  }
+
+  return {
+    ok: true,
+    settings: {
+      requestsPerMinute: requests,
+      dailyTokenBudget: budget,
+      enabled: {
+        tutor: values.tutorEnabled,
+        short_answer_feedback: values.feedbackEnabled,
+      },
+    },
+  };
+}
 
 function readInteger(value: string | undefined): number | null {
   if (value === undefined || value.trim() === "") return null;
@@ -60,16 +170,10 @@ export function readAiQuotaLimits(
   const requests = readInteger(env.AI_RATE_LIMIT_PER_MINUTE);
   const budget = readInteger(env.AI_DAILY_TOKEN_BUDGET);
 
-  return {
-    requestsPerMinute: Math.min(
-      Math.max(requests ?? DEFAULT_AI_QUOTA.requestsPerMinute, 1),
-      MAX_REQUESTS_PER_MINUTE,
-    ),
-    dailyTokenBudget: Math.min(
-      Math.max(budget ?? DEFAULT_AI_QUOTA.dailyTokenBudget, 0),
-      MAX_DAILY_TOKEN_BUDGET,
-    ),
-  };
+  return normalizeAiQuotaLimits({
+    requestsPerMinute: requests ?? DEFAULT_AI_QUOTA.requestsPerMinute,
+    dailyTokenBudget: budget ?? DEFAULT_AI_QUOTA.dailyTokenBudget,
+  });
 }
 
 /** Reads optional USD prices; the default zero matches free-tier models. */

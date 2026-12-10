@@ -408,6 +408,37 @@ describe.skipIf(!hasDatabase)("tutor service (integration)", () => {
     }
   });
 
+  it("returns the deterministic fallback when an admin disables Tutor", async () => {
+    let calls = 0;
+    const provider = {
+      name: `disabled-${suffix}`,
+      model: providerModel,
+      async respond() {
+        calls += 1;
+        return simpleOutput();
+      },
+    };
+
+    const result = await askTutor(
+      { questionId: ids.questionId, mode: "deep" },
+      {
+        userId: ids.userId,
+        provider,
+        settings: {
+          requestsPerMinute: 20,
+          dailyTokenBudget: 100_000,
+          enabled: { tutor: false, short_answer_feedback: true },
+        },
+      },
+    );
+
+    expect(result.fallback).toBe(true);
+    expect(result.disabled).toBe(true);
+    expect(result.cached).toBe(false);
+    expect(result.output.explanation).toContain(STORED_EXPLANATION);
+    expect(calls).toBe(0);
+  });
+
   it("rejects a malformed request before touching the database", async () => {
     const error = await askTutor(
       { questionId: ids.questionId, mode: "cheat" },

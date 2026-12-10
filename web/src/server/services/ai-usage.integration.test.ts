@@ -3,12 +3,19 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { createRateLimitStore } from "@/domain/rate-limit";
 import { addDays, localDayStart } from "@/domain/local-day";
-import { checkAiQuota, recordAiUsage } from "@/server/ai/usage";
+import {
+  AI_SETTING_ID,
+  DEFAULT_AI_QUOTA,
+  type AiRuntimeSettings,
+} from "@/domain/ai/quota";
+import { checkAiQuota, getAiRuntimeSettings, recordAiUsage } from "@/server/ai/usage";
 import {
   AiAdminError,
+  getAiAdminSettings,
   getAiUsageOverview,
   restoreAiUser,
   suspendAiUser,
+  updateAiSettings,
 } from "./ai-usage";
 
 /**
@@ -19,9 +26,16 @@ const hasDatabase = Boolean(process.env.DATABASE_URL);
 const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 const ids = { target: "", admin: "", fresh: "" };
+let previousSetting: Awaited<
+  ReturnType<typeof prisma.aiSetting.findUnique>
+> = null;
 
 describe.skipIf(!hasDatabase)("AI usage ledger (integration)", () => {
   beforeAll(async () => {
+    previousSetting = await prisma.aiSetting.findUnique({
+      where: { id: AI_SETTING_ID },
+    });
+
     const [target, admin, fresh] = await Promise.all([
       prisma.user.create({
         data: { email: `ai-usage-target-${suffix}@narm.test`, name: "Target" },
@@ -48,6 +62,29 @@ describe.skipIf(!hasDatabase)("AI usage ledger (integration)", () => {
 
   afterAll(async () => {
     if (!hasDatabase) return;
+
+    if (previousSetting) {
+      await prisma.aiSetting.upsert({
+        where: { id: AI_SETTING_ID },
+        create: {
+          id: AI_SETTING_ID,
+          requestsPerMinute: previousSetting.requestsPerMinute,
+          dailyTokenBudget: previousSetting.dailyTokenBudget,
+          tutorEnabled: previousSetting.tutorEnabled,
+          feedbackEnabled: previousSetting.feedbackEnabled,
+          updatedById: previousSetting.updatedById,
+        },
+        update: {
+          requestsPerMinute: previousSetting.requestsPerMinute,
+          dailyTokenBudget: previousSetting.dailyTokenBudget,
+          tutorEnabled: previousSetting.tutorEnabled,
+          feedbackEnabled: previousSetting.feedbackEnabled,
+          updatedById: previousSetting.updatedById,
+        },
+      });
+    } else {
+      await prisma.aiSetting.deleteMany({ where: { id: AI_SETTING_ID } });
+    }
 
     await prisma.user.deleteMany({
       where: {
@@ -196,6 +233,88 @@ describe.skipIf(!hasDatabase)("AI usage ledger (integration)", () => {
         { userId: ids.admin, reason: "محدودکردن خود" },
       ),
     ).rejects.toBeInstanceOf(AiAdminError);
+  });
+
+  it("updates global limits and kill switches with an audit row", async () => {
+    const updated = await updateAiSettings(
+      { id: ids.admin, role: "ADMIN" },
+      {
+        requestsPerMinute: "7",
+        dailyTokenBudget: "5000",
+        tutorEnabled: true,
+        feedbackEnabled: false,
+      },
+    );
+
+    const expected = {
+      requestsPerMinute: 7,
+      dailyTokenBudget: 5000,
+      enabled: { tutor: true, short_answer_feedback: false },
+    };
+    expect(updated).toEqual(expected);
+
+    expect(await getAiRuntimeSettings()).toEqual(expected);
+
+    const view = await getAiAdminSettings();
+    expect(view.persisted).toBe(true);
+    expect(view.settings).toEqual(expected);
+    expect(view.updatedByEmail).toBe(`ai-usage-admin-${suffix}@narm.test`);
+
+    const audit = await prisma.auditLog.findFirst({
+      where: {
+        actorId: ids.admin,
+        action: "AI_SETTINGS_UPDATED",
+        targetId: AI_SETTING_ID,
+      },
+    });
+    expect(audit).not.toBeNull();
+  });
+
+  it("rejects invalid settings and non-admin writers", async () => {
+    const valid = {
+      requestsPerMinute: "20",
+      dailyTokenBudget: "1000",
+      tutorEnabled: true,
+      feedbackEnabled: true,
+    };
+
+    await expect(
+      updateAiSettings({ id: ids.fresh, role: "LEARNER" }, valid),
+    ).rejects.toMatchObject({ name: "AiAdminError", code: "forbidden" });
+
+    await expect(
+      updateAiSettings(
+        { id: ids.admin, role: "ADMIN" },
+        { ...valid, requestsPerMinute: "0" },
+      ),
+    ).rejects.toMatchObject({ name: "AiAdminError", code: "invalid" });
+
+    await expect(
+      updateAiSettings(
+        { id: ids.admin, role: "ADMIN" },
+        { ...valid, dailyTokenBudget: "10000001" },
+      ),
+    ).rejects.toMatchObject({ name: "AiAdminError", code: "invalid" });
+  });
+
+  it("denies a feature switched off before touching the rate limiter", async () => {
+    const settings: AiRuntimeSettings = {
+      ...DEFAULT_AI_QUOTA,
+      enabled: { tutor: false, short_answer_feedback: true },
+    };
+
+    const tutorDecision = await checkAiQuota(ids.fresh, "tutor", {
+      settings,
+      limiter: createRateLimitStore(),
+    });
+    expect(tutorDecision).toMatchObject({ allowed: false, reason: "disabled" });
+
+    const feedbackDecision = await checkAiQuota(
+      ids.fresh,
+      "short_answer_feedback",
+      { settings, limiter: createRateLimitStore() },
+    );
+    expect(feedbackDecision).toEqual({ allowed: true });
   });
 
   it("summarises requests, tokens and top users for the admin panel", async () => {

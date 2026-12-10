@@ -13,6 +13,9 @@ const suffix = `${Date.now()}`;
 const targetEmail = `e2e-ai-usage-${suffix}@narm.test`;
 
 let targetId = "";
+let previousSetting: Awaited<
+  ReturnType<typeof prisma.aiSetting.findUnique>
+> = null;
 
 async function signIn(page: Page, email: string) {
   await page.goto("/login");
@@ -23,6 +26,10 @@ async function signIn(page: Page, email: string) {
 }
 
 test.beforeAll(async () => {
+  previousSetting = await prisma.aiSetting.findUnique({
+    where: { id: "global" },
+  });
+
   const user = await prisma.user.create({
     data: { email: targetEmail, name: "E2E AI Target" },
     select: { id: true },
@@ -46,6 +53,29 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  if (previousSetting) {
+    await prisma.aiSetting.upsert({
+      where: { id: "global" },
+      create: {
+        id: "global",
+        requestsPerMinute: previousSetting.requestsPerMinute,
+        dailyTokenBudget: previousSetting.dailyTokenBudget,
+        tutorEnabled: previousSetting.tutorEnabled,
+        feedbackEnabled: previousSetting.feedbackEnabled,
+        updatedById: previousSetting.updatedById,
+      },
+      update: {
+        requestsPerMinute: previousSetting.requestsPerMinute,
+        dailyTokenBudget: previousSetting.dailyTokenBudget,
+        tutorEnabled: previousSetting.tutorEnabled,
+        feedbackEnabled: previousSetting.feedbackEnabled,
+        updatedById: previousSetting.updatedById,
+      },
+    });
+  } else {
+    await prisma.aiSetting.deleteMany({ where: { id: "global" } });
+  }
+
   if (targetId) {
     await prisma.user.deleteMany({ where: { id: targetId } });
   }
@@ -97,4 +127,49 @@ test("a learner cannot open the AI usage panel", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "مصرف و هزینهٔ AI" }),
   ).toHaveCount(0);
+});
+
+test("an admin saves global limits and feature switches", async ({ page }) => {
+  await signIn(page, "admin@narm.dev");
+  await page.getByRole("link", { name: "مصرف AI", exact: true }).click();
+
+  const form = page.getByTestId("ai-settings-form");
+  await expect(form).toBeVisible();
+
+  await page.locator("#ai-requests-per-minute").fill("7");
+  await page.locator("#ai-daily-token-budget").fill("5000");
+  await page
+    .getByRole("checkbox", { name: /بازخورد کیفی پاسخ کوتاه/ })
+    .uncheck();
+  await form.getByRole("button", { name: "ذخیرهٔ تنظیمات" }).click();
+
+  await expect(
+    page.getByRole("status").filter({ hasText: "تنظیمات" }),
+  ).toBeVisible();
+
+  await page.reload();
+  await expect(page.locator("#ai-requests-per-minute")).toHaveValue("7");
+  await expect(page.locator("#ai-daily-token-budget")).toHaveValue("5000");
+  await expect(
+    page.getByRole("checkbox", { name: /مربی AI/ }),
+  ).toBeChecked();
+  await expect(
+    page.getByRole("checkbox", { name: /بازخورد کیفی پاسخ کوتاه/ }),
+  ).not.toBeChecked();
+
+  const saved = await prisma.aiSetting.findUniqueOrThrow({
+    where: { id: "global" },
+    select: {
+      requestsPerMinute: true,
+      dailyTokenBudget: true,
+      tutorEnabled: true,
+      feedbackEnabled: true,
+    },
+  });
+  expect(saved).toEqual({
+    requestsPerMinute: 7,
+    dailyTokenBudget: 5000,
+    tutorEnabled: true,
+    feedbackEnabled: false,
+  });
 });

@@ -152,6 +152,27 @@ describe.skipIf(!hasDatabase)("short-answer feedback service (integration)", () 
     });
   });
 
+  it("falls back without calling the provider when feedback is disabled", async () => {
+    let calls = 0;
+    const provider = providerWith("disabled", async () => {
+      calls += 1;
+      return { comment: "should not be used", nextStep: "should not be used" };
+    });
+
+    const result = await generateShortAnswerFeedback(context, {
+      provider,
+      settings: {
+        requestsPerMinute: 20,
+        dailyTokenBudget: 100_000,
+        enabled: { tutor: true, short_answer_feedback: false },
+      },
+    });
+
+    expect(result.source).toBe("fallback");
+    expect(result.comment).not.toBe("should not be used");
+    expect(calls).toBe(0);
+  });
+
   it("falls back instead of calling a metered provider for a suspended user", async () => {
     const user = await prisma.user.create({
       data: {

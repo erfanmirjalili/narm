@@ -302,19 +302,27 @@ QuizForm (client)
 - `src/server/ai/invoke.ts`: اجرای مشترک provider با timeout و retry محدود که
   خروجی، `usage` و `latencyMs` را برمی‌گرداند؛ خطا هم به‌صورت نتیجه برگردانده
   می‌شود تا بتوان شکست را در دفتر مصرف ثبت کرد.
-- `src/server/ai/usage.ts`: `checkAiQuota` (suspend ادمین → سقف نرخ دقیقه‌ای →
-  بودجهٔ توکن امروز) و `recordAiUsage` (درج `AiUsageLog`). خطای ثبت لاگ هرگز
-  پاسخ یادگیرنده را نمی‌شکند.
+- `src/server/ai/usage.ts`: `getAiRuntimeSettings` (مقادیر ذخیره‌شدهٔ `AiSetting`
+  یا fallback به env)، `checkAiQuota` (کلید خاموش‌کردن قابلیت → suspend ادمین →
+  سقف نرخ دقیقه‌ای → بودجهٔ توکن امروز) و `recordAiUsage` (درج `AiUsageLog`).
+  خطای ثبت لاگ هرگز پاسخ یادگیرنده را نمی‌شکند و خطای خواندن تنظیمات fail-open
+  است.
 - آداپتورهای واقعی با `metered: true` و `respondWithUsage` مشخص می‌شوند؛ mock
-  این پرچم را ندارد، پس تست/دمو هیچ ردیف مصرفی نمی‌سازد.
-- Tutor پس از cache miss سهمیه را می‌سنجد: عبور از نرخ/بودجه → fallback قطعی
-  با پرچم `quota`؛ suspend → `TutorError("throttled")` و `429`. بازخورد پاسخ
-  کوتاه همیشه به fallback می‌رود و تلاش را rollback نمی‌کند.
+  این پرچم را ندارد، پس تست/دمو هیچ ردیف مصرفی نمی‌سازد. کلید خاموش‌کردن
+  قابلیت روی mock هم اعمال می‌شود و متن cache‌شده را برنمی‌گرداند.
+- Tutor پس از cache miss سهمیه را می‌سنجد: عبور از نرخ/بودجه یا خاموش‌بودن →
+  fallback قطعی با پرچم `quota`/`disabled`؛ suspend → `TutorError("throttled")`
+  و `429`. بازخورد پاسخ کوتاه همیشه به fallback می‌رود و تلاش را rollback
+  نمی‌کند.
 - `src/server/services/ai-usage.ts`: تجمیع فقط‌خواندنی بازهٔ ۷/۳۰/۹۰ روز
-  (درخواست، توکن، هزینه، نرخ موفقیت، تفکیک feature، کاربران پرمصرف) و
-  `suspendAiUser`/`restoreAiUser` با `AuditLog` در همان تراکنش.
-- `src/app/(app)/admin/ai-usage`: نمای ادمین + فرم suspend/restore؛ ناوبری
-  نقش‌آگاه لینک «مصرف AI» را فقط برای `ADMIN` نشان می‌دهد.
+  (درخواست، توکن، هزینه، نرخ موفقیت، تفکیک feature، کاربران پرمصرف)،
+  `suspendAiUser`/`restoreAiUser` و `updateAiSettings` با `AuditLog` در همان
+  تراکنش؛ `getAiAdminSettings` مقادیر مؤثر و متادیتای آخرین ذخیره را می‌دهد.
+- `src/domain/ai/quota.ts`: اعتبارسنجی فرم ادمین (`parseAiSettingsForm`)،
+  clamp کردن مقادیر ذخیره‌شده و خواندن کلیدهای قابلیت.
+- `src/app/(app)/admin/ai-usage`: نمای ادمین + فرم سقف/بودجه/کلیدهای قابلیت و
+  فرم suspend/restore؛ ناوبری نقش‌آگاه لینک «مصرف AI» را فقط برای `ADMIN`
+  نشان می‌دهد.
 - `src/domain/analytics/admin.ts`: قواعد تجمیع خالص تحلیل ادمین (S4-B)؛
   `summarizeLessons` نرخ تکمیل را از کاربران یکتا می‌سازد، `summarizeAttempts`
   میانگین درصد تلاش‌های کامل با `maxScore > 0` را می‌دهد، `rankHardQuestions`

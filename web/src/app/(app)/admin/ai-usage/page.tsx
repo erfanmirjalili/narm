@@ -4,9 +4,11 @@ import { requireRole } from "@/server/auth/guards";
 import {
   restoreAiUserAction,
   suspendAiUserAction,
+  updateAiSettingsAction,
 } from "@/server/actions/admin-ai";
 import {
   AI_USAGE_RANGES,
+  getAiAdminSettings,
   getAiUsageOverview,
   parseAiUsageRange,
 } from "@/server/services/ai-usage";
@@ -20,6 +22,7 @@ type AiUsagePageProps = {
 const OK_MESSAGES: Record<string, string> = {
   suspended: "دسترسی AI این کاربر محدود شد و در لاگ حسابرسی ثبت شد.",
   restored: "دسترسی AI این کاربر دوباره فعال شد.",
+  settings: "تنظیمات سهمیه و کلیدهای قابلیت AI ذخیره شد.",
 };
 
 const FEATURE_LABELS: Record<string, string> = {
@@ -49,7 +52,10 @@ export default async function AiUsagePage({ searchParams }: AiUsagePageProps) {
   await requireRole("ADMIN", "/admin/ai-usage");
   const { days, ok, error } = await searchParams;
   const range = parseAiUsageRange(days);
-  const overview = await getAiUsageOverview(range);
+  const [overview, adminSettings] = await Promise.all([
+    getAiUsageOverview(range),
+    getAiAdminSettings(),
+  ]);
 
   const successCount = overview.statusCounts.OK ?? 0;
   const successRate =
@@ -101,6 +107,110 @@ export default async function AiUsagePage({ searchParams }: AiUsagePageProps) {
           {error}
         </p>
       ) : null}
+
+      <section
+        aria-labelledby="ai-settings-heading"
+        className="rounded-2xl border border-line bg-surface p-4"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="ai-settings-heading" className="text-lg font-bold text-ink">
+              تنظیمات سهمیه و کلیدهای قابلیت
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm leading-7 text-muted">
+              سقف‌ها برای هر کاربر اعمال می‌شوند. خاموش‌کردن هر قابلیت فقط
+              همان قابلیت را به پاسخ قطعی برمی‌گرداند و به درس، کوییز، نمره یا XP
+              دست نمی‌زند.
+            </p>
+          </div>
+          <span className="rounded-full border border-line bg-surface-2 px-3 py-1 text-xs text-muted">
+            {adminSettings.persisted
+              ? `آخرین ذخیره: ${timestamp(adminSettings.updatedAt ?? new Date())}`
+              : "مقادیر پیش‌فرض env — هنوز ذخیره نشده"}
+          </span>
+        </div>
+
+        <form
+          action={updateAiSettingsAction}
+          data-testid="ai-settings-form"
+          className="mt-4 grid gap-4 md:grid-cols-2"
+        >
+          <label htmlFor="ai-requests-per-minute" className="space-y-1.5 text-sm">
+            <span className="block font-medium text-ink">
+              سقف درخواست در دقیقه (هر کاربر)
+            </span>
+            <input
+              id="ai-requests-per-minute"
+              name="requestsPerMinute"
+              type="number"
+              min={1}
+              max={600}
+              step={1}
+              required
+              defaultValue={adminSettings.settings.requestsPerMinute}
+              className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+              dir="ltr"
+            />
+            <span className="block text-xs text-muted">بین ۱ تا ۶۰۰.</span>
+          </label>
+
+          <label htmlFor="ai-daily-token-budget" className="space-y-1.5 text-sm">
+            <span className="block font-medium text-ink">
+              بودجهٔ توکن روزانه (هر کاربر)
+            </span>
+            <input
+              id="ai-daily-token-budget"
+              name="dailyTokenBudget"
+              type="number"
+              min={0}
+              max={10_000_000}
+              step={1}
+              required
+              defaultValue={adminSettings.settings.dailyTokenBudget}
+              className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+              dir="ltr"
+            />
+            <span className="block text-xs text-muted">
+              ۰ یعنی بدون سقف؛ حداکثر ۱۰٬۰۰۰٬۰۰۰ توکن در روز.
+            </span>
+          </label>
+
+          <div className="space-y-2 md:col-span-2">
+            <label className="flex items-center gap-2 text-sm text-ink">
+              <input
+                type="checkbox"
+                name="tutorEnabled"
+                defaultChecked={adminSettings.settings.enabled.tutor}
+                className="size-4 rounded border-line accent-brand"
+              />
+              مربی AI (Tutor) فعال باشد
+            </label>
+            <label className="flex items-center gap-2 text-sm text-ink">
+              <input
+                type="checkbox"
+                name="feedbackEnabled"
+                defaultChecked={adminSettings.settings.enabled.short_answer_feedback}
+                className="size-4 rounded border-line accent-brand"
+              />
+              بازخورد کیفی پاسخ کوتاه فعال باشد
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 md:col-span-2">
+            <button
+              type="submit"
+              className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90"
+            >
+              ذخیرهٔ تنظیمات
+            </button>
+            {adminSettings.updatedByEmail ? (
+              <span className="text-xs text-muted" dir="ltr">
+                {adminSettings.updatedByEmail}
+              </span>
+            ) : null}
+          </div>
+        </form>
+      </section>
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[

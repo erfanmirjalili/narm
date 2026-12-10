@@ -8,12 +8,16 @@ import {
 } from "@/domain/rate-limit";
 import { addDays, localDayStart } from "@/domain/local-day";
 import {
+  AI_SETTING_ID,
   estimateCostUsd,
+  isAiFeatureEnabled,
   isOverDailyBudget,
+  normalizeAiQuotaLimits,
   readAiPrices,
   readAiQuotaLimits,
   type AiFeature,
   type AiQuotaLimits,
+  type AiRuntimeSettings,
   type TokenUsage,
 } from "@/domain/ai/quota";
 
@@ -28,6 +32,7 @@ import {
 const quotaLimiter: RateLimitStore = createRateLimitStore();
 
 export type AiQuotaDenialReason =
+  | "disabled"
   | "suspended"
   | "rate_limited"
   | "budget_exceeded";
@@ -43,11 +48,46 @@ export type AiQuotaDecision =
 export type AiQuotaOptions = {
   now?: Date;
   limits?: AiQuotaLimits;
+  /** Pre-fetched runtime settings; avoids a second query in services. */
+  settings?: AiRuntimeSettings;
   limiter?: RateLimitStore;
 };
 
 /**
- * Checks admin suspension, per-minute request rate and the daily token budget.
+ * Effective global limits and feature flags.
+ *
+ * A missing `AiSetting` row means "keep using env/default values and leave both
+ * features enabled", so no backfill or seed row is required. Stored numbers are
+ * clamped on read in case they were edited outside the admin panel.
+ */
+export async function getAiRuntimeSettings(): Promise<AiRuntimeSettings> {
+  const envLimits = readAiQuotaLimits(process.env);
+  const row = await prisma.aiSetting.findUnique({
+    where: { id: AI_SETTING_ID },
+    select: {
+      requestsPerMinute: true,
+      dailyTokenBudget: true,
+      tutorEnabled: true,
+      feedbackEnabled: true,
+    },
+  });
+
+  const limits = normalizeAiQuotaLimits({
+    requestsPerMinute: row?.requestsPerMinute ?? envLimits.requestsPerMinute,
+    dailyTokenBudget: row?.dailyTokenBudget ?? envLimits.dailyTokenBudget,
+  });
+
+  return {
+    ...limits,
+    enabled: {
+      tutor: row?.tutorEnabled ?? true,
+      short_answer_feedback: row?.feedbackEnabled ?? true,
+    },
+  };
+}
+
+/**
+ * Checks the admin kill switch, suspension, per-minute rate and daily budget.
  *
  * A cached answer is served before this check, so it never consumes quota.
  * Callers treat infrastructure errors as "allowed" so a quota outage cannot
@@ -59,7 +99,12 @@ export async function checkAiQuota(
   options: AiQuotaOptions = {},
 ): Promise<AiQuotaDecision> {
   const now = options.now ?? new Date();
-  const limits = options.limits ?? readAiQuotaLimits(process.env);
+  const settings = options.settings ?? (await getAiRuntimeSettings());
+  const limits = options.limits ?? settings;
+
+  if (!isAiFeatureEnabled(settings, feature)) {
+    return { allowed: false, reason: "disabled" };
+  }
 
   const user = await prisma.user.findUnique({
     where: { id: userId },

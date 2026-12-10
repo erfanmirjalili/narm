@@ -182,6 +182,7 @@ erDiagram
 | `Friendship` | دوستی متقارن (S3-F) | `pairKey` یکتا از دو userId مرتب‌شده؛ index `(requesterId, status)`, `(addresseeId, status)` |
 | `AiUsageLog` | دفتر فراخوانی providerهای واقعی (S4-A) | index `(feature, createdAt)`, `(userId, createdAt)`؛ `userId` FK آبشاری؛ `costUsd Decimal(12,6)` |
 | `User.aiBlockedAt/aiBlockReason` | suspend دسترسی AI توسط ادمین (S4-A) | nullable؛ ورود/درس/کوییز را نمی‌بندد |
+| `AiSetting` | سقف نرخ/بودجهٔ روزانه و کلیدهای خاموش‌کردن Tutor/بازخورد (S4-A) | ردیف یکتای `global`؛ نبودش یعنی env + فعال؛ `updatedById` FK اختیاری `SetNull` |
 | `UserSetting` | صدا/سکوت/ساعات آرام پت (S4-C) | `userId` یکتا؛ FK آبشاری؛ ساعت‌ها ۰–۲۳ |
 | `Pet` | وضعیت کازمتیک پت (S4-D) | `userId` یکتا؛ FK آبشاری؛ `careBonus` فقط حداکثر ۶۰؛ مراحل/امتیاز مشتق‌اند |
 | `PetReaction` | متن‌های از پیش‌نوشتهٔ واکنش (S4-D) | `code` یکتا؛ index `(species, stage, event, weight)`؛ seed ۱۲۰ ردیف |
@@ -193,8 +194,8 @@ erDiagram
 ## ۴. جدول‌های برنامه‌ریزی‌شده (S4)
 
 همهٔ جدول‌ها و فیلدهای برنامه‌ریزی‌شدهٔ Sprint 4 پیاده شدند (`AiUsageLog`،
-`User.aiBlockedAt/aiBlockReason`، `User.timeZone/avatar`، `UserSetting`، `Pet` و
-`PetReaction`). جدول جدیدی برای Sprint 4 باقی نمانده است.
+`User.aiBlockedAt/aiBlockReason`، `AiSetting`، `User.timeZone/avatar`،
+`UserSetting`، `Pet` و `PetReaction`). جدول جدیدی برای Sprint 4 باقی نمانده است.
 
 > `User` در Sprint 2 فیلدهای `currentStreak`, `longestStreak`, `lastActiveDay` را
 > دارد. روز فعالیت با `User.timeZone` (پیش‌فرض `Asia/Tehran`) محاسبه می‌شود؛
@@ -242,6 +243,9 @@ erDiagram
 20. `AiUsageLog` فقط برای providerهای واقعی (`metered`) نوشته می‌شود؛ mock و
     پاسخ کش‌شده ردیفی نمی‌سازند. بودجهٔ روزانه از مجموع توکن‌های امروز همان
     کاربر محاسبه می‌شود و suspend فقط AI را می‌بندد، نه ورود/درس/کوییز (S4-A).
+    `AiSetting` یک ردیف `global` است؛ نبودش یعنی env + فعال‌بودن هر دو قابلیت.
+    هر تغییر آن با `AI_SETTINGS_UPDATED` در `AuditLog` ثبت می‌شود و مقادیرش در
+    بازهٔ ایمن clamp می‌شوند.
 21. تحلیل ادمین (S4-B) هیچ جدول یا فیلد جدیدی ندارد و فقط‌خواندنی است: از
     `LessonAttempt` و `AttemptAnswer` می‌خواند، بازه را با ابتدای روز محلی تهران
     محدود می‌کند و سؤال سخت را فقط با `n≥5` و خطای اکیداً بیش از ۵۰٪ نشان
@@ -301,4 +305,4 @@ erDiagram
 | ۱ | `Question.acceptedAnswers`؛ `LessonAttempt.idempotencyKey` + یکتایی؛ `XpEvent.sourceId` + یکتایی — migration `20261209000000_sprint1_attempt_idempotency` |
 | ۲ | `Question.variant` + `LessonAttempt.variant`؛ `StreakDay`؛ `PlacementQuestion/Option/Result`؛ `ReviewSession/Answer`؛ `AiQuizGeneration` — migrationهای `sprint2_*` |
 | ۳ | `Badge`, `UserBadge` — migration `20261209150000_sprint3_badges`؛ `Quest` — migration `20261209160000_sprint3_quests`؛ `AiResponseCache` — migration `20261209170000_sprint3_tutor_cache`؛ `Course.status/authorId/review*` + `AuditLog` — migration `20261209180000_sprint3_authoring` (backfill `published=true` → `PUBLISHED`، سپس حذف `published`)؛ `Friendship` — migration `20261209190000_sprint3_friendship`؛ `AttemptAnswer.feedback` — migration `20261209200000_sprint3_short_answer_feedback` |
-| ۴ | `AiUsageLog`, `User.aiBlockedAt/aiBlockReason`, `AuditAction` جدید — migration `20261210104535_sprint4_ai_usage`؛ `User.timeZone/avatar` + `UserSetting` — migration `20261210130000_sprint4_profile_settings`؛ `Pet`, `PetReaction` — migration `20261210140000_sprint4_pet` |
+| ۴ | `AiUsageLog`, `User.aiBlockedAt/aiBlockReason`, `AuditAction` جدید — migration `20261210104535_sprint4_ai_usage`؛ `User.timeZone/avatar` + `UserSetting` — migration `20261210130000_sprint4_profile_settings`؛ `Pet`, `PetReaction` — migration `20261210140000_sprint4_pet`؛ `AiSetting` + `AI_SETTINGS_UPDATED` — migration `20261210124438_sprint4_ai_settings` |

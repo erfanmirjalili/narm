@@ -16,7 +16,12 @@ import {
   getLlmTimeoutMs,
 } from "@/server/ai/runtime-config";
 import { invokeProvider } from "@/server/ai/invoke";
-import { checkAiQuota, recordAiUsage } from "@/server/ai/usage";
+import {
+  checkAiQuota,
+  getAiRuntimeSettings,
+  recordAiUsage,
+} from "@/server/ai/usage";
+import type { AiRuntimeSettings } from "@/domain/ai/quota";
 
 export class TutorError extends Error {
   constructor(
@@ -38,6 +43,8 @@ export type TutorAnswer = {
   fallback: boolean;
   /** Set when the deterministic fallback replaced a quota refusal (S4-A). */
   quota?: "rate_limited" | "budget_exceeded";
+  /** Set when an admin switched Tutor off from the AI settings panel. */
+  disabled?: boolean;
 };
 
 type LoadedQuestion = {
@@ -233,6 +240,8 @@ async function writeCache(input: {
 export type AskTutorOptions = {
   userId: string;
   provider?: TutorProvider;
+  /** Pre-fetched/overridden runtime settings; tests use this to stay hermetic. */
+  settings?: AiRuntimeSettings;
   /** Provider timeout for a single attempt; tests use a tiny value. */
   timeoutMs?: number;
   /** Total attempts including the first; defaults to `LLM_MAX_ATTEMPTS` or one retry. */
@@ -295,6 +304,27 @@ export async function askTutor(
 
   const cacheKey = tutorCacheKey(context, provider);
 
+  // The admin kill switch applies to every provider, including mocks, and also
+  // suppresses cached AI text while the feature is off. A settings/DB outage
+  // fails open so an admin read cannot break the lesson.
+  let settings: AiRuntimeSettings | null = null;
+  try {
+    settings = options.settings ?? (await getAiRuntimeSettings());
+  } catch {
+    settings = null;
+  }
+
+  if (settings && !settings.enabled.tutor) {
+    return {
+      output: buildFallback(context.mode, question.explanation),
+      provider: provider.name,
+      model: provider.model,
+      cached: false,
+      fallback: true,
+      disabled: true,
+    };
+  }
+
   const cached = await readCache(cacheKey, context);
   if (cached) {
     return {
@@ -312,7 +342,9 @@ export async function askTutor(
   // repeat questions and suspended accounts can still read a cached answer.
   if (metered) {
     try {
-      const quota = await checkAiQuota(options.userId, "tutor");
+      const quota = await checkAiQuota(options.userId, "tutor", {
+        settings: settings ?? undefined,
+      });
       if (!quota.allowed) {
         if (quota.reason === "suspended") {
           throw new TutorError(
@@ -327,7 +359,9 @@ export async function askTutor(
           model: provider.model,
           cached: false,
           fallback: true,
-          quota: quota.reason,
+          ...(quota.reason === "disabled"
+            ? { disabled: true }
+            : { quota: quota.reason }),
         };
       }
     } catch (error) {

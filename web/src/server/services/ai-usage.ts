@@ -2,6 +2,13 @@ import "server-only";
 import type { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { addDays, localDayStart } from "@/domain/local-day";
+import {
+  AI_SETTING_ID,
+  parseAiSettingsForm,
+  type AiRuntimeSettings,
+  type AiSettingsFormValues,
+} from "@/domain/ai/quota";
+import { getAiRuntimeSettings } from "@/server/ai/usage";
 
 /**
  * Admin-facing AI usage and suspension services (S4-A / FR-30, FR-35).
@@ -231,4 +238,84 @@ export async function restoreAiUser(
       },
     }),
   ]);
+}
+
+export type AiAdminSettingsView = {
+  settings: AiRuntimeSettings;
+  /** False until an admin saves the form for the first time. */
+  persisted: boolean;
+  updatedAt: Date | null;
+  updatedByEmail: string | null;
+};
+
+/** Read-only view of the effective limits and kill switches for the admin page. */
+export async function getAiAdminSettings(): Promise<AiAdminSettingsView> {
+  const [settings, row] = await Promise.all([
+    getAiRuntimeSettings(),
+    prisma.aiSetting.findUnique({
+      where: { id: AI_SETTING_ID },
+      select: {
+        updatedAt: true,
+        updatedBy: { select: { email: true } },
+      },
+    }),
+  ]);
+
+  return {
+    settings,
+    persisted: Boolean(row),
+    updatedAt: row?.updatedAt ?? null,
+    updatedByEmail: row?.updatedBy?.email ?? null,
+  };
+}
+
+/**
+ * Saves the global AI limits and kill switches, then writes one immutable
+ * audit row. Validation rejects out-of-range numbers instead of clamping, so a
+ * typo cannot silently set an unintended budget.
+ */
+export async function updateAiSettings(
+  actor: AiUsageActor,
+  values: AiSettingsFormValues,
+): Promise<AiRuntimeSettings> {
+  assertAdmin(actor);
+
+  const parsed = parseAiSettingsForm(values);
+  if (!parsed.ok) {
+    throw new AiAdminError("invalid", parsed.message);
+  }
+
+  const settings = parsed.settings;
+
+  await prisma.$transaction([
+    prisma.aiSetting.upsert({
+      where: { id: AI_SETTING_ID },
+      create: {
+        id: AI_SETTING_ID,
+        requestsPerMinute: settings.requestsPerMinute,
+        dailyTokenBudget: settings.dailyTokenBudget,
+        tutorEnabled: settings.enabled.tutor,
+        feedbackEnabled: settings.enabled.short_answer_feedback,
+        updatedById: actor.id,
+      },
+      update: {
+        requestsPerMinute: settings.requestsPerMinute,
+        dailyTokenBudget: settings.dailyTokenBudget,
+        tutorEnabled: settings.enabled.tutor,
+        feedbackEnabled: settings.enabled.short_answer_feedback,
+        updatedById: actor.id,
+      },
+    }),
+    prisma.auditLog.create({
+      data: {
+        actorId: actor.id,
+        action: "AI_SETTINGS_UPDATED",
+        targetType: "AiSetting",
+        targetId: AI_SETTING_ID,
+        meta: settings,
+      },
+    }),
+  ]);
+
+  return settings;
 }

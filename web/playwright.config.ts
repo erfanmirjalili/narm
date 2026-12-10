@@ -24,5 +24,14 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    // E2E must be hermetic. A developer may keep real providers in `.env` to
+    // try the live adapter, but the suite relies on the deterministic mock and
+    // must never make network calls. Values here win over `.env`.
+    env: {
+      ...process.env,
+      LLM_PROVIDER: "mock",
+      TUTOR_PROVIDER: "mock",
+      FEEDBACK_PROVIDER: "mock",
+    },
   },
 });

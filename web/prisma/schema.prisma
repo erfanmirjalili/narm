@@ -71,6 +71,7 @@ model User {
   aiUsageLogs            AiUsageLog[]
   settings               UserSetting?
   pet                    Pet?
+  aiSettingUpdates       AiSetting[] @relation("AiSettingUpdatedBy")
 }
 
 /// Learner-controlled preferences (S4-C). One row per user; it never affects
@@ -546,6 +547,7 @@ enum AuditAction {
   AI_DRAFT_CREATED
   AI_USER_SUSPENDED
   AI_USER_RESTORED
+  AI_SETTINGS_UPDATED
 }
 
 /// Immutable trail of teacher/admin actions. `meta` must never hold secrets.
@@ -625,4 +627,29 @@ model AiUsageLog {
 
   @@index([feature, createdAt])
   @@index([userId, createdAt])
+}
+
+/// Singleton runtime settings for metered AI (S4-A remainder of FR-35).
+///
+/// A missing row means "use the env/default limits and keep both features on",
+/// so existing deployments need no backfill. The admin panel upserts `global`.
+/// Limits are per user; feature flags are global kill switches and never affect
+/// lessons, quizzes, scoring or XP.
+model AiSetting {
+  id String @id @default("global")
+
+  /// Accepted metered requests per user per minute (1..600).
+  requestsPerMinute Int @default(20)
+  /// Daily token budget per user; 0 disables the budget (max 10,000,000).
+  dailyTokenBudget Int @default(100000)
+
+  /// When false, Tutor returns its deterministic fallback without calling any provider.
+  tutorEnabled Boolean @default(true)
+  /// When false, short-answer feedback returns its deterministic fallback.
+  feedbackEnabled Boolean @default(true)
+
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+
+  updatedBy User? @relation("AiSettingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
 }

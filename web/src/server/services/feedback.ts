@@ -20,12 +20,19 @@ import {
   getLlmTimeoutMs,
 } from "@/server/ai/runtime-config";
 import { invokeProvider } from "@/server/ai/invoke";
-import { checkAiQuota, recordAiUsage } from "@/server/ai/usage";
+import {
+  checkAiQuota,
+  getAiRuntimeSettings,
+  recordAiUsage,
+} from "@/server/ai/usage";
+import type { AiRuntimeSettings } from "@/domain/ai/quota";
 
 export type GenerateFeedbackOptions = {
   provider?: ShortAnswerFeedbackProvider;
   /** Needed only for metered providers, so quota can be checked per learner. */
   userId?: string;
+  /** Pre-fetched/overridden runtime settings; tests use this to stay hermetic. */
+  settings?: AiRuntimeSettings;
   /** Provider timeout for a single attempt; tests use a tiny value. */
   timeoutMs?: number;
   /** Total attempts including the first; defaults to `LLM_MAX_ATTEMPTS` or one retry. */
@@ -159,6 +166,20 @@ export async function generateShortAnswerFeedback(
   }
 
   const cacheKey = shortAnswerFeedbackCacheKey(context, provider);
+
+  // Admin kill switch: applies to mocks too and suppresses cached AI text.
+  // A settings/DB outage fails open; feedback still degrades to fallback.
+  let settings: AiRuntimeSettings | null = null;
+  try {
+    settings = options.settings ?? (await getAiRuntimeSettings());
+  } catch {
+    settings = null;
+  }
+
+  if (settings && !settings.enabled.short_answer_feedback) {
+    return { ...buildShortAnswerFallback(context), source: "fallback" };
+  }
+
   const cached = await readCache(cacheKey);
   if (cached) return { ...cached, source: "ai" };
 
@@ -166,7 +187,9 @@ export async function generateShortAnswerFeedback(
 
   if (metered && options.userId) {
     try {
-      const quota = await checkAiQuota(options.userId, "short_answer_feedback");
+      const quota = await checkAiQuota(options.userId, "short_answer_feedback", {
+        settings: settings ?? undefined,
+      });
       if (!quota.allowed) {
         return { ...buildShortAnswerFallback(context), source: "fallback" };
       }
