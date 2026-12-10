@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { CheckIcon } from "@/components/icons";
+import { TutorPanel } from "@/components/tutor-panel";
 
 export type QuizQuestion = {
   id: string;
@@ -391,6 +392,11 @@ export function QuizForm({
                   {answer.explanation ? (
                     <p className="mt-2 leading-7 text-ink-soft">{answer.explanation}</p>
                   ) : null}
+                  <TutorPanel
+                    questionId={question.id}
+                    givenOptionId={answer.givenOptionId}
+                    givenText={answer.givenText}
+                  />
                 </div>
               ) : null}
             </li>
