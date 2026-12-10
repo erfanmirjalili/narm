@@ -153,16 +153,16 @@ erDiagram
 | `AiResponseCache` | کش پاسخ معتبر Tutor (S3-D) | `cacheKey` یکتا؛ index `(feature)`, `(createdAt)` |
 | `AuditLog` | ردپای تغییرناپذیر اقدامات تألیف/moderation (S3-E) | index `(actorId, createdAt)`, `(targetType, targetId)`؛ `actorId` FK آبشاری |
 | `Course.status/authorId/reviewNote/reviewedBy` | گردش تألیف و بازبینی (S3-E) | index `(status)`, `(authorId)`؛ وضعیت پیش‌فرض `DRAFT` |
+| `Friendship` | دوستی متقارن (S3-F) | `pairKey` یکتا از دو userId مرتب‌شده؛ index `(requesterId, status)`, `(addresseeId, status)` |
 
 `PlacementResult.answers` یک JSON با شکل
 `[{ questionId, optionId | null }]` است؛ `optionId: null` یعنی سؤال رد شده و در
 نمره‌دهی شرکت نمی‌کند. حذف کاربر همهٔ این ردیف‌ها را آبشاری پاک می‌کند.
 
-## ۴. جدول‌های برنامه‌ریزی‌شده (S3–S4)
+## ۴. جدول‌های برنامه‌ریزی‌شده (S4)
 
 | جدول | اسپرینت | نقش | قید یکتا / کلید |
 |---|---|---|---|
-| `Friendship` | ۳ | دوستی دوطرفه | `pairKey` یکتا از دو userId مرتب‌شده |
 | `AiUsageLog` | ۴ | مصرف/هزینهٔ AI | index `(feature, createdAt)` |
 | `Pet` | ۴ | وضعیت پت | `userId` یکتا |
 | `PetReaction` | ۴ | قالب واکنش‌ها | `(species, stage, event, weight)` |
@@ -203,6 +203,10 @@ erDiagram
     انجام می‌شود؛ ویرایش محتوا فقط در `DRAFT`/`REJECTED` (S3-E).
 16. `AuditLog` هرگز حذف/ویرایش نمی‌شود؛ `meta` فقط فرادادهٔ غیرحساس دارد و حذف
     نویسنده/ادمین ردیف‌های audit را حذف نمی‌کند (بجز Cascade کاربر actor).
+17. `Friendship.pairKey` یکتاست و از دو userId مرتب‌شده ساخته می‌شود؛ برای هر زوج
+    حداکثر یک ردیف وجود دارد و `requesterId != addresseeId` (S3-F).
+18. لیدربورد هفتگی فقط `XpEvent`های `[دوشنبه ۰۰:۰۰ تهران، دوشنبه بعد)` و فقط
+    دوستان `ACCEPTED` + خود کاربر را جمع می‌زند؛ از `User.xp` استفاده نمی‌کند.
 
 ## ۶. استراتژی migration و seed
 
@@ -237,7 +241,7 @@ erDiagram
 | XP هفته | `XpEvent(userId, createdAt)` |
 | مرور اخیر | `AttemptAnswer(attemptId)` + `LessonAttempt(userId, lessonId)` |
 | کش AI | `AiQuizGeneration(lessonSlug)`, `(createdAt)`؛ `AiResponseCache(cacheKey)` + `(feature)` |
-| لیدربورد | `XpEvent(createdAt)` + فیلتر دوستان (پس از S3) |
+| لیدربورد | `XpEvent(userId, createdAt)` + `Friendship(pairKey)` |
 | صف تأیید محتوا | `Course(status)` + `Course(authorId)` |
 
 ## ۹. نقشهٔ مهاجرت از فاز ۰
@@ -246,5 +250,5 @@ erDiagram
 |---|---|
 | ۱ | `Question.acceptedAnswers`؛ `LessonAttempt.idempotencyKey` + یکتایی؛ `XpEvent.sourceId` + یکتایی — migration `20261209000000_sprint1_attempt_idempotency` |
 | ۲ | `Question.variant` + `LessonAttempt.variant`؛ `StreakDay`؛ `PlacementQuestion/Option/Result`؛ `ReviewSession/Answer`؛ `AiQuizGeneration` — migrationهای `sprint2_*` |
-| ۳ | `Badge`, `UserBadge` — migration `20261209150000_sprint3_badges`؛ `Quest` — migration `20261209160000_sprint3_quests`؛ `AiResponseCache` — migration `20261209170000_sprint3_tutor_cache`؛ `Course.status/authorId/review*` + `AuditLog` — migration `20261209180000_sprint3_authoring` (backfill `published=true` → `PUBLISHED`، سپس حذف `published`)؛ باقی‌مانده: `Friendship`, `AiUsageLog` |
+| ۳ | `Badge`, `UserBadge` — migration `20261209150000_sprint3_badges`؛ `Quest` — migration `20261209160000_sprint3_quests`؛ `AiResponseCache` — migration `20261209170000_sprint3_tutor_cache`؛ `Course.status/authorId/review*` + `AuditLog` — migration `20261209180000_sprint3_authoring` (backfill `published=true` → `PUBLISHED`، سپس حذف `published`)؛ `Friendship` — migration `20261209190000_sprint3_friendship`؛ باقی‌مانده: `AiUsageLog` |
 | ۴ | `Pet`, `PetReaction`, `UserSetting` |
