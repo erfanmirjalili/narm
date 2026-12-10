@@ -21,6 +21,7 @@ type AttemptAnswerView = {
   givenOptionId: string | null;
   givenText: string | null;
   explanation: string | null;
+  feedback: { comment: string; nextStep: string; source: "ai" | "fallback" } | null;
 };
 
 type AttemptResult = {
@@ -391,6 +392,20 @@ export function QuizForm({
                   ) : null}
                   {answer.explanation ? (
                     <p className="mt-2 leading-7 text-ink-soft">{answer.explanation}</p>
+                  ) : null}
+                  {answer.feedback ? (
+                    <div
+                      data-testid="short-answer-feedback"
+                      className="mt-3 rounded-xl border border-line bg-surface px-3.5 py-3 text-ink-soft"
+                    >
+                      <p className="text-xs font-bold text-brand-ink">
+                        بازخورد نوشتاری
+                      </p>
+                      <p className="mt-1 leading-7">{answer.feedback.comment}</p>
+                      <p className="mt-1.5 text-xs leading-6 text-muted">
+                        قدم بعدی: {answer.feedback.nextStep}
+                      </p>
+                    </div>
                   ) : null}
                   <TutorPanel
                     questionId={question.id}

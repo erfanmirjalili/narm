@@ -7,6 +7,15 @@ import { dailyRewardXp } from "@/domain/gamification/daily";
 import { addDays, localDayKey, localDayStart } from "@/domain/local-day";
 import { awardEligibleBadges, type BadgeAward } from "@/server/services/badges";
 import { applyAttemptToQuests, type QuestCompletion } from "@/server/services/quests";
+import {
+  generateShortAnswerFeedback,
+  parseStoredFeedback,
+} from "@/server/services/feedback";
+import {
+  buildShortAnswerFallback,
+  type StoredShortAnswerFeedback,
+} from "@/domain/ai/feedback-contract";
+import type { ShortAnswerFeedbackProvider } from "@/server/ai/feedback-provider";
 import type { AttemptPayload } from "@/domain/validation/attempt";
 
 export class AttemptError extends Error {
@@ -27,6 +36,8 @@ export type AttemptAnswerView = {
   givenOptionId: string | null;
   givenText: string | null;
   explanation: string | null;
+  /** AI or fallback feedback for SHORT_TEXT; `null` for choice questions. */
+  feedback: StoredShortAnswerFeedback | null;
 };
 
 export type DailyXpView = {
@@ -75,7 +86,10 @@ type LessonWithKey = {
   courseId: string;
   variant: number;
   variantCount: number;
-  questions: (ScoringQuestion & { explanation: string | null })[];
+  questions: (ScoringQuestion & {
+    prompt: string;
+    explanation: string | null;
+  })[];
 };
 
 async function loadLesson(
@@ -92,6 +106,7 @@ async function loadLesson(
         select: {
           id: true,
           type: true,
+          prompt: true,
           explanation: true,
           acceptedAnswers: true,
           variant: true,
@@ -131,6 +146,7 @@ function buildAnswerViews(
   lesson: LessonWithKey,
   scored: ReturnType<typeof scoreAttempt>,
   stored: { questionId: string; givenOptionId: string | null; givenText: string | null; isCorrect: boolean }[],
+  feedbackByQuestion: ReadonlyMap<string, StoredShortAnswerFeedback> = new Map(),
 ): AttemptAnswerView[] {
   const scoredById = new Map(scored.perAnswer.map((answer) => [answer.questionId, answer]));
   const storedById = new Map(stored.map((answer) => [answer.questionId, answer]));
@@ -150,6 +166,7 @@ function buildAnswerViews(
       givenOptionId: storedAnswer?.givenOptionId ?? null,
       givenText: storedAnswer?.givenText ?? null,
       explanation: explanationById.get(question.id) ?? null,
+      feedback: feedbackByQuestion.get(question.id) ?? null,
     };
   });
 }
@@ -173,6 +190,7 @@ async function findExistingAttempt(
           optionId: true,
           textAnswer: true,
           isCorrect: true,
+          feedback: true,
         },
       },
     },
@@ -210,6 +228,12 @@ async function findExistingAttempt(
     })),
   );
 
+  const feedbackByQuestion = new Map<string, StoredShortAnswerFeedback>();
+  for (const answer of attempt.answers) {
+    const feedback = parseStoredFeedback(answer.feedback);
+    if (feedback) feedbackByQuestion.set(answer.questionId, feedback);
+  }
+
   return {
     score: attempt.score,
     maxScore: attempt.maxScore,
@@ -224,6 +248,7 @@ async function findExistingAttempt(
         givenText: answer.textAnswer,
         isCorrect: answer.isCorrect,
       })),
+      feedbackByQuestion,
     ),
     xp: {
       awarded: awarded._sum.amount ?? 0,
@@ -255,6 +280,9 @@ export async function submitAttempt(input: {
   lessonId: string;
   payload: AttemptPayload;
   now?: Date;
+  /** Injected in tests; defaults to the server-only env provider. */
+  feedbackProvider?: ShortAnswerFeedbackProvider;
+  feedbackTimeoutMs?: number;
 }): Promise<AttemptResponse> {
   const { userId, lessonId, payload } = input;
   const now = input.now ?? new Date();
@@ -490,6 +518,53 @@ export async function submitAttempt(input: {
       };
     });
 
+    // Qualitative feedback runs after the attempt, XP and quests are committed.
+    // A provider failure is swallowed by the feedback service, so it can never
+    // roll back or block a scored attempt (S3-G).
+    const feedbackByQuestion = new Map<string, StoredShortAnswerFeedback>();
+    const shortAnswerQuestions = lesson.questions.filter(
+      (question) => question.type === "SHORT_TEXT",
+    );
+
+    await Promise.all(
+      shortAnswerQuestions.map(async (question) => {
+        const submitted = payload.answers.find(
+          (answer) => answer.questionId === question.id,
+        );
+        const feedbackContext = {
+          questionPrompt: question.prompt,
+          correctAnswers: question.acceptedAnswers,
+          givenAnswer: submitted?.textAnswer?.trim() ?? "",
+          isCorrect: perAnswerById.get(question.id)?.isCorrect ?? false,
+          storedExplanation: question.explanation,
+          learnerLevel: outcome.level,
+        };
+        let feedback: StoredShortAnswerFeedback;
+        try {
+          feedback = await generateShortAnswerFeedback(feedbackContext, {
+            provider: input.feedbackProvider,
+            timeoutMs: input.feedbackTimeoutMs,
+          });
+        } catch {
+          feedback = {
+            ...buildShortAnswerFallback(feedbackContext),
+            source: "fallback",
+          };
+        }
+
+        feedbackByQuestion.set(question.id, feedback);
+
+        // Persist for replays and for the quiz result after a reload. A failed
+        // update only loses persistence; this response still shows the text.
+        await prisma.attemptAnswer
+          .updateMany({
+            where: { attemptId: outcome.attemptId, questionId: question.id },
+            data: { feedback },
+          })
+          .catch(() => undefined);
+      }),
+    );
+
     return {
       score: scored.score,
       maxScore: scored.maxScore,
@@ -504,6 +579,7 @@ export async function submitAttempt(input: {
           givenText: answer.textAnswer ?? null,
           isCorrect: perAnswerById.get(answer.questionId)?.isCorrect ?? false,
         })),
+        feedbackByQuestion,
       ),
       xp: {
         awarded:
