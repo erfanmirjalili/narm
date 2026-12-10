@@ -8,6 +8,8 @@ import { getPlacementSummary } from "@/server/db/placement";
 import { getReviewSummary } from "@/server/db/review";
 import { getBadgeLibrary } from "@/server/db/badges";
 import { getQuestBoard } from "@/server/db/quests";
+import { getAdaptiveSummary } from "@/server/db/adaptive";
+import { pickNextStep } from "@/domain/gamification/adaptive";
 import { xpForLevel, xpIntoLevel, xpToNextLevel } from "@/domain/gamification/rules";
 import { ProgressBar } from "@/components/progress-bar";
 import {
@@ -52,15 +54,34 @@ function StatCard({
 
 export default async function DashboardPage() {
   const user = await requireUser("/dashboard");
-  const [data, daily, placement, review, badges, quests] = await Promise.all([
-    getDashboardData(user.id),
-    getDailyStatus(user.id),
-    getPlacementSummary(user.id),
-    getReviewSummary(user.id),
-    getBadgeLibrary(user.id),
-    getQuestBoard(user.id),
-  ]);
+  const [data, daily, placement, review, badges, quests, adaptive] =
+    await Promise.all([
+      getDashboardData(user.id),
+      getDailyStatus(user.id),
+      getPlacementSummary(user.id),
+      getReviewSummary(user.id),
+      getBadgeLibrary(user.id),
+      getQuestBoard(user.id),
+      getAdaptiveSummary(user.id),
+    ]);
   const earnedBadges = badges.filter((badge) => badge.earnedAt !== null);
+
+  // Advisory only: nothing is locked and no XP changes because of this link.
+  const nextStep = pickNextStep({
+    weakTopics: adaptive.weakTopics,
+    reviewReady: review.eligibleCount >= review.minQuestions,
+    nextLesson: data.nextLesson
+      ? {
+          title: data.nextLesson.lessonTitle,
+          href: `/courses/${data.nextLesson.courseSlug}/lessons/${data.nextLesson.lessonSlug}`,
+        }
+      : null,
+  });
+  const peakAnswers = Math.max(
+    1,
+    ...adaptive.week.days.map((day) => day.answers),
+  );
+  const dayLabel = new Intl.DateTimeFormat("fa-IR", { day: "numeric" });
 
   const currentLevelXp = xpForLevel(user.level);
   const levelSpan = Math.max(1, xpToNextLevel(user.xp));
@@ -401,6 +422,128 @@ export default async function DashboardPage() {
           کوئست‌ها هر روز از اشتباه‌های خودت ساخته می‌شوند؛ فقط تا پایان امروز
           قابل اتمام‌اند و XP‌شان یک‌بار پرداخت می‌شود.
         </p>
+      </section>
+
+      <section aria-labelledby="adaptive-path" className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="adaptive-path" className="text-lg font-bold text-ink">
+            مسیر تطبیقی
+          </h2>
+          <span className="text-xs text-muted">
+            پیشنهادها مشورتی‌اند؛ هیچ درسی قفل نمی‌شود
+          </span>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div
+            data-testid="next-step"
+            data-kind={nextStep.kind}
+            className="flex flex-col rounded-2xl border border-brand/30 bg-brand-soft p-5 shadow-card"
+          >
+            <p className="text-xs font-semibold text-brand-ink">قدم بعدی پیشنهادی</p>
+            <p className="mt-2 text-sm font-bold text-ink">{nextStep.title}</p>
+            <p className="mt-2 flex-1 text-xs leading-6 text-ink-soft">
+              {nextStep.description}
+            </p>
+            <Link
+              href={nextStep.href}
+              className="mt-3 inline-block rounded-xl bg-ink px-4 py-2 text-center text-sm font-semibold text-canvas transition hover:opacity-85"
+            >
+              برو همین‌جا ←
+            </Link>
+          </div>
+
+          <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-bold text-ink">موضوعات ضعیف</p>
+              <span className="text-[11px] text-muted">۱۴ روز گذشته</span>
+            </div>
+
+            {adaptive.weakTopics.length > 0 ? (
+              <>
+                <ul className="mt-3 space-y-2">
+                  {adaptive.weakTopics.slice(0, 3).map((topic) => (
+                    <li
+                      key={topic.lessonId}
+                      data-testid="weak-topic"
+                      className="flex items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2"
+                    >
+                      <Link
+                        href={`/courses/${topic.courseSlug}/lessons/${topic.lessonSlug}`}
+                        className="min-w-0 truncate text-sm font-semibold text-ink transition hover:text-brand-ink"
+                      >
+                        {topic.title}
+                      </Link>
+                      <span className="shrink-0 text-[11px] tabular-nums text-muted">
+                        {Math.round(topic.accuracy * 100)}٪ از {topic.answers} پاسخ
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-3 text-[11px] leading-5 text-muted">
+                  {adaptive.weakTopics.length > 3
+                    ? `${adaptive.weakTopics.length - 3} موضوع دیگر هم ضعیف است.`
+                    : "دقت زیر ۵۰٪ در پاسخ‌های اخیر این درس‌ها را نشان می‌دهد."}
+                </p>
+              </>
+            ) : (
+              <p className="mt-3 text-xs leading-6 text-muted">
+                هنوز موضوع ضعیفی ثبت نشده است؛ بعد از چند پاسخ اشتباه در یک درس،
+                همین‌جا می‌بینیشان.
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-bold text-ink">فعالیت ۷ روز</p>
+              <span className="text-[11px] text-muted">
+                {adaptive.week.totals.activeDays} روز فعال
+              </span>
+            </div>
+
+            {adaptive.week.totals.answers > 0 ? (
+              <>
+                <div
+                  role="img"
+                  aria-label={`فعالیت هفت روز گذشته: ${adaptive.week.totals.answers} پاسخ در ${adaptive.week.totals.activeDays} روز`}
+                  className="mt-3 flex items-end gap-1.5"
+                >
+                  {adaptive.week.days.map((day) => {
+                    const percent = Math.round((day.answers / peakAnswers) * 100);
+                    const height = Math.max(day.active ? 8 : 0, percent);
+                    return (
+                      <div
+                        key={day.day.toISOString()}
+                        className="flex min-w-0 flex-1 flex-col items-center gap-1"
+                      >
+                        <div className="flex h-16 w-full items-end rounded-md bg-surface-2">
+                          <div
+                            className="w-full rounded-md bg-brand"
+                            style={{ height: `${height}%` }}
+                            title={`${day.answers} پاسخ`}
+                          />
+                        </div>
+                        <span className="text-[9px] tabular-nums text-muted">
+                          {dayLabel.format(day.day)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="mt-3 text-[11px] leading-5 text-muted">
+                  {adaptive.week.totals.answers} پاسخ در {adaptive.week.totals.lessons}{" "}
+                  کوییز؛ {adaptive.week.totals.correct} تا درست.
+                </p>
+              </>
+            ) : (
+              <p className="mt-3 text-xs leading-6 text-muted">
+                این هفته هنوز فعالیتی ثبت نشده است؛ با اولین کوییز امروز، اولین ستون
+                پر می‌شود.
+              </p>
+            )}
+          </div>
+        </div>
       </section>
 
       <section aria-labelledby="badges" className="space-y-3">
