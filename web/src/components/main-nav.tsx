@@ -3,15 +3,64 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const links = [
-  { href: "/courses", label: "دوره‌ها", match: (path: string) => path.startsWith("/courses") },
-  { href: "/dashboard", label: "پیشرفت من", match: (path: string) => path === "/dashboard" },
-  { href: "/review", label: "مرور", match: (path: string) => path === "/review" },
-  { href: "/friends", label: "دوستان", match: (path: string) => path === "/friends" || path === "/leaderboard" },
-];
+type Role = "LEARNER" | "TEACHER" | "ADMIN";
 
-export function MainNav() {
+type NavLink = {
+  href: string;
+  label: string;
+  match: (path: string) => boolean;
+  /** Role links stay in the account menu on very small screens. */
+  desktopOnly?: boolean;
+};
+
+function linksForRole(role: Role): NavLink[] {
+  return [
+    {
+      href: "/courses",
+      label: "دوره‌ها",
+      match: (path) => path.startsWith("/courses"),
+    },
+    ...(role === "TEACHER" || role === "ADMIN"
+      ? [
+          {
+            href: "/teacher/courses",
+            label: "پنل معلم",
+            match: (path: string) => path.startsWith("/teacher"),
+            desktopOnly: true,
+          },
+        ]
+      : []),
+    {
+      href: "/dashboard",
+      label: "پیشرفت من",
+      match: (path) => path === "/dashboard",
+    },
+    {
+      href: "/review",
+      label: "مرور",
+      match: (path) => path === "/review",
+    },
+    {
+      href: "/friends",
+      label: "دوستان",
+      match: (path) => path === "/friends" || path === "/leaderboard",
+    },
+    ...(role === "ADMIN"
+      ? [
+          {
+            href: "/admin/moderation",
+            label: "بازبینی",
+            match: (path: string) => path.startsWith("/admin"),
+            desktopOnly: true,
+          },
+        ]
+      : []),
+  ];
+}
+
+export function MainNav({ role }: { role: Role }) {
   const pathname = usePathname();
+  const links = linksForRole(role);
 
   return (
     <nav
@@ -22,7 +71,14 @@ export function MainNav() {
         {links.map((link) => {
           const active = link.match(pathname ?? "");
           return (
-            <li key={link.href} className="flex-1 sm:flex-none">
+            <li
+              key={link.href}
+              className={
+                link.desktopOnly
+                  ? "hidden sm:flex sm:flex-none"
+                  : "flex-1 sm:flex-none"
+              }
+            >
               <Link
                 href={link.href}
                 aria-current={active ? "page" : undefined}

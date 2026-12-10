@@ -111,6 +111,51 @@ export default async function DashboardPage() {
         </p>
       </header>
 
+      {user.role !== "LEARNER" ? (
+        <section
+          aria-labelledby="teacher-tools"
+          className="rounded-3xl border border-brand/30 bg-gradient-to-bl from-brand-soft via-surface to-surface p-5 shadow-card sm:p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold tracking-widest text-brand-ink">
+                {user.role === "ADMIN" ? "ابزارهای مدیر" : "ابزارهای معلم"}
+              </p>
+              <h2 id="teacher-tools" className="mt-1 text-lg font-bold text-ink">
+                {user.role === "ADMIN" ? "مدیریت محتوا و بازبینی" : "پنل معلم"}
+              </h2>
+              <p className="mt-1 max-w-2xl text-sm leading-7 text-muted">
+                {user.role === "ADMIN"
+                  ? "دوره‌های در انتظار بازبینی را بررسی کن یا محتوای تازه بساز."
+                  : "دورهٔ جدید بساز، درس و سؤال اضافه کن و برای بازبینی بفرست."}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href="/teacher/courses/new"
+                className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-on-brand transition hover:bg-brand-strong"
+              >
+                + دورهٔ جدید
+              </Link>
+              <Link
+                href="/teacher/courses"
+                className="rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-soft transition hover:border-line-strong hover:text-ink"
+              >
+                مدیریت دوره‌ها
+              </Link>
+              {user.role === "ADMIN" ? (
+                <Link
+                  href="/admin/moderation"
+                  className="rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-soft transition hover:border-line-strong hover:text-ink"
+                >
+                  صف بازبینی
+                </Link>
+              ) : null}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       <section className="grid gap-4 lg:grid-cols-[1.15fr_2fr]">
         <div className="relative overflow-hidden rounded-3xl bg-slate-950 p-6 text-slate-100 shadow-2xl ring-1 ring-white/10">
           <div className="pointer-events-none absolute -end-16 -top-20 size-52 rounded-full bg-brand/30 blur-3xl" />

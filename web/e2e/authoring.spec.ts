@@ -34,6 +34,38 @@ test.afterAll(async () => {
 });
 
 test.describe("authoring and moderation", () => {
+  test("role entry points are visible to teachers and hidden from learners", async ({
+    page,
+  }) => {
+    await signIn(page, "teacher@narm.dev");
+    await expect(
+      page.getByRole("link", { name: "پنل معلم", exact: true }),
+    ).toBeVisible();
+
+    await page.goto("/dashboard");
+    await expect(
+      page.getByRole("heading", { name: "پنل معلم", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /دورهٔ جدید/ }),
+    ).toBeVisible();
+
+    await signOut(page);
+
+    await signIn(page, "learner@narm.dev");
+    await expect(
+      page.getByRole("link", { name: "پنل معلم", exact: true }),
+    ).toHaveCount(0);
+
+    await page.goto("/dashboard");
+    await expect(
+      page.getByRole("heading", { name: "پنل معلم", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("link", { name: /دورهٔ جدید/ }),
+    ).toHaveCount(0);
+  });
+
   test("learners are redirected away from teacher and admin tools", async ({
     page,
   }) => {

@@ -59,6 +59,11 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
         <span className="hidden max-w-28 truncate font-semibold text-ink sm:block">
           {displayName}
         </span>
+        {user.role !== "LEARNER" ? (
+          <span className="hidden rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-bold text-brand-ink sm:inline">
+            {roleLabels[user.role]}
+          </span>
+        ) : null}
         <ChevronDownIcon
           className={`size-3.5 text-muted transition ${open ? "rotate-180" : ""}`}
         />

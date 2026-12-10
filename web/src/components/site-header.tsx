@@ -21,7 +21,7 @@ export function SiteHeader({ user }: { user: CurrentUser }) {
           </span>
         </Link>
 
-        <MainNav />
+        <MainNav role={user.role} />
 
         <div className="ms-auto flex items-center gap-1.5">
           {user.streak > 0 ? (
