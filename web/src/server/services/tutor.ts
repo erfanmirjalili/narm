@@ -1,0 +1,321 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { prisma } from "@/lib/prisma";
+import {
+  buildFallback,
+  leaksAnswer,
+  tutorOutputSchema,
+  tutorRequestSchema,
+  type TutorContext,
+  type TutorOutput,
+  type TutorRequest,
+} from "@/domain/ai/tutor-contract";
+import { getTutorProvider, type TutorProvider } from "@/server/ai/tutor-provider";
+
+export class TutorError extends Error {
+  constructor(
+    readonly code: "not_found" | "invalid" | "forbidden",
+    message: string,
+  ) {
+    super(message);
+    this.name = "TutorError";
+  }
+}
+
+export type TutorAnswer = {
+  output: TutorOutput;
+  provider: string;
+  model: string;
+  /** True when this exact response came from `AiResponseCache`. */
+  cached: boolean;
+  /** True when the provider failed or the output was rejected as unsafe. */
+  fallback: boolean;
+};
+
+type LoadedQuestion = {
+  id: string;
+  prompt: string;
+  explanation: string | null;
+  options: { id: string; text: string; isCorrect: boolean }[];
+  lessonTitle: string;
+};
+
+async function loadQuestion(questionId: string): Promise<LoadedQuestion> {
+  const question = await prisma.question.findFirst({
+    where: { id: questionId, lesson: { course: { published: true } } },
+    select: {
+      id: true,
+      prompt: true,
+      explanation: true,
+      options: {
+        orderBy: { order: "asc" },
+        select: { id: true, text: true, isCorrect: true },
+      },
+      lesson: { select: { title: true } },
+    },
+  });
+
+  if (!question) {
+    throw new TutorError("not_found", "این سؤال پیدا نشد.");
+  }
+
+  return {
+    id: question.id,
+    prompt: question.prompt,
+    explanation: question.explanation,
+    options: question.options,
+    lessonTitle: question.lesson.title,
+  };
+}
+
+/**
+ * Builds the model context from trusted database rows. The learner only
+ * supplies ids and their own answer; the correct answer is stripped out
+ * entirely in guide mode so a misbehaving provider cannot leak it.
+ */
+export function buildContext(input: {
+  request: TutorRequest;
+  question: LoadedQuestion;
+  learnerLevel: number;
+}): TutorContext {
+  const { request, question, learnerLevel } = input;
+
+  const optionIds = new Set(question.options.map((option) => option.id));
+  const givenOption = request.givenOptionId
+    ? question.options.find((option) => option.id === request.givenOptionId)
+    : undefined;
+
+  if (request.givenOptionId && !optionIds.has(request.givenOptionId)) {
+    throw new TutorError("invalid", "گزینهٔ انتخاب‌شده به این سؤال تعلق ندارد.");
+  }
+
+  const correctAnswers =
+    request.mode === "guide"
+      ? []
+      : question.options
+          .filter((option) => option.isCorrect)
+          .map((option) => option.text);
+
+  return {
+    mode: request.mode,
+    lessonTitle: question.lessonTitle,
+    questionPrompt: question.prompt,
+    storedExplanation: request.mode === "guide" ? null : question.explanation,
+    options: question.options.map(({ id, text }) => ({ id, text })),
+    correctAnswerTexts: correctAnswers,
+    givenAnswer: givenOption?.text ?? request.givenText?.trim() ?? null,
+    learnerLevel,
+  };
+}
+
+/** Stable SHA-256 over everything that changes the expected response. */
+export function tutorCacheKey(
+  context: TutorContext,
+  provider: Pick<TutorProvider, "name" | "model">,
+): string {
+  const canonical = JSON.stringify({
+    feature: "tutor",
+    mode: context.mode,
+    provider: provider.name,
+    model: provider.model,
+    lesson: context.lessonTitle,
+    question: context.questionPrompt,
+    explanation: context.storedExplanation,
+    options: context.options.map((option) => option.text),
+    givenAnswer: context.givenAnswer,
+    level: context.learnerLevel,
+  });
+
+  return createHash("sha256").update(canonical).digest("hex");
+}
+
+/**
+ * Runs the provider with a short timeout and at most one retry. Errors are
+ * surfaced to the caller so the caller can decide between fallback and cache.
+ */
+export async function callProviderWithRetry(
+  provider: TutorProvider,
+  context: TutorContext,
+  timeoutMs: number,
+): Promise<unknown> {
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      return await Promise.race([
+        provider.respond(context, controller.signal),
+        new Promise((_, reject) => {
+          controller.signal.addEventListener("abort", () =>
+            reject(new Error("tutor provider timed out")),
+          );
+        }),
+      ]);
+    } catch (error) {
+      lastError = error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error("tutor provider failed");
+}
+
+/** Parses provider output and enforces the guide-mode non-disclosure rule. */
+export function validateTutorOutput(
+  raw: unknown,
+  context: TutorContext,
+): TutorOutput | null {
+  const parsed = tutorOutputSchema.safeParse(raw);
+  if (!parsed.success) return null;
+  if (parsed.data.mode !== context.mode) return null;
+
+  if (context.mode === "guide" && leaksAnswer(parsed.data, context.correctAnswerTexts)) {
+    return null;
+  }
+
+  return { ...parsed.data, safe: true };
+}
+
+async function readCache(
+  cacheKey: string,
+  context: TutorContext,
+): Promise<TutorOutput | null> {
+  const row = await prisma.aiResponseCache.findUnique({ where: { cacheKey } });
+  if (!row) return null;
+
+  const output = validateTutorOutput(row.output, context);
+  if (!output) {
+    await prisma.aiResponseCache.deleteMany({ where: { cacheKey } }).catch(() => undefined);
+    return null;
+  }
+
+  return output;
+}
+
+async function writeCache(input: {
+  cacheKey: string;
+  provider: Pick<TutorProvider, "name" | "model">;
+  context: TutorContext;
+  output: TutorOutput;
+}) {
+  try {
+    await prisma.aiResponseCache.create({
+      data: {
+        cacheKey: input.cacheKey,
+        feature: "tutor",
+        provider: input.provider.name,
+        model: input.provider.model,
+        input: {
+          mode: input.context.mode,
+          lessonTitle: input.context.lessonTitle,
+          questionPrompt: input.context.questionPrompt,
+          givenAnswer: input.context.givenAnswer,
+          learnerLevel: input.context.learnerLevel,
+        },
+        output: input.output,
+      },
+    });
+  } catch {
+    // A concurrent request won the unique key. The cached row is equivalent,
+    // so the response is still correct; never fail the learner for this.
+  }
+}
+
+export type AskTutorOptions = {
+  userId: string;
+  provider?: TutorProvider;
+  /** Provider timeout for a single attempt; tests use a tiny value. */
+  timeoutMs?: number;
+};
+
+/**
+ * Answers one tutor request.
+ *
+ * Order: validate → load trusted context → cache → provider (timeout + one
+ * retry) → validate/safety-check → cache. Any provider failure, invalid output
+ * or unsafe guide answer returns the deterministic fallback and is never
+ * cached, so a later request can still recover.
+ */
+export async function askTutor(
+  rawInput: unknown,
+  options: AskTutorOptions,
+): Promise<TutorAnswer> {
+  const parsed = tutorRequestSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new TutorError(
+      "invalid",
+      parsed.error.issues[0]?.message ?? "درخواست Tutor معتبر نیست.",
+    );
+  }
+
+  const [question, learner] = await Promise.all([
+    loadQuestion(parsed.data.questionId),
+    prisma.user.findUnique({
+      where: { id: options.userId },
+      select: { level: true },
+    }),
+  ]);
+
+  if (!learner) {
+    throw new TutorError("not_found", "کاربر پیدا نشد.");
+  }
+
+  const context = buildContext({
+    request: parsed.data,
+    question,
+    learnerLevel: learner.level,
+  });
+
+  const provider = options.provider ?? getTutorProvider();
+  const cacheKey = tutorCacheKey(context, provider);
+
+  const cached = await readCache(cacheKey, context);
+  if (cached) {
+    return {
+      output: cached,
+      provider: provider.name,
+      model: provider.model,
+      cached: true,
+      fallback: false,
+    };
+  }
+
+  let output: TutorOutput | null = null;
+
+  try {
+    const raw = await callProviderWithRetry(
+      provider,
+      context,
+      options.timeoutMs ?? 8000,
+    );
+    output = validateTutorOutput(raw, context);
+  } catch {
+    output = null;
+  }
+
+  if (!output) {
+    return {
+      output: buildFallback(context.mode, question.explanation),
+      provider: provider.name,
+      model: provider.model,
+      cached: false,
+      fallback: true,
+    };
+  }
+
+  await writeCache({ cacheKey, provider, context, output });
+
+  return {
+    output,
+    provider: provider.name,
+    model: provider.model,
+    cached: false,
+    fallback: false,
+  };
+}
+
+/** Prompt preview is used by tests and by the safety documentation. */
+export { buildTutorPrompt } from "@/domain/ai/tutor-contract";

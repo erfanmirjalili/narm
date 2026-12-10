@@ -402,3 +402,20 @@ model AiQuizGeneration {
   @@index([lessonSlug])
   @@index([createdAt])
 }
+
+/// Cache for validated learner-facing AI responses (tutor, and later written
+/// feedback). Failures and invalid output are never written here.
+model AiResponseCache {
+  id        String   @id @default(cuid())
+  /// SHA-256 of feature + context + mode + provider + model.
+  cacheKey  String   @unique
+  feature   String
+  provider  String
+  model     String
+  input     Json
+  output    Json
+  createdAt DateTime @default(now())
+
+  @@index([feature])
+  @@index([createdAt])
+}
