@@ -21,6 +21,7 @@ erDiagram
   Option |o--o{ AttemptAnswer : "انتخاب‌شده"
   User ||--o{ XpEvent : "کسب"
   User ||--o| UserSetting : "تنظیمات"
+  User ||--o| Pet : "پت"
 
   User {
     string id PK
@@ -46,6 +47,15 @@ erDiagram
     boolean petMuted
     int quietHoursStart "0-23"
     int quietHoursEnd "0-23"
+  }
+
+  Pet {
+    string id PK
+    string userId UK
+    enum species "DOG|CAT|CRAB"
+    int careBonus "max 60"
+    datetime lastBubbleAt "nullable"
+    datetime lastInteractionAt "nullable"
   }
 
   Course {
@@ -173,6 +183,8 @@ erDiagram
 | `AiUsageLog` | دفتر فراخوانی providerهای واقعی (S4-A) | index `(feature, createdAt)`, `(userId, createdAt)`؛ `userId` FK آبشاری؛ `costUsd Decimal(12,6)` |
 | `User.aiBlockedAt/aiBlockReason` | suspend دسترسی AI توسط ادمین (S4-A) | nullable؛ ورود/درس/کوییز را نمی‌بندد |
 | `UserSetting` | صدا/سکوت/ساعات آرام پت (S4-C) | `userId` یکتا؛ FK آبشاری؛ ساعت‌ها ۰–۲۳ |
+| `Pet` | وضعیت کازمتیک پت (S4-D) | `userId` یکتا؛ FK آبشاری؛ `careBonus` فقط حداکثر ۶۰؛ مراحل/امتیاز مشتق‌اند |
+| `PetReaction` | متن‌های از پیش‌نوشتهٔ واکنش (S4-D) | `code` یکتا؛ index `(species, stage, event, weight)`؛ seed ۱۲۰ ردیف |
 
 `PlacementResult.answers` یک JSON با شکل
 `[{ questionId, optionId | null }]` است؛ `optionId: null` یعنی سؤال رد شده و در
@@ -180,16 +192,14 @@ erDiagram
 
 ## ۴. جدول‌های برنامه‌ریزی‌شده (S4)
 
-| جدول | اسپرینت | نقش | قید یکتا / کلید |
-|---|---|---|---|
-| `Pet` | ۴ | وضعیت پت | `userId` یکتا |
-| `PetReaction` | ۴ | قالب واکنش‌ها | `(species, stage, event, weight)` |
+همهٔ جدول‌ها و فیلدهای برنامه‌ریزی‌شدهٔ Sprint 4 پیاده شدند (`AiUsageLog`،
+`User.aiBlockedAt/aiBlockReason`، `User.timeZone/avatar`، `UserSetting`، `Pet` و
+`PetReaction`). جدول جدیدی برای Sprint 4 باقی نمانده است.
 
-> `AiUsageLog`، فیلدهای suspend و `User.timeZone/avatar` + `UserSetting` در
-> S4-A/S4-C پیاده شدند (بخش ۳). `User` در Sprint 2 فیلدهای
-> `currentStreak`, `longestStreak`, `lastActiveDay` را دارد. روز فعالیت با
-> `User.timeZone` (پیش‌فرض `Asia/Tehran`) محاسبه می‌شود؛ روزهای ذخیره‌شده
-> مهاجرت نمی‌کنند و فقط محاسبات بعدی از منطقهٔ جدید استفاده می‌کنند.
+> `User` در Sprint 2 فیلدهای `currentStreak`, `longestStreak`, `lastActiveDay` را
+> دارد. روز فعالیت با `User.timeZone` (پیش‌فرض `Asia/Tehran`) محاسبه می‌شود؛
+> روزهای ذخیره‌شده مهاجرت نمی‌کنند و فقط محاسبات بعدی از منطقهٔ جدید استفاده
+> می‌کنند.
 
 ## ۵. ناوردا (Invariants)
 
@@ -240,6 +250,11 @@ erDiagram
     روز استریک/کوئست/مرور/لی‌دربورد است؛ `UserSetting` حداکثر یک ردیف به‌ازای
     کاربر دارد، هیچ XP/دسترسی‌ای را تغییر نمی‌دهد و با حذف کاربر آبشاری پاک
     می‌شود (S4-C).
+23. `Pet` حداکثر یک ردیف به‌ازای کاربر دارد و هیچ XP/نمره/دسترسی‌ای را تغییر
+    نمی‌دهد. امتیاز مراقبت و مرحله از شمارش `LessonAttempt` کامل‌شده،
+    `Quest.COMPLETED` و `StreakDay` فعال به‌علاوهٔ `careBonus` (حداکثر ۶۰)
+    مشتق می‌شوند؛ `PetReaction` فقط دادهٔ seed‌شده است و متن کاربر/AI ندارد
+    (S4-D).
 
 ## ۶. استراتژی migration و seed
 
@@ -286,4 +301,4 @@ erDiagram
 | ۱ | `Question.acceptedAnswers`؛ `LessonAttempt.idempotencyKey` + یکتایی؛ `XpEvent.sourceId` + یکتایی — migration `20261209000000_sprint1_attempt_idempotency` |
 | ۲ | `Question.variant` + `LessonAttempt.variant`؛ `StreakDay`؛ `PlacementQuestion/Option/Result`؛ `ReviewSession/Answer`؛ `AiQuizGeneration` — migrationهای `sprint2_*` |
 | ۳ | `Badge`, `UserBadge` — migration `20261209150000_sprint3_badges`؛ `Quest` — migration `20261209160000_sprint3_quests`؛ `AiResponseCache` — migration `20261209170000_sprint3_tutor_cache`؛ `Course.status/authorId/review*` + `AuditLog` — migration `20261209180000_sprint3_authoring` (backfill `published=true` → `PUBLISHED`، سپس حذف `published`)؛ `Friendship` — migration `20261209190000_sprint3_friendship`؛ `AttemptAnswer.feedback` — migration `20261209200000_sprint3_short_answer_feedback` |
-| ۴ | `AiUsageLog`, `User.aiBlockedAt/aiBlockReason`, `AuditAction` جدید — migration `20261210104535_sprint4_ai_usage`؛ `User.timeZone/avatar` + `UserSetting` — migration `20261210130000_sprint4_profile_settings`؛ باقی‌مانده: `Pet`, `PetReaction` |
+| ۴ | `AiUsageLog`, `User.aiBlockedAt/aiBlockReason`, `AuditAction` جدید — migration `20261210104535_sprint4_ai_usage`؛ `User.timeZone/avatar` + `UserSetting` — migration `20261210130000_sprint4_profile_settings`؛ `Pet`, `PetReaction` — migration `20261210140000_sprint4_pet` |

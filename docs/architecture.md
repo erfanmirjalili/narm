@@ -350,6 +350,33 @@ QuizForm (client)
 - تحلیل ادمین عمداً روی روز محلی تهران می‌ماند تا اعداد سراسری بین ادمین‌ها ثابت
   باشد (ADR-027)؛ منطقهٔ شخصی روی گزارش سراسری اثر ندارد.
 
+## ۹٫۶ Study Pet کازمتیک (S4-D)
+
+- `src/domain/pet.ts`: قواعد خالص و بدون وابستگی — گونه‌ها/مراحل/رویدادها،
+  `careScoreFor` (درس ۱۰، کوئست ۱۵، روز فعال ۵، سقف ۶۰ برای تعامل)،
+  `stageFor`/`stageProgressFor` با آستانه‌های `0/40/120/300/600`،
+  `canChangeSpecies` (فقط baby/small)، `isQuietHour` با پنجرهٔ چرخشی،
+  `canShowBubble` (۱۰ دقیقه) و `pickReaction` وزن‌دار با hash قطعی FNV-1a.
+  هیچ‌کدام `Math.random` یا شبکه ندارند.
+- `src/domain/pet-reactions.ts`: ۱۲۰ ردیف seed (۳ گونه × ۵ مرحله × ۴ رویداد × ۲
+  متن) با کد یکتا؛ seed با `upsert` آن‌ها را idempotent می‌نویسد و ردیف‌های
+  قدیمی/ناشناس را پاک می‌کند.
+- `src/server/services/pet.ts`: `getPetView` فقط‌خواندنی است و امتیاز/مرحله را
+  از شمارش `LessonAttempt.completedAt != null`، `Quest.COMPLETED` و
+  `StreakDay(lessonsCompleted > 0)` به‌علاوهٔ `Pet.careBonus` می‌سازد؛ خواندن
+  داشبورد ردیف `Pet` نمی‌سازد. `interactWithPet` (cooldown یک‌دقیقه، سقف ۶۰)،
+  `changePetSpecies` (قفل از teen) و `takePetBubble` (سکوت/ساعات آرام/cooldown
+  → `null` بدون نوشتن) تنها مسیرهای نوشتن‌اند.
+- `POST /api/pet` با Zod discriminated union (`pet|feed|bubble|species`)؛ احراز
+  هویت دوباره سمت سرور و خطای ۴۲۹/۴۰۹ برای cooldown/قفل. پاسخ فقط `view` یا
+  `bubble` است و هیچ XP/نمره/دسترسی‌ای برنمی‌گرداند.
+- `src/components/pet-card.tsx` در داشبورد: کارت RTL با گونه/مرحله، امتیاز
+  مراقبت، نوار پیشرفت، دکمه‌های نوازش/غذا/حباب و انتخاب گونه تا قبل از teen.
+  حباب در `aria-live="polite"` و با `data-testid` تست می‌شود؛ بی‌صدا/ساعات آرام
+  دکمهٔ حباب را غیرفعال و دلیل را نشان می‌دهد.
+- پت هیچ XP، نشان، کوئست یا محدودیتی نمی‌سازد؛ `soundEnabled` فقط نمایش است و
+  موتور صوتی در MVP وجود ندارد.
+
 ## ۱۰. مرزهای Sprint 1–4
 
 داخل تا اینجا: احراز هویت، دوره/درس، کوییز سه‌نوعی و چرخشی، XP/سطح، پاداش
@@ -361,14 +388,16 @@ lazy، پاداش یک‌باره زیر سقف روزانه)، **S3-C: مسیر
 فعالیت ۷ روز، قدم بعدی مشورتی)، **S3-D: Tutor سه‌حالته** با fallback، کش و
 محافظت prompt injection، **S3-E: تألیف/بازبینی** (پیش‌نویس معلم، تأیید ادمین،
 `AuditLog` و حذف `Course.published` به‌نفع `status`)، **S3-F: دوستان/لیدربورد**
-(زوج متقارن با `pairKey` یکتا، XP هفتهٔ تهران از `XpEvent`)، **S3-G: بازخورد
+(زوج متقارن با `pairKey` یکتا، XP هفتهٔ جاری به وقت بیننده از `XpEvent`)، **S3-G: بازخورد
 پاسخ کوتاه** (نمرهٔ قطعی دست‌نخورده، `AttemptAnswer.feedback`، fallback امن)،
 **S4-A: دفتر مصرف و سهمیهٔ AI** (`AiUsageLog` فقط برای provider واقعی، سقف
 نرخ/بودجهٔ روزانه، suspend/restore با `AuditLog` و `/admin/ai-usage`)،
 **S4-B: تحلیل ادمین فقط‌خواندنی** (`/admin/analytics`، بازهٔ روز محلی تهران،
 نرخ تکمیل کاربران یکتا، سؤال سخت با `n≥5`، DAU صفر‌پر)، و
 **S4-C: پروفایل/تنظیمات و منطقهٔ زمانی** (`/settings`، `User.timeZone` +
-`UserSetting`، مرز روز شخصی در استریک/کوئست/مرور/لی‌دربورد، تست مرزی لس‌آنجلس).
+`UserSetting`، مرز روز شخصی در استریک/کوئست/مرور/لی‌دربورد، تست مرزی لس‌آنجلس)،
+و **S4-D: Study Pet** (`Pet`/`PetReaction`، امتیاز مشتق، پنج مرحله، حباب
+cooldown‌دار و بی‌صدا/ساعات آرام).
 
-خارج: تعامل پت، تولید زندهٔ کوییز برای یادگیرنده، streaming Tutor و فعال‌بودن
+خارج: تولید زندهٔ کوییز برای یادگیرنده، streaming Tutor و فعال‌بودن
 پیش‌فرض provider واقعی LLM (به‌صورت اختیاری با env روشن می‌شود).
