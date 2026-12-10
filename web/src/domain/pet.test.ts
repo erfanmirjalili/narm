@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  PET_BOND_XP,
   PET_BUBBLE_COOLDOWN_MS,
   PET_CARE,
   bubbleEventFor,
@@ -8,6 +9,7 @@ import {
   careScoreFor,
   hashSeed,
   isQuietHour,
+  petBondXpFor,
   pickReaction,
   stageFor,
   stageProgressFor,
@@ -34,9 +36,19 @@ describe("careScoreFor", () => {
   });
 });
 
+describe("petBondXpFor", () => {
+  it("pays a small, stage-based bonus and never more than five XP", () => {
+    expect(petBondXpFor("BABY")).toBe(0);
+    expect(petBondXpFor("SMALL")).toBe(1);
+    expect(petBondXpFor("TEEN")).toBe(2);
+    expect(petBondXpFor("ADULT")).toBe(3);
+    expect(petBondXpFor("MASTER")).toBe(5);
+    expect(Math.max(...Object.values(PET_BOND_XP))).toBe(5);
+  });
+});
+
 describe("stageFor", () => {
-  it("maps care score to the five fixed stages", () => {
-    const cases: Array<[number, string]> = [
+  it("maps care score to the five fixed stages", () => {    const cases: Array<[number, string]> = [
       [0, "BABY"],
       [39, "BABY"],
       [40, "SMALL"],

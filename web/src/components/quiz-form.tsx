@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { CheckIcon } from "@/components/icons";
 import { TutorPanel } from "@/components/tutor-panel";
+import { PET_SPECIES_META } from "@/domain/pet";
 
 export type QuizQuestion = {
   id: string;
@@ -51,6 +52,13 @@ type AttemptResult = {
   };
   /** Daily quests completed by this attempt (server may send an empty list). */
   quests?: { code: string; title: string; paidXp: number }[];
+  /** Active pet bond XP for this attempt (null when no pet is active). */
+  pet?: {
+    species: "DOG" | "CAT" | "CRAB";
+    stage: string;
+    bonus: number;
+    paid: number;
+  } | null;
 };
 
 type Draft = {
@@ -273,6 +281,22 @@ export function QuizForm({
                 </span>
               ) : null}
             </div>
+          ) : null}
+
+          {result.pet && result.pet.paid > 0 ? (
+            <p
+              data-testid="pet-bond-xp"
+              className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand-ink"
+            >
+              <span aria-hidden="true">
+                {PET_SPECIES_META[result.pet.species].glyph}
+              </span>
+              پاداش همراهی پت +{result.pet.paid} XP
+            </p>
+          ) : result.pet && result.pet.bonus > 0 && result.pet.paid === 0 ? (
+            <p className="mt-3 text-[11px] text-muted">
+              پاداش همراهی پت فقط با اولین درس هر روز پرداخت می‌شود.
+            </p>
           ) : null}
 
           {result.quests && result.quests.length > 0 ? (

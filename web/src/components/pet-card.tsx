@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import { ProgressBar } from "@/components/progress-bar";
+import { PetAvatar, type PetReaction } from "@/components/pet-avatar";
 import {
   PET_SPECIES_META,
   PET_STAGE_META,
@@ -23,9 +25,22 @@ export function PetCard({ initialView }: { initialView: PetView }) {
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<Action | null>(null);
+  const [reaction, setReaction] = useState<PetReaction>("idle");
+  const [reactionSeq, setReactionSeq] = useState(0);
 
   const species = PET_SPECIES_META[view.species];
   const stage = PET_STAGE_META[view.stage];
+
+  useEffect(() => {
+    if (reaction === "idle") return;
+    const timer = window.setTimeout(() => setReaction("idle"), 1100);
+    return () => window.clearTimeout(timer);
+  }, [reaction, reactionSeq]);
+
+  function play(next: PetReaction) {
+    setReaction(next);
+    setReactionSeq((value) => value + 1);
+  }
 
   async function send(action: Action, extra: Record<string, unknown> = {}) {
     setPending(action);
@@ -49,11 +64,16 @@ export function PetCard({ initialView }: { initialView: PetView }) {
       if (data.view) setView(data.view);
 
       if (action === "bubble") {
+        play("talk");
         if (data.bubble) {
           setBubble(data.bubble.text);
         } else {
           setNote("پت الان حرف تازه‌ای ندارد؛ چند دقیقهٔ دیگر سراغش برو.");
         }
+      } else if (action === "feed") {
+        play("feed");
+      } else {
+        play("happy");
       }
     } catch {
       setError("ارتباط برقرار نشد. اتصال را بررسی کن و دوباره تلاش کن.");
@@ -80,18 +100,25 @@ export function PetCard({ initialView }: { initialView: PetView }) {
             پت مطالعه
           </h2>
           <p className="mt-1 max-w-2xl text-sm leading-7 text-muted">
-            پت با درس‌ها، کوئست‌ها و روزهای فعال تو رشد می‌کند. نوازش و غذا فقط
-            امتیاز مراقبت را کمی بالا می‌برند؛ هیچ XP یا محدودیتی نمی‌سازند.
+            پت با درس‌ها، کوئست‌ها و روزهای فعال تو رشد می‌کند. نوازش و غذا خودشان
+            XP نمی‌دهند؛ اما پتِ فعال در اولین درس هر روز یک پاداش کوچک همراهی
+            می‌دهد.
           </p>
+          <Link
+            href="/pet"
+            className="mt-2 inline-block text-sm font-medium text-brand-ink transition hover:text-brand"
+          >
+            اتاق پت و انتخاب گونه ←
+          </Link>
         </div>
         <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
-          <span
-            className="text-4xl motion-safe:transition-transform motion-safe:hover:-translate-y-1"
-            role="img"
-            aria-label={species.label}
-          >
-            {species.glyph}
-          </span>
+          <PetAvatar
+            species={view.species}
+            stage={view.stage}
+            reaction={reaction}
+            seq={reactionSeq}
+            size="md"
+          />
           <div>
             <p className="text-sm font-bold text-ink">{species.label}</p>
             <p className="text-xs text-muted">مرحلهٔ {stage.label}</p>
@@ -119,6 +146,19 @@ export function PetCard({ initialView }: { initialView: PetView }) {
           size="sm"
           className="mt-2"
         />
+        <p
+          data-testid="pet-bond-note"
+          className="mt-3 flex items-start gap-2 rounded-xl bg-surface-2 px-3 py-2 text-xs leading-6 text-ink-soft"
+        >
+          <span aria-hidden="true">🐾</span>
+          <span>
+            {!view.active
+              ? "برای فعال‌کردن پاداش همراهی، یک بار پت را نوازش کن یا به او غذا بده."
+              : view.bondXp > 0
+                ? `پاداش همراهی: +${view.bondXp} XP در اولین درس هر روز (تا سقف روزانه).`
+                : "پت فعال است؛ با رشدش، پاداش همراهی هم بیشتر می‌شود."}
+          </span>
+        </p>
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">

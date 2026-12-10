@@ -10,11 +10,14 @@ import {
   canShowBubble,
   careScoreFor,
   isQuietHour,
+  petBondXpFor,
   pickReaction,
+  stageFor,
   stageProgressFor,
   type PetEvent,
   type PetInteraction,
   type PetSpecies,
+  type PetStage,
   type PetView,
 } from "@/domain/pet";
 
@@ -123,7 +126,8 @@ export async function getPetView(
   now: Date = new Date(),
   timeZone: string = APP_TIME_ZONE,
 ): Promise<PetView> {
-  const pet = (await loadPet(userId)) ?? defaultPet;
+  const stored = await loadPet(userId);
+  const pet = stored ?? defaultPet;
   const [facts, settings] = await Promise.all([loadFacts(userId), loadSettings(userId)]);
 
   const careScore = careScoreFor({ ...facts, bonus: pet.careBonus });
@@ -137,12 +141,34 @@ export async function getPetView(
     nextStage: progress.nextStage,
     remaining: progress.remaining,
     percent: progress.percent,
+    active: stored !== null,
+    bondXp: petBondXpFor(progress.stage),
     canChangeSpecies: canChangeSpecies(progress.stage),
     muted,
     soundEnabled,
     quiet,
     bubbleSuppressed: muted || quiet,
   };
+}
+
+export type PetBond = {
+  species: PetSpecies;
+  stage: PetStage;
+  /** Stage-based XP the first completed lesson of the day may pay. */
+  bonus: number;
+};
+
+/**
+ * Lightweight bond state used by the attempt pipeline. A missing `Pet` row
+ * means the learner has not activated a pet yet, so no bond XP is paid.
+ */
+export async function getPetBond(userId: string): Promise<PetBond | null> {
+  const pet = await loadPet(userId);
+  if (!pet) return null;
+
+  const facts = await loadFacts(userId);
+  const stage = stageFor(careScoreFor({ ...facts, bonus: pet.careBonus }));
+  return { species: pet.species, stage, bonus: petBondXpFor(stage) };
 }
 
 export async function changePetSpecies(
@@ -170,8 +196,9 @@ export async function changePetSpecies(
 }
 
 /**
- * Petting/feeding adds a small capped bonus. It is cosmetic only and can never
- * write XP, scores or access. A one-minute cooldown prevents click spam.
+ * Petting/feeding adds a small capped care bonus. The interaction itself never
+ * writes XP; an active pet can only add its small bond XP to the first completed
+ * lesson of the day. A one-minute cooldown prevents click spam.
  */
 export async function interactWithPet(
   userId: string,

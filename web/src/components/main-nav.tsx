@@ -77,6 +77,12 @@ function linksForRole(role: Role): NavLink[] {
       label: "دوستان",
       match: (path) => path === "/friends" || path === "/leaderboard",
     },
+    {
+      href: "/pet",
+      label: "پت من",
+      match: (path) => path === "/pet",
+      desktopOnly: true,
+    },
   ];
 }
 

@@ -5,8 +5,9 @@ import { PrismaClient } from "@prisma/client";
 
 /**
  * S4-D through the real UI: the pet is derived from persisted activity, a bubble
- * appears once and then respects the ten-minute cooldown, petting raises care
- * without XP, the species choice persists, and a muted pet stays silent.
+ * appears once and then respects the ten-minute cooldown, care interactions add
+ * care points but never write XP, the species choice persists, the pet room
+ * animates the companion, and a muted pet stays silent.
  */
 const prisma = new PrismaClient();
 const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -123,6 +124,45 @@ test("growth, one bubble per cooldown, care without XP and a persisted species",
     select: { xp: true },
   });
   expect(user.xp).toBe(0);
+});
+
+test("the pet room shows the animated companion, bond schedule and species gallery", async ({
+  page,
+}) => {
+  await signIn(page, users.learner);
+  await page.goto("/pet");
+
+  await expect(page.getByRole("heading", { name: "اتاق پت" })).toBeVisible();
+
+  const avatar = page.getByTestId("pet-avatar").first();
+  const current = await avatar.getAttribute("data-species");
+  expect(["DOG", "CAT", "CRAB"]).toContain(current);
+  await expect(avatar).toHaveAttribute("data-reaction", "idle");
+
+  // The gallery always lists all three species and reflects the active one.
+  for (const key of ["DOG", "CAT", "CRAB"]) {
+    await expect(page.getByTestId(`pet-species-${key}`)).toBeVisible();
+  }
+  await expect(page.getByTestId(`pet-species-${current}`)).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  // The pet is still SMALL here, so choosing another species is allowed and
+  // updates the large animated preview.
+  const next = current === "DOG" ? "CAT" : "DOG";
+  await page.getByTestId(`pet-species-${next}`).click();
+  await expect(page.getByTestId(`pet-species-${next}`)).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByTestId("pet-avatar").first()).toHaveAttribute(
+    "data-species",
+    next,
+  );
+
+  await expect(page.getByTestId("pet-bond-schedule")).toContainText("+۱ XP");
+  await expect(page.getByTestId("pet-bond-schedule")).toContainText("+۵ XP");
 });
 
 test("a muted pet shows no bubble and disables the talk button", async ({ page }) => {

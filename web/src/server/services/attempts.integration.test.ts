@@ -21,6 +21,7 @@ const ids = {
   variantUserId: "",
   streakUserId: "",
   milestoneUserId: "",
+  petUserId: "",
   courseId: "",
   lessonId: "",
   secondLessonId: "",
@@ -90,12 +91,26 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
       },
       select: { id: true },
     });
+    const petUser = await prisma.user.create({
+      data: {
+        email: `attempt-pet-${suffix}@narm.test`,
+        name: "Pet Learner",
+      },
+      select: { id: true },
+    });
     ids.userId = user.id;
     ids.cappedUserId = cappedUser.id;
     ids.improvementUserId = improvementUser.id;
     ids.variantUserId = variantUser.id;
     ids.streakUserId = streakUser.id;
     ids.milestoneUserId = milestoneUser.id;
+    ids.petUserId = petUser.id;
+
+    // An activated SMALL-stage pet: 40 care points from the capped care bonus.
+    // Only the first completed lesson of the day may add its +1 XP bond.
+    await prisma.pet.create({
+      data: { userId: petUser.id, species: "CAT", careBonus: 40 },
+    });
 
     const course = await prisma.course.create({
       data: {
@@ -258,6 +273,7 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
             `attempt-variant-${suffix}@narm.test`,
             `attempt-streak-${suffix}@narm.test`,
             `attempt-milestone-${suffix}@narm.test`,
+            `attempt-pet-${suffix}@narm.test`,
           ],
         },
       },
@@ -304,8 +320,54 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
     expect(sum._sum.amount).toBe(user.xp);
   });
 
-  it("returns the original quiz result when the same key is retried", async () => {
-    const replay = await submitAttempt({
+  it("adds an active pet's bond XP only on the first lesson of the day", async () => {
+    const first = await submitAttempt({
+      userId: ids.petUserId,
+      lessonId: ids.lessonId,
+      payload: {
+        idempotencyKey: `pet-1-${suffix}`,
+        answers: answersForBothQuestions(),
+      },
+    });
+
+    expect(first.pet).toMatchObject({
+      species: "CAT",
+      stage: "SMALL",
+      bonus: 1,
+      paid: 1,
+    });
+    expect(first.xp.awarded).toBe(61); // 60 normal first-lesson XP + 1 bond
+
+    const second = await submitAttempt({
+      userId: ids.petUserId,
+      lessonId: ids.lessonId,
+      payload: {
+        idempotencyKey: `pet-2-${suffix}`,
+        answers: answersForBothQuestions(),
+      },
+    });
+    expect(second.pet?.paid).toBe(0);
+    expect(second.xp.awarded).toBe(0);
+
+    const events = await prisma.xpEvent.findMany({
+      where: { userId: ids.petUserId, reason: "pet_bond" },
+    });
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ amount: 1 });
+
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { id: ids.petUserId },
+      select: { xp: true },
+    });
+    const sum = await prisma.xpEvent.aggregate({
+      where: { userId: ids.petUserId },
+      _sum: { amount: true },
+    });
+    expect(user.xp).toBe(61);
+    expect(sum._sum.amount).toBe(user.xp);
+  });
+
+  it("returns the original quiz result when the same key is retried", async () => {    const replay = await submitAttempt({
       userId: ids.userId,
       lessonId: ids.lessonId,
       payload: { idempotencyKey: `first-${suffix}`, answers: answersForBothQuestions() },

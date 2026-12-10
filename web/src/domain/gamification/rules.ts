@@ -26,6 +26,7 @@ export const XP_REASONS = {
   dailyGoal: "daily_goal",
   reviewCorrect: "review_correct",
   questComplete: "quest_complete",
+  petBond: "pet_bond",
 } as const;
 
 /** Total XP required to reach the given level (level 1 = 0). */

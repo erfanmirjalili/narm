@@ -1,9 +1,12 @@
 /**
  * Study Pet rules (S4-D) — pure, deterministic and dependency-free.
  *
- * The pet is cosmetic: nothing here changes XP, scores, access or limits. Care
- * score and stage are derived from persisted learning facts (completed
- * attempts, completed quests, active days) plus a small, capped bonus from
+ * The pet is mostly cosmetic: it never changes scores, access or limits. It
+ * does grant one small, capped XP "bond" bonus on the first completed lesson of
+ * a local day, but only for learners who have activated their pet by petting
+ * or feeding it. Care interactions themselves never write XP. Care score and
+ * stage are derived from persisted learning facts (completed attempts,
+ * completed quests, active days) plus a small, capped bonus from
  * petting/feeding. Reactions are seeded rows picked with a deterministic
  * weighted hash, so tests never depend on `Math.random`.
  */
@@ -56,6 +59,26 @@ export const PET_BUBBLE_COOLDOWN_MS = 10 * 60 * 1000;
 export const PET_BUBBLE_MIN_GAP_MS = 3 * 60 * 1000;
 export const PET_INTERACTION_COOLDOWN_MS = 60 * 1000;
 
+/**
+ * XP "bond" bonus paid with the first completed lesson of a local day.
+ *
+ * The bonus is intentionally tiny and still obeys the global daily XP cap. It
+ * exists to make the pet feel connected to learning without letting pet care
+ * become an XP farm: only the first lesson of the day can pay it, and only
+ * after the learner has activated the pet (`Pet` row exists).
+ */
+export const PET_BOND_XP: Record<PetStage, number> = {
+  BABY: 0,
+  SMALL: 1,
+  TEEN: 2,
+  ADULT: 3,
+  MASTER: 5,
+};
+
+export function petBondXpFor(stage: PetStage): number {
+  return PET_BOND_XP[stage] ?? 0;
+}
+
 export type PetInteraction = "pet" | "feed";
 
 /** Everything the dashboard card needs; safe to pass to a client component. */
@@ -66,6 +89,10 @@ export type PetView = {
   nextStage: PetStage | null;
   remaining: number;
   percent: number;
+  /** True once the learner has petted/fed the pet at least once. */
+  active: boolean;
+  /** XP the next first lesson of the day can pay for this stage (0..5). */
+  bondXp: number;
   canChangeSpecies: boolean;
   muted: boolean;
   soundEnabled: boolean;

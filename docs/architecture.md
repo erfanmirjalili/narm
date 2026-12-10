@@ -358,31 +358,46 @@ QuizForm (client)
 - تحلیل ادمین عمداً روی روز محلی تهران می‌ماند تا اعداد سراسری بین ادمین‌ها ثابت
   باشد (ADR-027)؛ منطقهٔ شخصی روی گزارش سراسری اثر ندارد.
 
-## ۹٫۶ Study Pet کازمتیک (S4-D)
+## ۹٫۶ Study Pet نیمه‌کازمتیک (S4-D)
 
 - `src/domain/pet.ts`: قواعد خالص و بدون وابستگی — گونه‌ها/مراحل/رویدادها،
   `careScoreFor` (درس ۱۰، کوئست ۱۵، روز فعال ۵، سقف ۶۰ برای تعامل)،
   `stageFor`/`stageProgressFor` با آستانه‌های `0/40/120/300/600`،
-  `canChangeSpecies` (فقط baby/small)، `isQuietHour` با پنجرهٔ چرخشی،
-  `canShowBubble` (۱۰ دقیقه) و `pickReaction` وزن‌دار با hash قطعی FNV-1a.
-  هیچ‌کدام `Math.random` یا شبکه ندارند.
+  `canChangeSpecies` (فقط baby/small)، `petBondXpFor` (`0/1/2/3/5` بر اساس
+  مرحله)، `isQuietHour` با پنجرهٔ چرخشی، `canShowBubble` (۱۰ دقیقه) و
+  `pickReaction` وزن‌دار با hash قطعی FNV-1a. هیچ‌کدام `Math.random` یا شبکه
+  ندارند.
 - `src/domain/pet-reactions.ts`: ۱۲۰ ردیف seed (۳ گونه × ۵ مرحله × ۴ رویداد × ۲
   متن) با کد یکتا؛ seed با `upsert` آن‌ها را idempotent می‌نویسد و ردیف‌های
   قدیمی/ناشناس را پاک می‌کند.
 - `src/server/services/pet.ts`: `getPetView` فقط‌خواندنی است و امتیاز/مرحله را
   از شمارش `LessonAttempt.completedAt != null`، `Quest.COMPLETED` و
   `StreakDay(lessonsCompleted > 0)` به‌علاوهٔ `Pet.careBonus` می‌سازد؛ خواندن
-  داشبورد ردیف `Pet` نمی‌سازد. `interactWithPet` (cooldown یک‌دقیقه، سقف ۶۰)،
-  `changePetSpecies` (قفل از teen) و `takePetBubble` (سکوت/ساعات آرام/cooldown
-  → `null` بدون نوشتن) تنها مسیرهای نوشتن‌اند.
+  داشبورد ردیف `Pet` نمی‌سازد. `getPetBond` برای مسیر تلاش، مرحله و پاداش را
+  محاسبه می‌کند و در نبود `Pet` مقدار `null` می‌دهد. `interactWithPet`
+  (cooldown یک‌دقیقه، سقف ۶۰)، `changePetSpecies` (قفل از teen) و
+  `takePetBubble` (سکوت/ساعات آرام/cooldown → `null` بدون نوشتن) تنها مسیرهای
+  نوشتن‌اند.
+- `src/server/services/attempts.ts`: پس از XP درس/روزانه/کوئست، اگر پت فعال
+  باشد و اولین درس کامل‌شدهٔ روز محلی باشد، یک `XpEvent` با
+  `reason=pet_bond` و `sourceId=کلید روز محلی` در همان تراکنش نوشته می‌شود؛
+  مقدار با باقی‌ماندهٔ سقف روزانه `Math.min` می‌شود و
+  `createMany + skipDuplicates` روی قید یکتای `(userId, reason, sourceId)`
+  پرداخت دوباره را حتی در تلاش‌های هم‌زمان غیرممکن می‌کند.
 - `POST /api/pet` با Zod discriminated union (`pet|feed|bubble|species`)؛ احراز
   هویت دوباره سمت سرور و خطای ۴۲۹/۴۰۹ برای cooldown/قفل. پاسخ فقط `view` یا
-  `bubble` است و هیچ XP/نمره/دسترسی‌ای برنمی‌گرداند.
-- `src/components/pet-card.tsx` در داشبورد: کارت RTL با گونه/مرحله، امتیاز
-  مراقبت، نوار پیشرفت، دکمه‌های نوازش/غذا/حباب و انتخاب گونه تا قبل از teen.
+  `bubble` است؛ نوشتن XP فقط در مسیر attempt انجام می‌شود و پاسخ API پت هیچ
+  XP/نمره/دسترسی‌ای برنمی‌گرداند.
+- `src/components/pet-avatar.tsx`: آواتار CSS-only با نفس‌کشیدن آرام، واکنش
+  کوتاه به نوازش/غذا/حباب و اندازهٔ وابسته به مرحله؛ همهٔ انیمیشن‌ها زیر
+  `prefers-reduced-motion: no-preference` هستند.
+- `src/components/pet-card.tsx` در داشبورد و `src/components/pet-studio.tsx` در
+  `/pet`: کارت خلاصه و اتاق کامل با پیش‌نمایش بزرگ، گالری گونه‌ها، امتیاز
+  مراقبت، نوار پیشرفت، دکمه‌های نوازش/غذا/حباب و زمان‌بندی پاداش همراهی.
   حباب در `aria-live="polite"` و با `data-testid` تست می‌شود؛ بی‌صدا/ساعات آرام
   دکمهٔ حباب را غیرفعال و دلیل را نشان می‌دهد.
-- پت هیچ XP، نشان، کوئست یا محدودیتی نمی‌سازد؛ `soundEnabled` فقط نمایش است و
+- پت هیچ نشان/کوئست/محدودیتی نمی‌سازد و نمره/دسترسی را تغییر نمی‌دهد؛ تنها اثر
+  بازی‌وارش پاداش همراهی کوچک و سقف‌دار است. `soundEnabled` فقط نمایش است و
   موتور صوتی در MVP وجود ندارد.
 
 ## ۱۰. مرزهای Sprint 1–4

@@ -7,6 +7,8 @@ import { dailyRewardXp } from "@/domain/gamification/daily";
 import { addDays, localDayKey, localDayStart, zonedDayStart } from "@/domain/local-day";
 import { awardEligibleBadges, type BadgeAward } from "@/server/services/badges";
 import { applyAttemptToQuests, type QuestCompletion } from "@/server/services/quests";
+import { getPetBond } from "@/server/services/pet";
+import type { PetSpecies, PetStage } from "@/domain/pet";
 import {
   generateShortAnswerFeedback,
   parseStoredFeedback,
@@ -75,6 +77,16 @@ export type AttemptResponse = {
     /** Streak and daily-habit bonuses paid by this attempt. */
     daily: DailyXpView;
   };
+  /**
+   * Active pet bond. `paid` is the XP added to this attempt; `bonus` is the
+   * stage-based amount that the first lesson of a local day can pay.
+   */
+  pet: {
+    species: PetSpecies;
+    stage: PetStage;
+    bonus: number;
+    paid: number;
+  } | null;
   /** Badges earned by this attempt (empty when none became eligible). */
   badges: BadgeAward[];
   /** Daily quests this attempt completed (empty when none finished). */
@@ -272,6 +284,7 @@ async function findExistingAttempt(
     // A replayed submit never awards anything new.
     badges: [],
     quests: [],
+    pet: null,
   };
 }
 
@@ -313,6 +326,11 @@ export async function submitAttempt(input: {
     },
   });
   if (!user) throw new AttemptError("forbidden", "حساب کاربری پیدا نشد.");
+
+  // A missing pet means the learner has not activated one yet, so no bond XP is
+  // paid. The stage is derived from persisted activity before this attempt.
+  const petBond = await getPetBond(userId);
+  const petRaw = petBond?.bonus ?? 0;
 
   const scored = scoreAttempt(
     lesson.questions,
@@ -472,7 +490,48 @@ export async function submitAttempt(input: {
           RULES.dailyXpCap - (dailyXpBefore + xpResult.awarded + daily.awarded),
       });
 
-      const totalAwarded = xpResult.awarded + daily.awarded + quests.paidXp;
+      // The pet bond is the first completed lesson of the local day, not merely
+      // the first activity: a review or quest earlier in the day must not block
+      // it. `createMany` + skipDuplicates claims the day atomically, so two
+      // concurrent first lessons can never both be paid. It is also clamped by
+      // whatever room the global daily cap still has.
+      let petPaid = 0;
+      let petRawReported = 0;
+      if (petRaw > 0) {
+        const alreadyClaimed = await tx.xpEvent.findFirst({
+          where: { userId, reason: XP_REASONS.petBond, sourceId: todayKey },
+          select: { id: true },
+        });
+
+        if (!alreadyClaimed) {
+          const capRemaining = Math.max(
+            0,
+            RULES.dailyXpCap -
+              (dailyXpBefore + xpResult.awarded + daily.awarded + quests.paidXp),
+          );
+          const candidate = Math.min(petRaw, capRemaining);
+          petRawReported = petRaw;
+
+          if (candidate > 0) {
+            const claim = await tx.xpEvent.createMany({
+              data: [
+                {
+                  userId,
+                  amount: candidate,
+                  reason: XP_REASONS.petBond,
+                  sourceId: todayKey,
+                  createdAt: now,
+                },
+              ],
+              skipDuplicates: true,
+            });
+            if (claim.count === 1) petPaid = candidate;
+          }
+        }
+      }
+
+      const totalAwarded =
+        xpResult.awarded + daily.awarded + quests.paidXp + petPaid;
       const totalXp = user.xp + totalAwarded;
       const level = levelFromXp(totalXp);
 
@@ -518,6 +577,8 @@ export async function submitAttempt(input: {
         questsRawXp: quests.rawXp,
         questsCapped: quests.capped,
         quests: quests.completed,
+        petRaw: petRawReported,
+        petPaid,
       };
     });
 
@@ -587,9 +648,20 @@ export async function submitAttempt(input: {
       ),
       xp: {
         awarded:
-          xpResult.awarded + outcome.daily.awarded + outcome.questsPaidXp,
-        raw: xpResult.raw + outcome.daily.raw + outcome.questsRawXp,
-        capped: xpResult.capped || outcome.daily.capped || outcome.questsCapped,
+          xpResult.awarded +
+          outcome.daily.awarded +
+          outcome.questsPaidXp +
+          outcome.petPaid,
+        raw:
+          xpResult.raw +
+          outcome.daily.raw +
+          outcome.questsRawXp +
+          outcome.petRaw,
+        capped:
+          xpResult.capped ||
+          outcome.daily.capped ||
+          outcome.questsCapped ||
+          outcome.petPaid < outcome.petRaw,
         total: outcome.totalXp,
         level: outcome.level,
         levelUp: outcome.level > user.level,
@@ -605,6 +677,14 @@ export async function submitAttempt(input: {
           goalCompleted: outcome.daily.goalPaid,
         },
       },
+      pet: petBond
+        ? {
+            species: petBond.species,
+            stage: petBond.stage,
+            bonus: petBond.bonus,
+            paid: outcome.petPaid,
+          }
+        : null,
       badges: outcome.badges,
       quests: outcome.quests,
     };

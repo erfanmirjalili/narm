@@ -184,7 +184,7 @@ erDiagram
 | `User.aiBlockedAt/aiBlockReason` | suspend دسترسی AI توسط ادمین (S4-A) | nullable؛ ورود/درس/کوییز را نمی‌بندد |
 | `AiSetting` | سقف نرخ/بودجهٔ روزانه و کلیدهای خاموش‌کردن Tutor/بازخورد (S4-A) | ردیف یکتای `global`؛ نبودش یعنی env + فعال؛ `updatedById` FK اختیاری `SetNull` |
 | `UserSetting` | صدا/سکوت/ساعات آرام پت (S4-C) | `userId` یکتا؛ FK آبشاری؛ ساعت‌ها ۰–۲۳ |
-| `Pet` | وضعیت کازمتیک پت (S4-D) | `userId` یکتا؛ FK آبشاری؛ `careBonus` فقط حداکثر ۶۰؛ مراحل/امتیاز مشتق‌اند |
+| `Pet` | وضعیت پت (S4-D) | `userId` یکتا؛ FK آبشاری؛ `careBonus` فقط حداکثر ۶۰؛ مراحل/امتیاز مشتق‌اند |
 | `PetReaction` | متن‌های از پیش‌نوشتهٔ واکنش (S4-D) | `code` یکتا؛ index `(species, stage, event, weight)`؛ seed ۱۲۰ ردیف |
 
 `PlacementResult.answers` یک JSON با شکل
@@ -254,11 +254,12 @@ erDiagram
     روز استریک/کوئست/مرور/لی‌دربورد است؛ `UserSetting` حداکثر یک ردیف به‌ازای
     کاربر دارد، هیچ XP/دسترسی‌ای را تغییر نمی‌دهد و با حذف کاربر آبشاری پاک
     می‌شود (S4-C).
-23. `Pet` حداکثر یک ردیف به‌ازای کاربر دارد و هیچ XP/نمره/دسترسی‌ای را تغییر
-    نمی‌دهد. امتیاز مراقبت و مرحله از شمارش `LessonAttempt` کامل‌شده،
-    `Quest.COMPLETED` و `StreakDay` فعال به‌علاوهٔ `careBonus` (حداکثر ۶۰)
-    مشتق می‌شوند؛ `PetReaction` فقط دادهٔ seed‌شده است و متن کاربر/AI ندارد
-    (S4-D).
+23. `Pet` حداکثر یک ردیف به‌ازای کاربر دارد و نمره/دسترسی را تغییر نمی‌دهد.
+    امتیاز مراقبت و مرحله از شمارش `LessonAttempt` کامل‌شده، `Quest.COMPLETED`
+    و `StreakDay` فعال به‌علاوهٔ `careBonus` (حداکثر ۶۰) مشتق می‌شوند؛
+    `PetReaction` فقط دادهٔ seed‌شده است و متن کاربر/AI ندارد. تنها اثر XP پت،
+    `XpEvent(reason=pet_bond, sourceId=کلید روز محلی)` است که مسیر attempt فقط
+    با اولین درس روز و محدود به باقی‌ماندهٔ سقف روزانه می‌نویسد (S4-D).
 
 ## ۶. استراتژی migration و seed
 

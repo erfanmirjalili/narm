@@ -14,8 +14,9 @@ const MAX_BODY_BYTES = 2 * 1024;
 
 /**
  * Pet interactions (S4-D). Auth is re-checked here because this is the only
- * mutation path for the companion; everything it writes is cosmetic and no
- * response contains XP, scores or access decisions.
+ * mutation path for the companion; interactions themselves never write XP,
+ * scores or access decisions. The small bond XP is paid only by the attempt
+ * pipeline and only on the first completed lesson of a local day.
  */
 export async function POST(request: Request) {
   const session = await auth();
