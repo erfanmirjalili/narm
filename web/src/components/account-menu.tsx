@@ -130,6 +130,24 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
             >
               دستاوردها
             </Link>
+            {user.role === "TEACHER" || user.role === "ADMIN" ? (
+              <Link
+                href="/teacher/courses"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
+              >
+                پنل معلم
+              </Link>
+            ) : null}
+            {user.role === "ADMIN" ? (
+              <Link
+                href="/admin/moderation"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
+              >
+                صف بازبینی
+              </Link>
+            ) : null}
             <Link
               href="/courses"
               onClick={() => setOpen(false)}
