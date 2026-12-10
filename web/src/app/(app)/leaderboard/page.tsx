@@ -6,20 +6,30 @@ import { getFriendLeaderboard } from "@/server/services/friends";
 
 export const metadata: Metadata = { title: "لیدربورد هفتگی" };
 
-const dateFormatter = new Intl.DateTimeFormat("fa-IR", {
-  timeZone: "Asia/Tehran",
-  day: "numeric",
-  month: "long",
-});
+const dateFormatterCache = new Map<string, Intl.DateTimeFormat>();
 
-function weekLabel(start: Date, end: Date): string {
+function dateFormatter(timeZone: string): Intl.DateTimeFormat {
+  let formatter = dateFormatterCache.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("fa-IR", {
+      timeZone,
+      day: "numeric",
+      month: "long",
+    });
+    dateFormatterCache.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
+function weekLabel(start: Date, end: Date, timeZone: string): string {
+  const formatter = dateFormatter(timeZone);
   const lastMoment = new Date(end.getTime() - 1);
-  return `${dateFormatter.format(start)} تا ${dateFormatter.format(lastMoment)}`;
+  return `${formatter.format(start)} تا ${formatter.format(lastMoment)}`;
 }
 
 export default async function LeaderboardPage() {
   const user = await requireUser("/leaderboard");
-  const board = await getFriendLeaderboard(user.id);
+  const board = await getFriendLeaderboard(user.id, new Date(), user.timeZone);
   const viewerOutsideTop =
     board.viewer !== null && !board.top.some((entry) => entry.isViewer);
 
@@ -30,7 +40,7 @@ export default async function LeaderboardPage() {
           <p className="text-xs font-semibold tracking-widest text-brand">اجتماعی</p>
           <h1 className="mt-1 text-2xl font-bold text-ink">لیدربورد هفتگی</h1>
           <p className="mt-2 text-sm leading-7 text-muted">
-            XP این هفته ({weekLabel(board.week.start, board.week.end)}) بین دوستان
+            XP این هفته ({weekLabel(board.week.start, board.week.end, user.timeZone)}) بین دوستان
             تأییدشده. XP هفتهٔ قبل در این رتبه حساب نمی‌شود.
           </p>
         </div>

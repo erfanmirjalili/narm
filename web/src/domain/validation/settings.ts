@@ -1,0 +1,36 @@
+import { z } from "zod";
+import { AVATAR_KEYS, SUPPORTED_TIME_ZONES } from "@/domain/settings/options";
+
+/**
+ * Profile/settings input (S4-C). Every value comes from the form as a string,
+ * so numbers are coerced and booleans are converted by the action before this
+ * schema runs.
+ */
+export const settingsSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, "نام باید حداقل ۲ حرف باشد.")
+      .max(40, "نام نباید بیش از ۴۰ حرف باشد."),
+    avatar: z.enum(AVATAR_KEYS),
+    timeZone: z.enum(SUPPORTED_TIME_ZONES),
+    soundEnabled: z.boolean(),
+    petMuted: z.boolean(),
+    quietHoursStart: z.coerce
+      .number()
+      .int("ساعت شروع باید عدد صحیح باشد.")
+      .min(0, "ساعت باید بین ۰ تا ۲۳ باشد.")
+      .max(23, "ساعت باید بین ۰ تا ۲۳ باشد."),
+    quietHoursEnd: z.coerce
+      .number()
+      .int("ساعت پایان باید عدد صحیح باشد.")
+      .min(0, "ساعت باید بین ۰ تا ۲۳ باشد.")
+      .max(23, "ساعت باید بین ۰ تا ۲۳ باشد."),
+  })
+  .refine((value) => value.quietHoursStart !== value.quietHoursEnd, {
+    path: ["quietHoursEnd"],
+    message: "ساعت شروع و پایان ساعات آرام نباید یکی باشد.",
+  });
+
+export type SettingsInput = z.infer<typeof settingsSchema>;

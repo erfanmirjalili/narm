@@ -62,12 +62,12 @@ export default async function DashboardPage() {
   const [data, daily, placement, review, badges, quests, adaptive] =
     await Promise.all([
       getDashboardData(user.id),
-      getDailyStatus(user.id),
+      getDailyStatus(user.id, new Date(), user.timeZone),
       getPlacementSummary(user.id),
       getReviewSummary(user.id),
       getBadgeLibrary(user.id),
-      getQuestBoard(user.id),
-      getAdaptiveSummary(user.id),
+      getQuestBoard(user.id, new Date(), user.timeZone),
+      getAdaptiveSummary(user.id, new Date(), user.timeZone),
     ]);
   const earnedBadges = badges.filter((badge) => badge.earnedAt !== null);
 

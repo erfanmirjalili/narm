@@ -37,8 +37,8 @@ model User {
   xp           Int      @default(0)
   level        Int      @default(1)
   // Streak counters are only ever written by the server-side attempt
-  // transaction. `lastActiveDay` is the local (Asia/Tehran) calendar day of the
-  // most recent counted activity.
+  // transaction. `lastActiveDay` is the learner's local calendar day (their
+  // `timeZone`) of the most recent counted activity.
   currentStreak Int       @default(0)
   longestStreak Int       @default(0)
   lastActiveDay DateTime? @db.Date
@@ -46,8 +46,14 @@ model User {
   /// only paid/metered AI calls are refused while it is set (S4-A).
   aiBlockedAt   DateTime?
   aiBlockReason String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  /// IANA timezone that defines this learner's day boundary for streaks,
+  /// quests, daily XP and the weekly leaderboard (S4-C). Stored data is not
+  /// migrated when it changes; only subsequent calculations use the new zone.
+  timeZone      String   @default("Asia/Tehran")
+  /// Key from the fixed avatar allow-list in `src/domain/settings/options.ts`.
+  avatar        String   @default("owl")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   enrollments     Enrollment[]
   attempts        LessonAttempt[]
@@ -63,6 +69,27 @@ model User {
   sentFriendRequests     Friendship[] @relation("FriendshipRequester")
   receivedFriendRequests Friendship[] @relation("FriendshipAddressee")
   aiUsageLogs            AiUsageLog[]
+  settings               UserSetting?
+}
+
+/// Learner-controlled preferences (S4-C). One row per user; it never affects
+/// scoring, XP or access, only avatar/sound/pet presentation.
+model UserSetting {
+  id     String @id @default(cuid())
+  userId String @unique
+
+  /// Pet sound effects; lessons and quizzes are unaffected.
+  soundEnabled   Boolean @default(true)
+  /// Mutes pet bubbles/reactions without hiding the pet itself.
+  petMuted       Boolean @default(false)
+  /// Local hours (0–23) for quiet time; the window may wrap midnight.
+  quietHoursStart Int @default(22)
+  quietHoursEnd   Int @default(8)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// A data-driven achievement definition. `criteria` is a small JSON document

@@ -1,7 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { addDays, localDayStart } from "@/domain/local-day";
+import { addDays, localDayStart, zonedDayStart } from "@/domain/local-day";
 import { levelFromXp, XP_REASONS } from "@/domain/gamification/rules";
 import { reviewXp } from "@/domain/review";
 import { scoreAttempt, type ScoringQuestion } from "@/domain/scoring";
@@ -225,7 +225,7 @@ export async function submitReview(input: {
     try {
       const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { xp: true, level: true },
+        select: { xp: true, level: true, timeZone: true },
       });
       if (!user) throw new ReviewError("forbidden", "حساب کاربری پیدا نشد.");
 
@@ -241,9 +241,16 @@ export async function submitReview(input: {
             })
           : [];
 
-      const today = localDayStart(now);
+      // The shared daily cap follows the learner's own local day.
+      const today = localDayStart(now, user.timeZone);
       const dailyXp = await prisma.xpEvent.aggregate({
-        where: { userId, createdAt: { gte: today, lt: addDays(today, 1) } },
+        where: {
+          userId,
+          createdAt: {
+            gte: zonedDayStart(today, user.timeZone),
+            lt: zonedDayStart(addDays(today, 1), user.timeZone),
+          },
+        },
         _sum: { amount: true },
       });
 

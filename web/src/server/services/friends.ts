@@ -22,6 +22,7 @@ import {
   requestOutcome,
   type RequestOutcome,
 } from "@/domain/social/friendship";
+import { APP_TIME_ZONE } from "@/domain/local-day";
 import { friendEmailSchema, friendshipIdSchema } from "@/domain/social/validation";
 import { rankLeaderboard, weekRangeFor, type RankedBoard, type WeekRange } from "@/domain/social/week";
 
@@ -182,15 +183,16 @@ export type FriendLeaderboard = RankedBoard & {
 
 /**
  * Weekly board over accepted friends plus the viewer. XP comes from the
- * `XpEvent` ledger inside the current Monday–Sunday Tehran week, so last week's
- * XP never leaks into this week's rank.
+ * `XpEvent` ledger inside the viewer's current Monday–Sunday week, so last
+ * week's XP never leaks into this week's rank.
  */
 export async function getFriendLeaderboard(
   actorId: string,
   now: Date = new Date(),
+  timeZone: string = APP_TIME_ZONE,
 ): Promise<FriendLeaderboard> {
   const friends = await listAcceptedFriends(actorId);
-  const week = weekRangeFor(now);
+  const week = weekRangeFor(now, timeZone);
   const ids = [actorId, ...friends.map((friend) => friend.other.id)];
   const [profiles, weeklyXp] = await Promise.all([
     getProfilesByIds(ids),

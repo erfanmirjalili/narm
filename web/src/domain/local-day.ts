@@ -1,10 +1,11 @@
 /**
- * Local calendar days for streak and daily-reward accounting.
+ * Local calendar days for streak, quest and daily-reward accounting.
  *
- * The app is single-timezone for now (Asia/Tehran), but the helpers take the
- * timezone as a parameter so tests are explicit and a future per-user timezone
- * only changes the call site. Days are represented as UTC midnight so they map
- * cleanly to Prisma's `@db.Date` columns.
+ * Every helper takes an IANA timezone and falls back to the app default
+ * (`Asia/Tehran`). Since S4-C the active zone is the learner's `User.timeZone`,
+ * so the same instant can belong to different days for different users. Days
+ * are represented as UTC midnight so they map cleanly to Prisma's `@db.Date`
+ * columns.
  */
 
 export const APP_TIME_ZONE = "Asia/Tehran";

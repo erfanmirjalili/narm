@@ -1,10 +1,11 @@
 /**
  * Weekly leaderboard helpers (S3-F).
  *
- * A "week" is Monday 00:00 to next Monday 00:00 in the app timezone
- * (`Asia/Tehran`), as required by docs/sprint-3.md §3.6. The DB stores UTC
- * instants, so the helpers convert local week boundaries into UTC `Date`s; the
- * same helpers serve the query, the UI label and the tests.
+ * A "week" is Monday 00:00 to next Monday 00:00 in the viewer's timezone
+ * (defaulting to the app timezone, `Asia/Tehran`), as required by
+ * docs/sprint-3.md §3.6. The DB stores UTC instants, so the helpers convert
+ * local week boundaries into UTC `Date`s; the same helpers serve the query, the
+ * UI label and the tests.
  */
 
 import {

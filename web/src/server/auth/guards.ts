@@ -5,6 +5,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { displayStreak } from "@/domain/gamification/daily";
 import { localDayStart } from "@/domain/local-day";
+import { avatarFor } from "@/domain/settings/options";
 import { safeReturnTo } from "./redirects";
 
 export type CurrentUser = {
@@ -16,6 +17,10 @@ export type CurrentUser = {
   level: number;
   /** Streak that is still alive today; 0 when it was broken. */
   streak: number;
+  /** IANA zone that defines this user's day boundaries (S4-C). */
+  timeZone: string;
+  /** Avatar allow-list key (S4-C). */
+  avatar: string;
 };
 
 /**
@@ -39,6 +44,8 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
       level: true,
       currentStreak: true,
       lastActiveDay: true,
+      timeZone: true,
+      avatar: true,
     },
   });
 
@@ -48,9 +55,11 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 
   return {
     ...profile,
+    // Legacy/unknown avatar keys still render as an owl.
+    avatar: avatarFor(profile.avatar).key,
     streak: displayStreak({
       lastActiveDay,
-      today: localDayStart(new Date()),
+      today: localDayStart(new Date(), profile.timeZone),
       currentStreak,
     }),
   };

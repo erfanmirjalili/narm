@@ -1,7 +1,12 @@
 import "server-only";
 import type { QuestKind, QuestStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { addDays, localDayStart } from "@/domain/local-day";
+import {
+  addDays,
+  APP_TIME_ZONE,
+  localDayStart,
+  zonedDayStart,
+} from "@/domain/local-day";
 import { planDailyQuests } from "@/domain/gamification/quests";
 import { getWeakLessons } from "@/server/db/adaptive";
 
@@ -52,8 +57,9 @@ async function loadQuestRows(userId: string, day: Date) {
 export async function getQuestBoard(
   userId: string,
   now = new Date(),
+  timeZone: string = APP_TIME_ZONE,
 ): Promise<QuestBoard> {
-  const day = localDayStart(now);
+  const day = localDayStart(now, timeZone);
   let rows = await loadQuestRows(userId, day);
 
   if (rows.length === 0) {
@@ -71,7 +77,9 @@ export async function getQuestBoard(
         lessonId: quest.lessonId,
         target: quest.target,
         rewardXp: quest.rewardXp,
-        expiresAt: addDays(day, 1),
+        // Real instant of the learner's next local midnight, so the quest
+        // expires exactly when their day ends (not at UTC midnight).
+        expiresAt: zonedDayStart(addDays(day, 1), timeZone),
       })),
       skipDuplicates: true,
     });

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { scoreAttempt, type ScoringQuestion } from "@/domain/scoring";
 import { RULES, XP_REASONS, levelFromXp, quizXp } from "@/domain/gamification/rules";
 import { dailyRewardXp } from "@/domain/gamification/daily";
-import { addDays, localDayKey, localDayStart } from "@/domain/local-day";
+import { addDays, localDayKey, localDayStart, zonedDayStart } from "@/domain/local-day";
 import { awardEligibleBadges, type BadgeAward } from "@/server/services/badges";
 import { applyAttemptToQuests, type QuestCompletion } from "@/server/services/quests";
 import {
@@ -309,6 +309,7 @@ export async function submitAttempt(input: {
       currentStreak: true,
       longestStreak: true,
       lastActiveDay: true,
+      timeZone: true,
     },
   });
   if (!user) throw new AttemptError("forbidden", "حساب کاربری پیدا نشد.");
@@ -328,12 +329,14 @@ export async function submitAttempt(input: {
   });
   const previousBestCorrect = previousBest._max.score ?? 0;
 
-  // Streaks and the daily cap follow the local (Asia/Tehran) calendar day.
-  const today = localDayStart(now);
-  const todayKey = localDayKey(now);
+  // Streaks, the daily cap and the goal key follow the learner's own zone.
+  const today = localDayStart(now, user.timeZone);
+  const todayKey = localDayKey(now, user.timeZone);
+  const dayStart = zonedDayStart(today, user.timeZone);
+  const dayEnd = zonedDayStart(addDays(today, 1), user.timeZone);
 
   const dailyXp = await prisma.xpEvent.aggregate({
-    where: { userId, createdAt: { gte: today, lt: addDays(today, 1) } },
+    where: { userId, createdAt: { gte: dayStart, lt: dayEnd } },
     _sum: { amount: true },
   });
   const dailyXpBefore = dailyXp._sum.amount ?? 0;

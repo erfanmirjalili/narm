@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import { addDays, localDayStart } from "@/domain/local-day";
+import { addDays, APP_TIME_ZONE, localDayStart } from "@/domain/local-day";
 import {
   selectWeakLessons,
   WEAK_TOPIC_RULE,
@@ -81,8 +81,9 @@ export async function getWeakLessons(
 export async function getWeekActivity(
   userId: string,
   now: Date,
+  timeZone: string = APP_TIME_ZONE,
 ): Promise<WeekActivity> {
-  const start = addDays(localDayStart(now), -6);
+  const start = addDays(localDayStart(now, timeZone), -6);
 
   const rows = await prisma.streakDay.findMany({
     where: { userId, day: { gte: start } },
@@ -96,7 +97,7 @@ export async function getWeekActivity(
     correct: row.correctAnswers,
   }));
 
-  return buildWeekActivity(mapped, now);
+  return buildWeekActivity(mapped, now, timeZone);
 }
 
 export type AdaptiveSummary = {
@@ -108,10 +109,11 @@ export type AdaptiveSummary = {
 export async function getAdaptiveSummary(
   userId: string,
   now = new Date(),
+  timeZone: string = APP_TIME_ZONE,
 ): Promise<AdaptiveSummary> {
   const [weakTopics, week] = await Promise.all([
     getWeakLessons(userId, now),
-    getWeekActivity(userId, now),
+    getWeekActivity(userId, now, timeZone),
   ]);
 
   return { weakTopics, week };

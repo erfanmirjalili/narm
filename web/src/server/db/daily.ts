@@ -2,7 +2,12 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { DAILY_REWARDS, displayStreak, isDailyGoalReached } from "@/domain/gamification/daily";
 import { RULES } from "@/domain/gamification/rules";
-import { addDays, localDayStart } from "@/domain/local-day";
+import {
+  addDays,
+  APP_TIME_ZONE,
+  localDayStart,
+  zonedDayStart,
+} from "@/domain/local-day";
 
 export type DailyStatus = {
   /** Streak that is still alive today (0 when it was broken). */
@@ -26,8 +31,13 @@ export type DailyStatus = {
 export async function getDailyStatus(
   userId: string,
   now = new Date(),
+  timeZone: string = APP_TIME_ZONE,
 ): Promise<DailyStatus> {
-  const today = localDayStart(now);
+  const today = localDayStart(now, timeZone);
+  // `today` is a `@db.Date` marker; XP rows carry real instants, so the range
+  // must be the user's local midnight, not UTC midnight.
+  const dayStart = zonedDayStart(today, timeZone);
+  const dayEnd = zonedDayStart(addDays(today, 1), timeZone);
 
   const [user, day, xp] = await Promise.all([
     prisma.user.findUnique({
@@ -39,7 +49,7 @@ export async function getDailyStatus(
       select: { lessonsCompleted: true, totalAnswers: true, goalAwarded: true },
     }),
     prisma.xpEvent.aggregate({
-      where: { userId, createdAt: { gte: today, lt: addDays(today, 1) } },
+      where: { userId, createdAt: { gte: dayStart, lt: dayEnd } },
       _sum: { amount: true },
     }),
   ]);

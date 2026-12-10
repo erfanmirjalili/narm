@@ -8,11 +8,11 @@
  * See docs/sprint-3.md §3.3 and ADR-020.
  */
 
-import { addDays, localDayStart } from "@/domain/local-day";
+import { addDays, APP_TIME_ZONE, localDayStart } from "@/domain/local-day";
 
 /** One `StreakDay` row, already narrowed to the numbers the chart needs. */
 export type StreakDayRow = {
-  /** Local day start (UTC midnight of the Asia/Tehran calendar day). */
+  /** Local day start (UTC midnight of the calendar day in the viewer's zone). */
   day: Date;
   lessons: number;
   answers: number;
@@ -44,11 +44,19 @@ export type WeekActivity = {
 export function buildWeekActivity(
   rows: readonly StreakDayRow[],
   now: Date,
+  timeZone: string = APP_TIME_ZONE,
 ): WeekActivity {
-  const today = localDayStart(now);
+  const today = localDayStart(now, timeZone);
   const byDay = new Map<number, StreakDayRow>();
   for (const row of rows) {
-    byDay.set(localDayStart(row.day).getTime(), row);
+    // `StreakDay.day` is already a UTC-midnight calendar marker; normalise it
+    // by its UTC parts so a zone west of UTC cannot shift it a day back.
+    const marker = Date.UTC(
+      row.day.getUTCFullYear(),
+      row.day.getUTCMonth(),
+      row.day.getUTCDate(),
+    );
+    byDay.set(marker, row);
   }
 
   const days: WeekActivityDay[] = [];
