@@ -2,12 +2,8 @@ import "server-only";
 import type { QuestKind, QuestStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { addDays, localDayStart } from "@/domain/local-day";
-import {
-  planDailyQuests,
-  selectWeakLessons,
-  WEAK_TOPIC_RULE,
-  type AnswerHistoryRow,
-} from "@/domain/gamification/quests";
+import { planDailyQuests } from "@/domain/gamification/quests";
+import { getWeakLessons } from "@/server/db/adaptive";
 
 export type QuestCard = {
   code: string;
@@ -26,8 +22,6 @@ export type QuestBoard = {
   day: Date;
   quests: QuestCard[];
 };
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 async function loadQuestRows(userId: string, day: Date) {
   return prisma.quest.findMany({
@@ -49,37 +43,6 @@ async function loadQuestRows(userId: string, day: Date) {
   });
 }
 
-async function loadWeakLessons(userId: string, now: Date) {
-  const cutoff = new Date(now.getTime() - WEAK_TOPIC_RULE.windowDays * DAY_MS);
-
-  const attempts = await prisma.lessonAttempt.findMany({
-    where: {
-      userId,
-      completedAt: { not: null },
-      createdAt: { gte: cutoff },
-      lesson: { course: { published: true } },
-    },
-    select: {
-      createdAt: true,
-      lessonId: true,
-      lesson: { select: { title: true } },
-      answers: { select: { isCorrect: true } },
-    },
-    orderBy: { createdAt: "desc" },
-  });
-
-  const rows: AnswerHistoryRow[] = attempts.flatMap((attempt) =>
-    attempt.answers.map((answer) => ({
-      lessonId: attempt.lessonId,
-      lessonTitle: attempt.lesson.title,
-      isCorrect: answer.isCorrect,
-      answeredAt: attempt.createdAt,
-    })),
-  );
-
-  return selectWeakLessons(rows, now);
-}
-
 /**
  * Today's three quests, created lazily on first read.
  *
@@ -94,7 +57,7 @@ export async function getQuestBoard(
   let rows = await loadQuestRows(userId, day);
 
   if (rows.length === 0) {
-    const weakLessons = await loadWeakLessons(userId, now);
+    const weakLessons = await getWeakLessons(userId, now);
     const planned = planDailyQuests({ weakLessons });
 
     await prisma.quest.createMany({
