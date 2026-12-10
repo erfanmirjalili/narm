@@ -101,7 +101,7 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
       data: {
         slug: `attempt-test-${suffix}`,
         title: "Attempt test course",
-        published: true,
+        status: "PUBLISHED",
       },
       select: { id: true },
     });

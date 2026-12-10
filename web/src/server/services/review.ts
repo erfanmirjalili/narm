@@ -60,7 +60,7 @@ async function loadQuestions(questionIds: string[]): Promise<ReviewQuestionRecor
   const rows = await prisma.question.findMany({
     where: {
       id: { in: questionIds },
-      lesson: { course: { published: true } },
+      lesson: { course: { status: "PUBLISHED" } },
     },
     select: {
       id: true,

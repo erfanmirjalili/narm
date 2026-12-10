@@ -14,7 +14,7 @@ export async function enrollAction(formData: FormData): Promise<void> {
   }
 
   const course = await prisma.course.findFirst({
-    where: { id: courseId, published: true },
+    where: { id: courseId, status: "PUBLISHED" },
     select: { slug: true },
   });
 

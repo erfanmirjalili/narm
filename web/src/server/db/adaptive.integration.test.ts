@@ -74,7 +74,7 @@ describe.skipIf(!hasDatabase)("adaptive path (integration)", () => {
       data: {
         slug: `adaptive-test-${suffix}`,
         title: "Adaptive test course",
-        published: true,
+        status: "PUBLISHED",
       },
       select: { id: true },
     });

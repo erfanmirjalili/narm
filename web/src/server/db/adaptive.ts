@@ -34,7 +34,7 @@ export async function getWeakLessons(
       userId,
       completedAt: { not: null },
       createdAt: { gte: cutoff },
-      lesson: { course: { published: true } },
+      lesson: { course: { status: "PUBLISHED" } },
     },
     select: {
       createdAt: true,

@@ -48,7 +48,7 @@ export async function getReviewCandidateIds(
         userId,
         completedAt: { not: null },
         createdAt: { gte: reviewWindowStart(now) },
-        lesson: { course: { published: true } },
+        lesson: { course: { status: "PUBLISHED" } },
       },
     },
     orderBy: [{ attempt: { createdAt: "desc" } }, { question: { order: "asc" } }],

@@ -94,7 +94,7 @@ describe.skipIf(!hasDatabase)("review (integration)", () => {
       data: {
         slug: `review-test-${suffix}`,
         title: "Review test course",
-        published: true,
+        status: "PUBLISHED",
       },
       select: { id: true },
     });

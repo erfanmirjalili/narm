@@ -12,7 +12,7 @@ export type CourseSummary = {
 
 export async function listPublishedCourses(userId: string): Promise<CourseSummary[]> {
   const courses = await prisma.course.findMany({
-    where: { published: true },
+    where: { status: "PUBLISHED" },
     orderBy: { createdAt: "asc" },
     select: {
       slug: true,
@@ -26,7 +26,7 @@ export async function listPublishedCourses(userId: string): Promise<CourseSummar
     where: {
       userId,
       completedAt: { not: null },
-      lesson: { course: { published: true } },
+      lesson: { course: { status: "PUBLISHED" } },
     },
     distinct: ["lessonId"],
     select: { lessonId: true },
@@ -64,7 +64,7 @@ export async function getCourseDetail(
   userId: string,
 ): Promise<CourseDetail | null> {
   const course = await prisma.course.findFirst({
-    where: { slug, published: true },
+    where: { slug, status: "PUBLISHED" },
     select: {
       id: true,
       slug: true,
@@ -154,7 +154,7 @@ export async function getLessonForLearner(
   const lesson = await prisma.lesson.findFirst({
     where: {
       slug: lessonSlug,
-      course: { slug: courseSlug, published: true },
+      course: { slug: courseSlug, status: "PUBLISHED" },
     },
     select: {
       id: true,

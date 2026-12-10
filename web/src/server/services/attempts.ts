@@ -83,7 +83,7 @@ async function loadLesson(
   requestedVariant: number,
 ): Promise<LessonWithKey> {
   const lesson = await prisma.lesson.findFirst({
-    where: { id: lessonId, course: { published: true } },
+    where: { id: lessonId, course: { status: "PUBLISHED" } },
     select: {
       id: true,
       courseId: true,

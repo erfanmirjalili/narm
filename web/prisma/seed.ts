@@ -1,6 +1,6 @@
 import "dotenv/config";
 import bcrypt from "bcryptjs";
-import { PrismaClient, Role } from "@prisma/client";
+import { PrismaClient, Role, CourseStatus } from "@prisma/client";
 import { BADGE_DEFINITIONS } from "../src/domain/gamification/badges";
 import { course, placementQuestions } from "./seed-data";
 
@@ -27,13 +27,13 @@ async function main() {
     update: {
       title: course.title,
       description: course.description,
-      published: course.published,
+      status: CourseStatus.PUBLISHED,
     },
     create: {
       slug: course.slug,
       title: course.title,
       description: course.description,
-      published: course.published,
+      status: CourseStatus.PUBLISHED,
     },
   });
 

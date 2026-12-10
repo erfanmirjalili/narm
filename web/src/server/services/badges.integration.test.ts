@@ -102,7 +102,7 @@ describe.skipIf(!hasDatabase)("badges (integration)", () => {
       data: {
         slug: `badge-test-${suffix}`,
         title: "Badge test course",
-        published: true,
+        status: "PUBLISHED",
       },
       select: { id: true },
     });

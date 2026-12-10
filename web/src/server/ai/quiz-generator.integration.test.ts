@@ -35,7 +35,7 @@ describe.skipIf(!hasDatabase)("AI quiz generator (integration)", () => {
       data: {
         slug: `ai-course-${suffix}`,
         title: "AI test course",
-        published: true,
+        status: "PUBLISHED",
       },
       select: { id: true },
     });

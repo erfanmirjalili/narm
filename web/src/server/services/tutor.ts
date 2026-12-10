@@ -42,7 +42,7 @@ type LoadedQuestion = {
 
 async function loadQuestion(questionId: string): Promise<LoadedQuestion> {
   const question = await prisma.question.findFirst({
-    where: { id: questionId, lesson: { course: { published: true } } },
+    where: { id: questionId, lesson: { course: { status: "PUBLISHED" } } },
     select: {
       id: true,
       prompt: true,

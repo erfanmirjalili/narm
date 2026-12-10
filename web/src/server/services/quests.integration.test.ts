@@ -87,7 +87,7 @@ describe.skipIf(!hasDatabase)("quests (integration)", () => {
       data: {
         slug: `quest-test-${suffix}`,
         title: "Quest test course",
-        published: true,
+        status: "PUBLISHED",
       },
       select: { id: true },
     });

@@ -60,7 +60,7 @@ describe.skipIf(!hasDatabase)("tutor service (integration)", () => {
       data: {
         slug: `tutor-course-${suffix}`,
         title: "Tutor test course",
-        published: true,
+        status: "PUBLISHED",
       },
       select: { id: true },
     });
@@ -100,7 +100,7 @@ describe.skipIf(!hasDatabase)("tutor service (integration)", () => {
       data: {
         slug: `tutor-hidden-${suffix}`,
         title: "Hidden course",
-        published: false,
+        status: "DRAFT",
       },
       select: { id: true },
     });

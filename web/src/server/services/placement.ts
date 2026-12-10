@@ -149,7 +149,7 @@ export async function completePlacement(userId: string): Promise<PlacementView> 
       },
     }),
     prisma.course.findFirst({
-      where: { published: true },
+      where: { status: "PUBLISHED" },
       orderBy: { createdAt: "asc" },
       select: {
         lessons: { orderBy: { order: "asc" }, select: { id: true } },

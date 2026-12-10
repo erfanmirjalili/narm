@@ -53,6 +53,9 @@ model User {
   reviewSessions  ReviewSession[]
   badges          UserBadge[]
   quests          Quest[]
+  authoredCourses Course[]   @relation("CourseAuthor")
+  reviewedCourses Course[]   @relation("CourseReviewer")
+  auditLogs       AuditLog[]
 }
 
 /// A data-driven achievement definition. `criteria` is a small JSON document
@@ -165,17 +168,35 @@ model StreakDay {
   @@unique([userId, day])
 }
 
+enum CourseStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  UNPUBLISHED
+  REJECTED
+}
+
 model Course {
   id          String   @id @default(cuid())
   slug        String   @unique
   title       String
   description String?
-  published   Boolean  @default(false)
+  /// Source of truth for learner visibility and the authoring workflow.
+  status      CourseStatus @default(DRAFT)
+  authorId    String?
+  reviewNote  String?
+  reviewedById String?
+  reviewedAt  DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  author      User?  @relation("CourseAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  reviewedBy  User?  @relation("CourseReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   lessons     Lesson[]
   enrollments Enrollment[]
+
+  @@index([status])
+  @@index([authorId])
 }
 
 model Lesson {
@@ -418,4 +439,30 @@ model AiResponseCache {
 
   @@index([feature])
   @@index([createdAt])
+}
+
+enum AuditAction {
+  COURSE_CREATED
+  COURSE_UPDATED
+  COURSE_SUBMITTED
+  COURSE_APPROVED
+  COURSE_REJECTED
+  COURSE_UNPUBLISHED
+  AI_DRAFT_CREATED
+}
+
+/// Immutable trail of teacher/admin actions. `meta` must never hold secrets.
+model AuditLog {
+  id         String      @id @default(cuid())
+  actorId    String
+  action     AuditAction
+  targetType String
+  targetId   String
+  meta       Json?
+  createdAt  DateTime    @default(now())
+
+  actor User @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId])
 }

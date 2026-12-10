@@ -190,7 +190,7 @@ export async function generateQuizForLesson(
   } = {},
 ): Promise<GenerateQuizResult> {
   const lesson = await prisma.lesson.findFirst({
-    where: { slug: lessonSlug, course: { published: true } },
+    where: { slug: lessonSlug, course: { status: "PUBLISHED" } },
     orderBy: { order: "asc" },
     select: { slug: true, title: true, content: true },
   });

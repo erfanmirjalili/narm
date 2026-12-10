@@ -43,7 +43,7 @@ export const course = {
   title: "مبانی طراحی سیستم",
   description:
     "از مقیاس‌پذیری و Load Balancing تا Caching و صف‌ها — با درس‌های کوتاه، کوییز و تمرین.",
-  published: true,
+  status: "PUBLISHED",
   lessons: [
     {
       slug: "scalability",
