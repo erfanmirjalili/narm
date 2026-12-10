@@ -130,6 +130,20 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
             >
               دستاوردها
             </Link>
+            <Link
+              href="/friends"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
+            >
+              دوستان
+            </Link>
+            <Link
+              href="/leaderboard"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
+            >
+              لیدربورد هفتگی
+            </Link>
             {user.role === "TEACHER" || user.role === "ADMIN" ? (
               <Link
                 href="/teacher/courses"
