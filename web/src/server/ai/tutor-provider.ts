@@ -10,8 +10,8 @@ import {
  *
  * `server-only` keeps configuration and any API key off the client bundle.
  * The default is a deterministic mock; a real OpenAI-compatible adapter ships
- * but is only used when `LLM_PROVIDER=openai` and `LLM_API_KEY` is set. CI and
- * the default demo never leave the process.
+ * but is only used when `TUTOR_PROVIDER=openai` and `LLM_API_KEY` is set. CI
+ * and the default demo never leave the process.
  */
 export type TutorProvider = {
   readonly name: string;
@@ -20,7 +20,8 @@ export type TutorProvider = {
 };
 
 export type TutorEnvironment = {
-  LLM_PROVIDER?: string;
+  /** Per-feature switch. Unset means the deterministic mock. */
+  TUTOR_PROVIDER?: string;
   LLM_MODEL?: string;
   LLM_API_KEY?: string;
   LLM_BASE_URL?: string;
@@ -143,7 +144,7 @@ export function createOpenAiTutorProvider(options: {
 export function getTutorProvider(
   env: TutorEnvironment = process.env as TutorEnvironment,
 ): TutorProvider {
-  const requested = (env.LLM_PROVIDER ?? "mock").trim().toLowerCase();
+  const requested = (env.TUTOR_PROVIDER ?? "mock").trim().toLowerCase();
 
   if (requested === "" || requested === "mock") {
     return createMockTutorProvider(env.LLM_MODEL?.trim() || MOCK_TUTOR_MODEL);
@@ -153,7 +154,7 @@ export function getTutorProvider(
     const apiKey = env.LLM_API_KEY?.trim();
     if (!apiKey) {
       throw new Error(
-        "LLM_PROVIDER=openai requires LLM_API_KEY; set it on the server or use LLM_PROVIDER=mock.",
+        "TUTOR_PROVIDER=openai requires LLM_API_KEY; set it on the server or use TUTOR_PROVIDER=mock.",
       );
     }
     return createOpenAiTutorProvider({
@@ -164,6 +165,6 @@ export function getTutorProvider(
   }
 
   throw new Error(
-    `Unsupported LLM_PROVIDER "${requested}". Tutor supports mock and openai.`,
+    `Unsupported TUTOR_PROVIDER "${requested}". Tutor supports mock and openai.`,
   );
 }

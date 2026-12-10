@@ -120,7 +120,26 @@ npm run db:seed
 
 </details>
 
-### ۴) اجرا
+### ۴) فعال‌کردن اختیاری AI واقعی
+
+به‌صورت پیش‌فرض همهٔ قابلیت‌های AI با provider قطعی `mock` اجرا می‌شوند و به کلید
+نیازی نیست. اگر کلید OpenAI یا یک سرویس سازگار داری، فقط در `web/.env` (که
+gitignore شده) این‌ها را اضافه کن:
+
+```env
+TUTOR_PROVIDER="openai"
+FEEDBACK_PROVIDER="openai"
+LLM_API_KEY="sk-..."
+# اختیاری:
+LLM_MODEL="gpt-4o-mini"
+LLM_BASE_URL=""
+```
+
+`LLM_PROVIDER="mock"` را دست نزن؛ تولید کوییز زمان تألیف عمداً mock-only است.
+کلید را در کد، کلاینت یا مخزن commit نکن. تست‌ها، CI و دموی پیش‌فرض همیشه با
+`mock` اجرا می‌شوند.
+
+### ۵) اجرا
 
 ```powershell
 npm run dev

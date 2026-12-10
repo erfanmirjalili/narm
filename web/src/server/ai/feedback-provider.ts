@@ -22,7 +22,8 @@ export type ShortAnswerFeedbackProvider = {
 };
 
 export type FeedbackEnvironment = {
-  LLM_PROVIDER?: string;
+  /** Per-feature switch. Unset means the deterministic mock. */
+  FEEDBACK_PROVIDER?: string;
   LLM_MODEL?: string;
   LLM_API_KEY?: string;
   LLM_BASE_URL?: string;
@@ -117,7 +118,7 @@ export function createOpenAiShortAnswerFeedbackProvider(options: {
 export function getShortAnswerFeedbackProvider(
   env: FeedbackEnvironment = process.env as FeedbackEnvironment,
 ): ShortAnswerFeedbackProvider {
-  const requested = (env.LLM_PROVIDER ?? "mock").trim().toLowerCase();
+  const requested = (env.FEEDBACK_PROVIDER ?? "mock").trim().toLowerCase();
 
   if (requested === "" || requested === "mock") {
     return createMockShortAnswerFeedbackProvider(
@@ -129,7 +130,7 @@ export function getShortAnswerFeedbackProvider(
     const apiKey = env.LLM_API_KEY?.trim();
     if (!apiKey) {
       throw new Error(
-        "LLM_PROVIDER=openai requires LLM_API_KEY; set it on the server or use LLM_PROVIDER=mock.",
+        "FEEDBACK_PROVIDER=openai requires LLM_API_KEY; set it on the server or use FEEDBACK_PROVIDER=mock.",
       );
     }
     return createOpenAiShortAnswerFeedbackProvider({
@@ -140,6 +141,6 @@ export function getShortAnswerFeedbackProvider(
   }
 
   throw new Error(
-    `Unsupported LLM_PROVIDER "${requested}". Short-answer feedback supports mock and openai.`,
+    `Unsupported FEEDBACK_PROVIDER "${requested}". Short-answer feedback supports mock and openai.`,
   );
 }

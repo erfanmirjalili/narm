@@ -216,8 +216,10 @@ QuizForm (client)
   می‌سازد؛ در حالت راهنما `correctAnswerTexts=[]` و `storedExplanation=null` است.
   provider با timeout هشت‌ثانیه و حداکثر یک retry صدا زده می‌شود؛ خروجی نامعتبر
   یا ناامن و هر خطای provider به `buildFallback` می‌رسد و کش نمی‌شود.
-- `src/server/ai/tutor-provider.ts`: پیش‌فرض `mock` قطعی؛ آداپتور
-  سازگار با OpenAI فقط با `LLM_PROVIDER=openai` و `LLM_API_KEY` سرور.
+- `src/server/ai/tutor-provider.ts` و `feedback-provider.ts`: پیش‌فرض `mock`
+  قطعی؛ آداپتور سازگار با OpenAI فقط با `TUTOR_PROVIDER=openai` /
+  `FEEDBACK_PROVIDER=openai` و `LLM_API_KEY` سرور. تولید کوییز همچنان مستقل و
+  mock-only است.
 - `POST /api/tutor`: auth، Zod، سقف بدنهٔ ۱۶KB، rate limit هر کاربر (۲۰/دقیقه)
   و پاسخ `Cache-Control: no-store`. UI سه دکمهٔ حالت را زیر هر پاسخ کوییز نشان
   می‌دهد؛ پاسخ کامل پس از اعتبارسنجی رندر می‌شود (بدون streaming در Sprint 3).

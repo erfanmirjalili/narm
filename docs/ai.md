@@ -6,8 +6,9 @@
 > Sprint 2 تولید کوییز زمان تألیف را با provider **Mock** اضافه کرد. Sprint 3
 > سه سطح AI یادگیرنده/معلم را اضافه می‌کند: **Tutor سه‌حالته** (S3-D)،
 > **پیش‌نویس تألیف** (S3-E) و **بازخورد کیفی پاسخ کوتاه** (S3-G). پیش‌فرض
-> همچنان `LLM_PROVIDER=mock` است؛ CI و دموی پیش‌فرض بدون API key اجرا می‌شوند و
-> هیچ تستی به شبکه وابسته نیست.
+> همچنان `LLM_PROVIDER=mock` برای تولید کوییز است؛ Tutor و بازخورد به‌صورت
+> per-feature با `TUTOR_PROVIDER` / `FEEDBACK_PROVIDER` فعال می‌شوند. CI و دموی
+> پیش‌فرض بدون API key اجرا می‌شوند و هیچ تستی به شبکه وابسته نیست.
 
 برای هر قابلیت، پنج مورد ثبت شده است: **مسئله**، **قرارداد**، **اعتبارسنجی**،
 **نقشهٔ شکست** و **شاهد**.
@@ -24,10 +25,11 @@
 از `LLM_PROVIDER` (پیش‌فرض `mock`) و `LLM_MODEL` می‌خواند. فایل `server-only`
 است و فقط از کد سرور import می‌شود.
 
-**اعتبارسنجی:** مقدار ناشناخته (مثلاً `openai`) در Sprint 2 صریحاً
-`Unsupported LLM_PROVIDER` می‌دهد؛ provider خالی هم به `mock` برمی‌گردد.
-`LLM_API_KEY` فقط در `AiEnvironment` سرور تعریف شده و هیچ کامپوننت کلاینتی آن را
-نمی‌خواند.
+**اعتبارسنجی:** مقدار ناشناخته (مثلاً `openai`) برای تولید کوییز صریحاً
+`Unsupported LLM_PROVIDER` می‌دهد؛ provider خالی هم به `mock` برمی‌گردد. Tutor و
+بازخورد سوئیچ مستقل `TUTOR_PROVIDER` و `FEEDBACK_PROVIDER` دارند تا فعال‌کردن
+آداپتور واقعی، تولید کوییز زمان تألیف را نشکند. `LLM_API_KEY` فقط در
+`AiEnvironment` سرور تعریف شده و هیچ کامپوننت کلاینتی آن را نمی‌خواند.
 
 **نقشهٔ شکست:** اگر پرووایدر پیکربندی نشده باشد، `mock` استفاده می‌شود. اگر
 مقدار نامعتبر باشد، برنامه در اولین فراخوانی تألیف با پیام روشن متوقف می‌شود؛
@@ -120,8 +122,9 @@
   متن گزینهٔ درست را هم با همان `normalizeAnswer` نمره‌دهی مقایسه می‌کند.
 
 `src/server/ai/tutor-provider.ts` مرز `TutorProvider` با `server-only` است:
-پیش‌فرض `mock` قطعی؛ `openai`/`openai-compatible` فقط با `LLM_API_KEY` و
-`LLM_BASE_URL` اختیاری. `src/server/services/tutor.ts` context را از ردیف‌های
+پیش‌فرض `mock` قطعی؛ `openai`/`openai-compatible` فقط با
+`TUTOR_PROVIDER=openai` + `LLM_API_KEY` و `LLM_BASE_URL` اختیاری.
+`src/server/services/tutor.ts` context را از ردیف‌های
 قابل‌اعتماد سؤال/درس/سطح کاربر می‌سازد، provider را با timeout کوتاه و حداکثر
 یک retry صدا می‌زند، خروجی را اعتبارسنجی و در `AiResponseCache` کش می‌کند.
 
@@ -162,7 +165,8 @@ prompt، نشت پاسخ، fallback)، `src/server/services/tutor.integration.te
   از پاسخ پذیرفته‌شده + توضیح، متن قطعی و محدود می‌سازد.
 
 `src/server/ai/feedback-provider.ts` مرز `server-only` است: mock قطعی پیش‌فرض و
-آداپتور OpenAI-compatible فقط با `LLM_API_KEY`. `src/server/services/feedback.ts`
+آداپتور OpenAI-compatible فقط با `FEEDBACK_PROVIDER=openai` + `LLM_API_KEY`.
+`src/server/services/feedback.ts`
 provider را با timeout کوتاه و حداکثر یک retry صدا می‌زند، خروجی را اعتبارسنجی
 و در `AiResponseCache` با `feature=short_answer_feedback` کش می‌کند. کلید
 SHA-256 شامل سؤال، پاسخ‌های پذیرفته‌شده، پاسخ نرمال‌شده، درستی، سطح و

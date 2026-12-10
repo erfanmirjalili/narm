@@ -6,6 +6,11 @@ import {
   MOCK_MODEL_NAME,
   MOCK_PROVIDER_NAME,
 } from "./provider";
+import { getTutorProvider, MOCK_TUTOR_NAME } from "./tutor-provider";
+import {
+  getShortAnswerFeedbackProvider,
+  MOCK_FEEDBACK_NAME,
+} from "./feedback-provider";
 
 const input = {
   lessonSlug: "caching",
@@ -67,5 +72,47 @@ describe("mock provider output", () => {
     const second = await provider.generate(input);
 
     expect(second).toEqual(first);
+  });
+});
+
+describe("per-feature provider switches", () => {
+  it("keeps the tutor on mock unless TUTOR_PROVIDER opts in", () => {
+    const provider = getTutorProvider({
+      LLM_API_KEY: "test-key",
+    });
+
+    expect(provider.name).toBe(MOCK_TUTOR_NAME);
+  });
+
+  it("enables the tutor adapter when TUTOR_PROVIDER is set", () => {
+    const provider = getTutorProvider({
+      TUTOR_PROVIDER: "openai",
+      LLM_API_KEY: "test-key",
+    });
+
+    expect(provider.name).toBe("openai");
+  });
+
+  it("fails loudly when the tutor adapter has no key", () => {
+    expect(() => getTutorProvider({ TUTOR_PROVIDER: "openai" })).toThrow(
+      /LLM_API_KEY/,
+    );
+  });
+
+  it("keeps feedback on mock unless FEEDBACK_PROVIDER opts in", () => {
+    const provider = getShortAnswerFeedbackProvider({
+      LLM_API_KEY: "test-key",
+    });
+
+    expect(provider.name).toBe(MOCK_FEEDBACK_NAME);
+  });
+
+  it("enables the feedback adapter when FEEDBACK_PROVIDER is set", () => {
+    const provider = getShortAnswerFeedbackProvider({
+      FEEDBACK_PROVIDER: "openai",
+      LLM_API_KEY: "test-key",
+    });
+
+    expect(provider.name).toBe("openai");
   });
 });

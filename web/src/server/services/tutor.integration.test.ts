@@ -290,9 +290,9 @@ describe.skipIf(!hasDatabase)("tutor service (integration)", () => {
   });
 
   it("falls back when the provider configuration is invalid", async () => {
-    const previousProvider = process.env.LLM_PROVIDER;
+    const previousProvider = process.env.TUTOR_PROVIDER;
     const previousKey = process.env.LLM_API_KEY;
-    process.env.LLM_PROVIDER = "openai";
+    process.env.TUTOR_PROVIDER = "openai";
     delete process.env.LLM_API_KEY;
 
     try {
@@ -305,8 +305,8 @@ describe.skipIf(!hasDatabase)("tutor service (integration)", () => {
       expect(result.cached).toBe(false);
       expect(result.output.explanation).toContain(STORED_EXPLANATION);
     } finally {
-      if (previousProvider === undefined) delete process.env.LLM_PROVIDER;
-      else process.env.LLM_PROVIDER = previousProvider;
+      if (previousProvider === undefined) delete process.env.TUTOR_PROVIDER;
+      else process.env.TUTOR_PROVIDER = previousProvider;
 
       if (previousKey === undefined) delete process.env.LLM_API_KEY;
       else process.env.LLM_API_KEY = previousKey;
