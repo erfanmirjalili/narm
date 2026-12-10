@@ -148,6 +148,7 @@ erDiagram
 | `AiQuizGeneration` | کش خروجی معتبر کوییز تألیفی | `cacheKey` یکتا؛ index `(lessonSlug)`, `(createdAt)` |
 | `Badge` + `UserBadge` | تعریف و اعطای نشان (S3-A) | `code` یکتا؛ `(userId, badgeId)` یکتا؛ index `(userId, earnedAt)` |
 | `Quest` | کوئست روزانه + پیشرفت (S3-B) | `(userId, day, code)` یکتا؛ index `(userId, status)` |
+| `AiResponseCache` | کش پاسخ معتبر Tutor (S3-D) | `cacheKey` یکتا؛ index `(feature)`, `(createdAt)` |
 
 `PlacementResult.answers` یک JSON با شکل
 `[{ questionId, optionId | null }]` است؛ `optionId: null` یعنی سؤال رد شده و در
@@ -190,6 +191,9 @@ erDiagram
     `cacheKey` یکتاست و خطا/خروجی نامعتبر کش نمی‌شود.
 13. نشان هیچ `XpEvent` نمی‌نویسد؛ `(userId, badgeId)` یکتا است و اعطای تکراری
     بی‌صدا رد می‌شود (S3-A).
+14. `AiResponseCache` فقط خروجی معتبر و امن را نگه می‌دارد؛ خطای provider،
+    خروجی نامعتبر و پاسخ نشت‌دهندهٔ حالت راهنما کش نمی‌شوند و `cacheKey`
+    یکتاست (S3-D).
 
 ## ۶. استراتژی migration و seed
 
@@ -207,6 +211,9 @@ erDiagram
 
 - `passwordHash` هرگز در پاسخ API یا لاگ نمی‌آید.
 - `AiUsageLog` محتوای prompt/پاسخ را ذخیره نمی‌کند؛ فقط فراداده.
+- `AiResponseCache.input` فقط حالت، عنوان درس، متن سؤال، پاسخ خود یادگیرنده و
+  سطح است؛ ایمیل/نام/داده حساس در آن نیست و متن پاسخ درست در حالت راهنما
+  اصلاً در prompt قرار نمی‌گیرد.
 - `AuditLog.meta` نباید رمز یا کلید داشته باشد.
 - زمان‌ها UTC؛ محاسبهٔ «روز» با منطقهٔ زمانی ثابت `Asia/Tehran` انجام می‌شود.
 - حذف حساب کاربر: حذف آبشاری + پاک‌شدن cache لیدربورد.
@@ -220,7 +227,7 @@ erDiagram
 | تلاش‌های کاربر | `LessonAttempt(userId, lessonId)` |
 | XP هفته | `XpEvent(userId, createdAt)` |
 | مرور اخیر | `AttemptAnswer(attemptId)` + `LessonAttempt(userId, lessonId)` |
-| کش AI | `AiQuizGeneration(lessonSlug)`, `(createdAt)` |
+| کش AI | `AiQuizGeneration(lessonSlug)`, `(createdAt)`؛ `AiResponseCache(cacheKey)` + `(feature)` |
 | لیدربورد | `XpEvent(createdAt)` + فیلتر دوستان (پس از S3) |
 | صف تأیید محتوا | `Course(published)` + وضعیت (پس از S2) |
 
@@ -230,5 +237,5 @@ erDiagram
 |---|---|
 | ۱ | `Question.acceptedAnswers`؛ `LessonAttempt.idempotencyKey` + یکتایی؛ `XpEvent.sourceId` + یکتایی — migration `20261209000000_sprint1_attempt_idempotency` |
 | ۲ | `Question.variant` + `LessonAttempt.variant`؛ `StreakDay`؛ `PlacementQuestion/Option/Result`؛ `ReviewSession/Answer`؛ `AiQuizGeneration` — migrationهای `sprint2_*` |
-| ۳ | `Badge`, `UserBadge` — migration `20261209150000_sprint3_badges`؛ `Quest` — migration `20261209160000_sprint3_quests`؛ باقی‌مانده: `Friendship`, `AiUsageLog` |
+| ۳ | `Badge`, `UserBadge` — migration `20261209150000_sprint3_badges`؛ `Quest` — migration `20261209160000_sprint3_quests`؛ `AiResponseCache` — migration `20261209170000_sprint3_tutor_cache`؛ باقی‌مانده: `Friendship`, `AiUsageLog` |
 | ۴ | `Pet`, `PetReaction`, `UserSetting`, `AuditLog`, `Course.authorId/status` |

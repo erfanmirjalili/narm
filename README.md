@@ -7,7 +7,7 @@
 
 ---
 
-## وضعیت فعلی: Sprint 1 ✅ · Sprint 2 ✅ · Sprint 3 در حال اجرا (S3-A ✅)
+## وضعیت فعلی: Sprint 1 ✅ · Sprint 2 ✅ · Sprint 3 در حال اجرا (S3-A…S3-D ✅)
 
 - [x] ساختار مخزن و پوشه‌ها
 - [x] Next.js 16 + TypeScript + Tailwind CSS 4
@@ -27,6 +27,10 @@
 - [x] آزمون تعیین سطح تشخیصی ۸ سؤالی، قابل رد کردن/ادامه، فقط مشورتی
 - [x] مرور سبک اشتباه‌های اخیر با XP یک‌باره و بدون فارم
 - [x] گیت‌وی AI با Mock پیش‌فرض و تولید کوییز کش‌شده در زمان تألیف
+- [x] نشان‌های داده‌محور با اعطای idempotent و صفحهٔ `/achievements`
+- [x] کوئست روزانهٔ شخصی‌سازی‌شده با پاداش یک‌باره و انقضای پایان روز
+- [x] مسیر تطبیقی: موضوعات ضعیف، فعالیت ۷ روز و قدم بعدی مشورتی
+- [x] Tutor سه‌حالته با fallback، کش و محافظت prompt injection
 - [x] رابط کاربری بازطراحی‌شده با توکن‌های معنایی و انتخاب تم روشن/تاریک/سیستم
 - [x] منوی حساب با XP، سطح و خروج؛ ناوبری فعال و نوار پیشرفت مشترک
 - [x] حالت‌های loading / empty / error / not-found
@@ -273,7 +277,7 @@ Narm_project/
 - **دیتابیس:** PostgreSQL 17 (بومی)
 - **ORM:** Prisma 6
 - **UI:** فارسی RTL + Tailwind CSS 4
-- **AI:** provider-agnostic؛ Sprint 2 فقط Mock و تولید کوییز زمان تألیف
+- **AI:** provider-agnostic؛ Mock پیش‌فرض، تولید کوییز زمان تألیف و Tutor سه‌حالته
 - **پت:** کازمتیک، بدون مرگ، واکنش‌های از پیش‌نوشته (حالت A)
 - **محتوا:** System Design
 
@@ -282,12 +286,14 @@ Narm_project/
 ## قدم بعدی
 
 Sprint 2 کامل شد: چرخش نسخه، استریک/پاداش روزانه، تعیین سطح تشخیصی، مرور سبک،
-۱۰ درس و گیت‌وی Mock AI. Sprint 3 با نشان/دستاورد، کوئست روزانه و مربی AI
-ادامه می‌یابد. جزئیات Sprint 1 در [`docs/sprint-1.md`](./docs/sprint-1.md)،
-Sprint 2 در [`docs/sprint-2.md`](./docs/sprint-2.md)، قابلیت‌های AI در
+۱۰ درس و گیت‌وی Mock AI. Sprint 3 تا S3-D ادامه یافته است: نشان‌ها، کوئست
+روزانه، مسیر تطبیقی و Tutor سه‌حالته. جزئیات Sprint 1 در
+[`docs/sprint-1.md`](./docs/sprint-1.md)، Sprint 2 در
+[`docs/sprint-2.md`](./docs/sprint-2.md)، Sprint 3 در
+[`docs/sprint-3.md`](./docs/sprint-3.md)، قابلیت‌های AI در
 [`docs/ai.md`](./docs/ai.md) و معماری در
 [`docs/architecture.md`](./docs/architecture.md) است.
 
-> محدودیت آگاهانه: throttle ورود در حافظهٔ فرایند است و برای چند instance
-> کافی نیست؛ در استقرار واقعی باید به Redis منتقل شود. پرووایدر واقعی LLM،
-> timeout/retry و لاگ مصرف AI هم پیاده نشده‌اند.
+> محدودیت آگاهانه: throttle ورود/Tutor و rate limit در حافظهٔ فرایند است و برای
+> چند instance کافی نیست؛ در استقرار واقعی باید به Redis منتقل شود. لاگ
+> مصرف/بودجهٔ AI و streaming پاسخ Tutor هنوز پیاده نشده‌اند.
