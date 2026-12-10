@@ -33,6 +33,17 @@ export function localDayStart(date: Date, timeZone: string = APP_TIME_ZONE): Dat
   return new Date(Date.UTC(year, month - 1, day));
 }
 
+/** Wall-clock hour (0–23) in the target timezone. */
+export function localHour(date: Date, timeZone: string = APP_TIME_ZONE): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    hour: "2-digit",
+  }).formatToParts(date);
+  const hour = parts.find((part) => part.type === "hour")?.value ?? "0";
+  return Number(hour);
+}
+
 /** Adds whole days to a UTC-midnight day. */
 export function addDays(day: Date, days: number): Date {
   return new Date(day.getTime() + days * MS_PER_DAY);

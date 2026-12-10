@@ -2,6 +2,10 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { PrismaClient, Role, CourseStatus } from "@prisma/client";
 import { BADGE_DEFINITIONS } from "../src/domain/gamification/badges";
+import {
+  PET_REACTION_CODES,
+  PET_REACTION_SEED,
+} from "../src/domain/pet-reactions";
 import { course, placementQuestions } from "./seed-data";
 
 const prisma = new PrismaClient();
@@ -219,6 +223,26 @@ async function main() {
     });
   }
   console.log(`  - ${BADGE_DEFINITIONS.length} badges ready`);
+
+  // Pet reactions are seeded data, upserted by a stable code. Two variants per
+  // species × stage × event let the deterministic picker avoid a repeat.
+  for (const reaction of PET_REACTION_SEED) {
+    await prisma.petReaction.upsert({
+      where: { code: reaction.code },
+      update: {
+        species: reaction.species,
+        stage: reaction.stage,
+        event: reaction.event,
+        text: reaction.text,
+        weight: reaction.weight,
+      },
+      create: reaction,
+    });
+  }
+  await prisma.petReaction.deleteMany({
+    where: { code: { notIn: PET_REACTION_CODES } },
+  });
+  console.log(`  - ${PET_REACTION_SEED.length} pet reactions ready`);
 
   // Demo accounts — development and E2E only. Never use these passwords in
   // production; the README lists them and says so explicitly.

@@ -70,6 +70,7 @@ model User {
   receivedFriendRequests Friendship[] @relation("FriendshipAddressee")
   aiUsageLogs            AiUsageLog[]
   settings               UserSetting?
+  pet                    Pet?
 }
 
 /// Learner-controlled preferences (S4-C). One row per user; it never affects
@@ -90,6 +91,63 @@ model UserSetting {
   updatedAt DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum PetSpecies {
+  DOG
+  CAT
+  CRAB
+}
+
+enum PetStage {
+  BABY
+  SMALL
+  TEEN
+  ADULT
+  MASTER
+}
+
+enum PetEvent {
+  GREETING
+  CARE
+  LESSON_COMPLETED
+  QUEST_COMPLETED
+}
+
+/// Cosmetic companion (S4-D). Care score and stage are **derived** from learning
+/// facts plus a capped interaction bonus; this row stores only the chosen
+/// species and bubble cooldown state. It never affects XP, access or scoring.
+model Pet {
+  id     String @id @default(cuid())
+  userId String @unique
+
+  species PetSpecies @default(DOG)
+  /// Added by pet/feed interactions, capped in the domain layer.
+  careBonus Int @default(0)
+  /// Last time a speech bubble was actually shown, for the 10-minute rule.
+  lastBubbleAt     DateTime?
+  lastReactionCode String?
+  /// Last care interaction, for the short anti-spam cooldown.
+  lastInteractionAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Seeded, pre-written reaction text. `weight` biases the deterministic pick;
+/// there is no AI generation and no user-authored content.
+model PetReaction {
+  id      String     @id @default(cuid())
+  code    String     @unique
+  species PetSpecies
+  stage   PetStage
+  event   PetEvent
+  text    String
+  weight  Int        @default(1)
+
+  @@index([species, stage, event, weight])
 }
 
 /// A data-driven achievement definition. `criteria` is a small JSON document
