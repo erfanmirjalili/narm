@@ -38,7 +38,9 @@ erDiagram
     string slug UK
     string title
     string description
-    bool published
+    enum status "DRAFT|PENDING_REVIEW|PUBLISHED|UNPUBLISHED|REJECTED"
+    string authorId FK "nullable, owner teacher"
+    string reviewNote "nullable"
     datetime createdAt
     datetime updatedAt
   }
@@ -115,7 +117,7 @@ erDiagram
 | جدول | نقش | قیدهای مهم |
 |---|---|---|
 | `User` | هویت، نقش، XP/سطح کش‌شده | `email` یکتا؛ `role` پیش‌فرض LEARNER |
-| `Course` | دورهٔ یادگیری | `slug` یکتا؛ `published` دروازهٔ نمایش |
+| `Course` | دورهٔ یادگیری | `slug` یکتا؛ `status` تنها دروازهٔ نمایش؛ `authorId` مالک محتوا |
 | `Lesson` | درس | یکتا `(courseId, slug)`؛ index روی `(courseId, order)` |
 | `Question` | سؤال | `type` سه‌حالته؛ `acceptedAnswers` برای پاسخ کوتاه؛ index `(lessonId, order)` |
 | `Option` | گزینه | `isCorrect` فقط سمت سرور خوانده می‌شود |
@@ -149,6 +151,8 @@ erDiagram
 | `Badge` + `UserBadge` | تعریف و اعطای نشان (S3-A) | `code` یکتا؛ `(userId, badgeId)` یکتا؛ index `(userId, earnedAt)` |
 | `Quest` | کوئست روزانه + پیشرفت (S3-B) | `(userId, day, code)` یکتا؛ index `(userId, status)` |
 | `AiResponseCache` | کش پاسخ معتبر Tutor (S3-D) | `cacheKey` یکتا؛ index `(feature)`, `(createdAt)` |
+| `AuditLog` | ردپای تغییرناپذیر اقدامات تألیف/moderation (S3-E) | index `(actorId, createdAt)`, `(targetType, targetId)`؛ `actorId` FK آبشاری |
+| `Course.status/authorId/reviewNote/reviewedBy` | گردش تألیف و بازبینی (S3-E) | index `(status)`, `(authorId)`؛ وضعیت پیش‌فرض `DRAFT` |
 
 `PlacementResult.answers` یک JSON با شکل
 `[{ questionId, optionId | null }]` است؛ `optionId: null` یعنی سؤال رد شده و در
@@ -158,11 +162,10 @@ erDiagram
 
 | جدول | اسپرینت | نقش | قید یکتا / کلید |
 |---|---|---|---|
-| `Friendship` | ۳ | دوستی دوطرفه | `(requesterId, addresseeId)` |
+| `Friendship` | ۳ | دوستی دوطرفه | `pairKey` یکتا از دو userId مرتب‌شده |
 | `AiUsageLog` | ۴ | مصرف/هزینهٔ AI | index `(feature, createdAt)` |
 | `Pet` | ۴ | وضعیت پت | `userId` یکتا |
 | `PetReaction` | ۴ | قالب واکنش‌ها | `(species, stage, event, weight)` |
-| `AuditLog` | ۴ | حسابرسی اقدامات ادمین | index `(actorId, createdAt)` |
 | `UserSetting` | ۴ | صدا، سکوت، منطقهٔ زمانی | `userId` یکتا |
 
 > `User` در Sprint 2 فیلدهای `currentStreak`, `longestStreak`, `lastActiveDay`
@@ -179,7 +182,9 @@ erDiagram
 4. `LessonAttempt.maxScore` برابر مجموع وزن سؤال‌های آن درس در لحظهٔ تلاش.
 5. `Quest` پس از `expiresAt` قابل تکمیل نیست (بررسی سمت سرور).
 6. حذف `User` → حذف آبشاری داده‌های وابسته (Cascade در schema).
-7. `Course.published = false` → هیچ مسیر یادگیرنده آن را برنمی‌گرداند.
+7. `Course.status != PUBLISHED` → هیچ مسیر یادگیرنده آن را برنمی‌گرداند؛ فقط
+   `PUBLISHED` در فهرست/جزئیات/کوییز/Tutor/مرور دیده می‌شود. `DRAFT`/`REJECTED`
+   فقط برای نویسنده یا ادمین قابل خواندن است.
 8. یک `(userId, idempotencyKey)` فقط یک `LessonAttempt` می‌سازد؛ ارسال دوباره همان
    نتیجه را برمی‌گرداند و XP جدید نمی‌دهد.
 9. یک `(userId, reason, sourceId)` فقط یک `XpEvent` می‌سازد؛ هر منبع پاداش حداکثر یک بار.
@@ -194,6 +199,10 @@ erDiagram
 14. `AiResponseCache` فقط خروجی معتبر و امن را نگه می‌دارد؛ خطای provider،
     خروجی نامعتبر و پاسخ نشت‌دهندهٔ حالت راهنما کش نمی‌شوند و `cacheKey`
     یکتاست (S3-D).
+15. هر گذار `Course.status` فقط از جدول مجاز و در یک تراکنش با یک `AuditLog`
+    انجام می‌شود؛ ویرایش محتوا فقط در `DRAFT`/`REJECTED` (S3-E).
+16. `AuditLog` هرگز حذف/ویرایش نمی‌شود؛ `meta` فقط فرادادهٔ غیرحساس دارد و حذف
+    نویسنده/ادمین ردیف‌های audit را حذف نمی‌کند (بجز Cascade کاربر actor).
 
 ## ۶. استراتژی migration و seed
 
@@ -229,7 +238,7 @@ erDiagram
 | مرور اخیر | `AttemptAnswer(attemptId)` + `LessonAttempt(userId, lessonId)` |
 | کش AI | `AiQuizGeneration(lessonSlug)`, `(createdAt)`؛ `AiResponseCache(cacheKey)` + `(feature)` |
 | لیدربورد | `XpEvent(createdAt)` + فیلتر دوستان (پس از S3) |
-| صف تأیید محتوا | `Course(published)` + وضعیت (پس از S2) |
+| صف تأیید محتوا | `Course(status)` + `Course(authorId)` |
 
 ## ۹. نقشهٔ مهاجرت از فاز ۰
 
@@ -237,5 +246,5 @@ erDiagram
 |---|---|
 | ۱ | `Question.acceptedAnswers`؛ `LessonAttempt.idempotencyKey` + یکتایی؛ `XpEvent.sourceId` + یکتایی — migration `20261209000000_sprint1_attempt_idempotency` |
 | ۲ | `Question.variant` + `LessonAttempt.variant`؛ `StreakDay`؛ `PlacementQuestion/Option/Result`؛ `ReviewSession/Answer`؛ `AiQuizGeneration` — migrationهای `sprint2_*` |
-| ۳ | `Badge`, `UserBadge` — migration `20261209150000_sprint3_badges`؛ `Quest` — migration `20261209160000_sprint3_quests`؛ `AiResponseCache` — migration `20261209170000_sprint3_tutor_cache`؛ باقی‌مانده: `Friendship`, `AiUsageLog` |
-| ۴ | `Pet`, `PetReaction`, `UserSetting`, `AuditLog`, `Course.authorId/status` |
+| ۳ | `Badge`, `UserBadge` — migration `20261209150000_sprint3_badges`؛ `Quest` — migration `20261209160000_sprint3_quests`؛ `AiResponseCache` — migration `20261209170000_sprint3_tutor_cache`؛ `Course.status/authorId/review*` + `AuditLog` — migration `20261209180000_sprint3_authoring` (backfill `published=true` → `PUBLISHED`، سپس حذف `published`)؛ باقی‌مانده: `Friendship`, `AiUsageLog` |
+| ۴ | `Pet`, `PetReaction`, `UserSetting` |

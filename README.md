@@ -7,7 +7,7 @@
 
 ---
 
-## وضعیت فعلی: Sprint 1 ✅ · Sprint 2 ✅ · Sprint 3 در حال اجرا (S3-A…S3-D ✅)
+## وضعیت فعلی: Sprint 1 ✅ · Sprint 2 ✅ · Sprint 3 در حال اجرا (S3-A…S3-E ✅)
 
 - [x] ساختار مخزن و پوشه‌ها
 - [x] Next.js 16 + TypeScript + Tailwind CSS 4
@@ -38,6 +38,7 @@
 - [x] CI با GitHub Actions + سرویس PostgreSQL + اجرای E2E
 - [x] تأیید سلامت: `/api/health` → `200 / database: up`
 - [x] نشان‌های داده‌محور با اعطای خودکار idempotent و صفحهٔ `/achievements` (S3-A)
+- [x] تألیف معلم و moderation: پیش‌نویس → بازبینی → انتشار، پیش‌نویس AI و `AuditLog` (S3-E)
 
 ---
 
@@ -137,6 +138,10 @@ npm run dev
 | مدیر | `admin@narm.dev` |
 
 > این رمزها فقط برای دمو و E2E هستند. در محیط واقعی باید حذف/تغییر کنند.
+>
+> **مسیر تألیف:** با `teacher@narm.dev` به «پنل معلم» برو؛ پیش‌نویس بساز، درس و
+> سؤال اضافه کن و «ارسال برای بازبینی» بزن. با `admin@narm.dev` در «صف بازبینی»
+> تأیید/رد کن. دوره فقط بعد از تأیید برای یادگیرنده دیده می‌شود.
 
 ### ریست پیشرفت (فقط توسعه)
 
@@ -278,6 +283,7 @@ Narm_project/
 - **ORM:** Prisma 6
 - **UI:** فارسی RTL + Tailwind CSS 4
 - **AI:** provider-agnostic؛ Mock پیش‌فرض، تولید کوییز زمان تألیف و Tutor سه‌حالته
+- **تألیف:** گردش `Course.status` + `AuditLog`؛ پیش‌نویس AI فقط با تأیید معلم ذخیره می‌شود
 - **پت:** کازمتیک، بدون مرگ، واکنش‌های از پیش‌نوشته (حالت A)
 - **محتوا:** System Design
 
@@ -286,8 +292,9 @@ Narm_project/
 ## قدم بعدی
 
 Sprint 2 کامل شد: چرخش نسخه، استریک/پاداش روزانه، تعیین سطح تشخیصی، مرور سبک،
-۱۰ درس و گیت‌وی Mock AI. Sprint 3 تا S3-D ادامه یافته است: نشان‌ها، کوئست
-روزانه، مسیر تطبیقی و Tutor سه‌حالته. جزئیات Sprint 1 در
+۱۰ درس و گیت‌وی Mock AI. Sprint 3 تا S3-E ادامه یافته است: نشان‌ها، کوئست
+روزانه، مسیر تطبیقی، Tutor سه‌حالته و گردش تألیف/moderation با `AuditLog`.
+جزئیات Sprint 1 در
 [`docs/sprint-1.md`](./docs/sprint-1.md)، Sprint 2 در
 [`docs/sprint-2.md`](./docs/sprint-2.md)، Sprint 3 در
 [`docs/sprint-3.md`](./docs/sprint-3.md)، قابلیت‌های AI در
