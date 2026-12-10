@@ -270,6 +270,26 @@ QuizForm (client)
 - رتبه فقط از `XpEvent` هفتهٔ جاری است؛ `User.xp` (کل تاریخچه) هرگز منبع رتبه
   نیست و snapshot هفتگی در Sprint 3 ذخیره نمی‌شود.
 
+## ۹٫۳ بازخورد کیفی پاسخ کوتاه
+
+- `src/domain/ai/feedback-contract.ts`: خروجی Zod فقط `comment` و `nextStep`؛
+  فیلد نمره وجود ندارد چون نمره سمت سرور قطعی است. `buildShortAnswerFeedbackPrompt`
+  قواعد را اول و متن یادگیرنده را داخل `[DATA]` می‌گذارد و
+  `buildShortAnswerFallback` متن امن قطعی می‌سازد.
+- `src/server/ai/feedback-provider.ts`: مرز `ShortAnswerFeedbackProvider` با
+  `server-only`؛ mock قطعی و آداپتور سازگار با OpenAI فقط با `LLM_API_KEY`.
+- `src/server/services/feedback.ts`: کش `AiResponseCache` با
+  `feature=short_answer_feedback` و کلید SHA-256 از سؤال، پاسخ‌های پذیرفته‌شده،
+  پاسخ نرمال‌شده، درستی و provider/model؛ timeout کوتاه + یک retry؛ فقط خروجی
+  معتبر کش می‌شود و هر خطا/خروجی نامعتبر به fallback می‌رسد. این سرویس هرگز
+  خطای provider را به لایهٔ attempt پرتاب نمی‌کند.
+- `src/server/services/attempts.ts`: ابتدا تراکنش نمره/XP/کوئست/نشان کامل
+  می‌شود، بعد برای هر `SHORT_TEXT` بازخورد تولید و در `AttemptAnswer.feedback`
+  ذخیره می‌شود؛ replay همان مقدار ذخیره‌شده را برمی‌گرداند. خطای ذخیرهٔ بازخورد
+  فقط persistence را از دست می‌دهد، نه پاسخ این درخواست.
+- `src/components/quiz-form.tsx`: بازخورد را با `data-testid="short-answer-feedback"`
+  زیر توضیح همان سؤال نشان می‌دهد؛ برای سؤالات گزینه‌ای چیزی رندر نمی‌شود.
+
 ## ۱۰. مرزهای Sprint 1–3
 
 داخل تا اینجا: احراز هویت، دوره/درس، کوییز سه‌نوعی و چرخشی، XP/سطح، پاداش
@@ -280,9 +300,10 @@ attempt، `/achievements` و نوار نشان داشبورد)، **S3-B: کوئ�
 lazy، پاداش یک‌باره زیر سقف روزانه)، **S3-C: مسیر تطبیقی** (موضوعات ضعیف،
 فعالیت ۷ روز، قدم بعدی مشورتی)، **S3-D: Tutor سه‌حالته** با fallback، کش و
 محافظت prompt injection، **S3-E: تألیف/بازبینی** (پیش‌نویس معلم، تأیید ادمین،
-`AuditLog` و حذف `Course.published` به‌نفع `status`)، و **S3-F: دوستان/لیدربورد**
-(زوج متقارن با `pairKey` یکتا، XP هفتهٔ تهران از `XpEvent`).
+`AuditLog` و حذف `Course.published` به‌نفع `status`)، **S3-F: دوستان/لیدربورد**
+(زوج متقارن با `pairKey` یکتا، XP هفتهٔ تهران از `XpEvent`)، و **S3-G: بازخورد
+پاسخ کوتاه** (نمرهٔ قطعی دست‌نخورده، `AttemptAnswer.feedback`، fallback امن).
 
-خارج: تعامل پت، بازخورد نوشتاری AI، تولید زندهٔ کوییز برای
+خارج: تعامل پت، تولید زندهٔ کوییز برای
 یادگیرنده، streaming Tutor، لاگ مصرف AI و پرووایدر LLM واقعی فعال در محیط
 پیش‌فرض.

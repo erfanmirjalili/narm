@@ -4,7 +4,8 @@
 > [`architecture.md`](./architecture.md) (بخش ۹).
 >
 > Sprint 2 تولید کوییز زمان تألیف را با provider **Mock** اضافه کرد. Sprint 3
-> (S3-D) اولین سطح AI یادگیرنده را اضافه می‌کند: **Tutor سه‌حالته**. پیش‌فرض
+> سه سطح AI یادگیرنده/معلم را اضافه می‌کند: **Tutor سه‌حالته** (S3-D)،
+> **پیش‌نویس تألیف** (S3-E) و **بازخورد کیفی پاسخ کوتاه** (S3-G). پیش‌فرض
 > همچنان `LLM_PROVIDER=mock` است؛ CI و دموی پیش‌فرض بدون API key اجرا می‌شوند و
 > هیچ تستی به شبکه وابسته نیست.
 
@@ -141,19 +142,58 @@ prompt، نشت پاسخ، fallback)، `src/server/services/tutor.integration.te
 سؤال دورهٔ منتشرنشده)، `e2e/tutor.spec.ts` (سه حالت + جملهٔ تزریق).
 
 **Sprint 3 نمی‌کند:** streaming پاسخ، دور دوم «بیشتر توضیح بده»، لاگ
-مصرف/بودجه (`AiUsageLog`، FR-30) و بازخورد نوشتاری پاسخ کوتاه (S3-G).
+مصرف/بودجه (`AiUsageLog`، FR-30). بازخورد نوشتاری در بخش ۵ آمده است.
 
 ---
 
-## ۵. چیزهایی که AI **نیست**
+## ۵. بازخورد کیفی پاسخ کوتاه (FR-13)
+
+**مسئله:** پاسخ کوتاه امروز فقط «درست/نادرست» می‌گوید و توضیح ذخیره‌شده ممکن
+است برای یادگیرنده کافی نباشد؛ اما بازخورد کیفی نباید نمره‌دهی قطعی را تغییر
+بدهد یا با قطع provider، تلاش را خراب کند.
+
+**قرارداد:** `src/domain/ai/feedback-contract.ts`:
+
+- خروجی Zod دقیقاً `comment` (≤۱۲۰۰) و `nextStep` (≤۳۰۰)؛ فیلد نمره، درستی یا
+  کلید اضافه پذیرفته نمی‌شود.
+- `buildShortAnswerFeedbackPrompt` قواعد ثابت (از جمله «نمره را تغییر نده») را
+  اول می‌گذارد و متن یادگیرنده را داخل `[DATA]` بعد از `### END RULES` می‌آورد.
+- `buildShortAnswerFallback` برای پاسخ درست از توضیح ذخیره‌شده و برای پاسخ غلط
+  از پاسخ پذیرفته‌شده + توضیح، متن قطعی و محدود می‌سازد.
+
+`src/server/ai/feedback-provider.ts` مرز `server-only` است: mock قطعی پیش‌فرض و
+آداپتور OpenAI-compatible فقط با `LLM_API_KEY`. `src/server/services/feedback.ts`
+provider را با timeout کوتاه و حداکثر یک retry صدا می‌زند، خروجی را اعتبارسنجی
+و در `AiResponseCache` با `feature=short_answer_feedback` کش می‌کند. کلید
+SHA-256 شامل سؤال، پاسخ‌های پذیرفته‌شده، پاسخ نرمال‌شده، درستی، سطح و
+provider/model است؛ ایمیل یا هویت کاربر در آن نیست.
+
+**اعتبارسنجی:** خروجی provider پیش از استفاده با Zod پارس می‌شود. `attempts.ts`
+ابتدا `LessonAttempt`/`AttemptAnswer`/XP/کوئست/نشان را commit می‌کند و بعد
+بازخورد را تولید و در `AttemptAnswer.feedback` می‌نویسد. نمره و XP فقط از
+`scoreAttempt` می‌آیند و هیچ فیلدی از مدل آن‌ها را تغییر نمی‌دهد.
+
+**نقشهٔ شکست:** timeout/خطای provider/خروجی نامعتبر → `buildShortAnswerFallback`
+با `source: "fallback"` و **بدون کش**؛ تلاش و XP دست‌نخورده‌اند. خطای ذخیرهٔ
+بازخورد فقط persistence را از دست می‌دهد و پاسخ همان درخواست همچنان متن را
+نمایش می‌دهد. replay همان `feedback` ذخیره‌شده را برمی‌گرداند.
+
+**شاهد:** `src/domain/ai/feedback-contract.test.ts` (قرارداد، بلوک داده، تزریق
+prompt، fallback)، `src/server/services/feedback.integration.test.ts` (کش،
+خروجی بد/خطا/timeout بدون کش)،
+`src/server/services/attempts.feedback.integration.test.ts` (نمرهٔ قطعی و
+commit مستقل از AI، replay) و `e2e/feedback.spec.ts` (نمایش بازخورد و ذخیرهٔ
+JSON).
+
+---
+
+## ۶. چیزهایی که AI **نیست**
 
 این موارد تا پایان Sprint 3 پیاده نشده‌اند و نباید در دمو یا اسناد
 «انجام‌شده» حساب شوند:
 
 - تولید زندهٔ کوییز برای یادگیرنده (FR-25 در زمان اجرا).
 - streaming پاسخ Tutor و دور دوم «بیشتر توضیح بده».
-- بازخورد نوشتاری برای پاسخ کوتاه (FR-13).
-- دستیار نوشتن/پیش‌نویس رابط معلم (FR-15).
 - سقف مصرف/بودجه و لاگ هزینه (FR-30).
 - هر پرووایدر واقعی فعال در CI/دمو (OpenAI/Gemini/…)؛ آداپتور هست ولی کلید
   API در محیط پیش‌فرض وجود ندارد.

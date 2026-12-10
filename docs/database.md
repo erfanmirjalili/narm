@@ -100,6 +100,7 @@ erDiagram
     string optionId FK "nullable"
     string textAnswer "nullable"
     bool isCorrect
+    json feedback "nullable"
   }
 
   XpEvent {
@@ -123,7 +124,7 @@ erDiagram
 | `Option` | گزینه | `isCorrect` فقط سمت سرور خوانده می‌شود |
 | `Enrollment` | عضویت در دوره | یکتا `(userId, courseId)` |
 | `LessonAttempt` | یک تلاش کامل | یکتا `(userId, idempotencyKey)`؛ index `(userId, lessonId)` |
-| `AttemptAnswer` | پاسخ هر سؤال | `optionId` یا `textAnswer` (نه هر دو) |
+| `AttemptAnswer` | پاسخ هر سؤال | `optionId` یا `textAnswer` (نه هر دو)؛ `feedback` فقط برای `SHORT_TEXT` |
 | `XpEvent` | دفتر XP | یکتا `(userId, reason, sourceId)`؛ index `(userId, createdAt)` |
 
 ### چرا XP دفتر رویداد است؟
@@ -176,7 +177,8 @@ erDiagram
 ## ۵. ناوردا (Invariants)
 
 1. `SUM(XpEvent) = User.xp` — همیشه.
-2. هر `AttemptAnswer` دقیقاً یکی از `optionId`/`textAnswer` را دارد.
+2. هر `AttemptAnswer` دقیقاً یکی از `optionId`/`textAnswer` را دارد؛ `feedback`
+   فقط برای پاسخ‌های `SHORT_TEXT` معنا دارد (برای گزینه‌ای `null` است).
 3. هر `Question` از نوع `SINGLE_CHOICE` دقیقاً **یک** گزینهٔ درست دارد (در سطح سرویس
    و تست؛ دیتابیس قید مستقیم ندارد چون درج گزینه‌ها مرحله‌ای است).
 4. `LessonAttempt.maxScore` برابر مجموع وزن سؤال‌های آن درس در لحظهٔ تلاش.
@@ -207,6 +209,9 @@ erDiagram
     حداکثر یک ردیف وجود دارد و `requesterId != addresseeId` (S3-F).
 18. لیدربورد هفتگی فقط `XpEvent`های `[دوشنبه ۰۰:۰۰ تهران، دوشنبه بعد)` و فقط
     دوستان `ACCEPTED` + خود کاربر را جمع می‌زند؛ از `User.xp` استفاده نمی‌کند.
+19. `AttemptAnswer.feedback` فقط برای `SHORT_TEXT` نوشته می‌شود، همیشه بعد از
+    commit شدن نمره/XP است و نمره را تغییر نمی‌دهد؛ خروجی AI نامعتبر/خطا در
+    `AiResponseCache` با `feature=short_answer_feedback` کش نمی‌شود (S3-G).
 
 ## ۶. استراتژی migration و seed
 
@@ -241,6 +246,7 @@ erDiagram
 | XP هفته | `XpEvent(userId, createdAt)` |
 | مرور اخیر | `AttemptAnswer(attemptId)` + `LessonAttempt(userId, lessonId)` |
 | کش AI | `AiQuizGeneration(lessonSlug)`, `(createdAt)`؛ `AiResponseCache(cacheKey)` + `(feature)` |
+| بازخورد پاسخ کوتاه | `AttemptAnswer(attemptId)`؛ `AiResponseCache(cacheKey)` با `feature=short_answer_feedback` |
 | لیدربورد | `XpEvent(userId, createdAt)` + `Friendship(pairKey)` |
 | صف تأیید محتوا | `Course(status)` + `Course(authorId)` |
 
@@ -250,5 +256,5 @@ erDiagram
 |---|---|
 | ۱ | `Question.acceptedAnswers`؛ `LessonAttempt.idempotencyKey` + یکتایی؛ `XpEvent.sourceId` + یکتایی — migration `20261209000000_sprint1_attempt_idempotency` |
 | ۲ | `Question.variant` + `LessonAttempt.variant`؛ `StreakDay`؛ `PlacementQuestion/Option/Result`؛ `ReviewSession/Answer`؛ `AiQuizGeneration` — migrationهای `sprint2_*` |
-| ۳ | `Badge`, `UserBadge` — migration `20261209150000_sprint3_badges`؛ `Quest` — migration `20261209160000_sprint3_quests`؛ `AiResponseCache` — migration `20261209170000_sprint3_tutor_cache`؛ `Course.status/authorId/review*` + `AuditLog` — migration `20261209180000_sprint3_authoring` (backfill `published=true` → `PUBLISHED`، سپس حذف `published`)؛ `Friendship` — migration `20261209190000_sprint3_friendship`؛ باقی‌مانده: `AiUsageLog` |
+| ۳ | `Badge`, `UserBadge` — migration `20261209150000_sprint3_badges`؛ `Quest` — migration `20261209160000_sprint3_quests`؛ `AiResponseCache` — migration `20261209170000_sprint3_tutor_cache`؛ `Course.status/authorId/review*` + `AuditLog` — migration `20261209180000_sprint3_authoring` (backfill `published=true` → `PUBLISHED`، سپس حذف `published`)؛ `Friendship` — migration `20261209190000_sprint3_friendship`؛ `AttemptAnswer.feedback` — migration `20261209200000_sprint3_short_answer_feedback`؛ باقی‌مانده: `AiUsageLog` |
 | ۴ | `Pet`, `PetReaction`, `UserSetting` |
