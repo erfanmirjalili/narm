@@ -265,6 +265,18 @@ describe.skipIf(!hasDatabase)("study pet (integration)", () => {
       PET_CARE.interaction.pet + PET_CARE.interaction.feed,
     );
 
+    const played = await interactWithPet(
+      ids.basic,
+      "play",
+      new Date(NOW.getTime() + 122_000),
+      ZONE,
+    );
+    expect(played.careScore).toBe(
+      PET_CARE.interaction.pet +
+        PET_CARE.interaction.feed +
+        PET_CARE.interaction.play,
+    );
+
     await prisma.pet.update({
       where: { userId: ids.basic },
       data: { careBonus: PET_CARE.bonusCap - 1 },
@@ -272,7 +284,7 @@ describe.skipIf(!hasDatabase)("study pet (integration)", () => {
     const petted = await interactWithPet(
       ids.basic,
       "pet",
-      new Date(NOW.getTime() + 3 * 60_000),
+      new Date(NOW.getTime() + 4 * 60_000),
       ZONE,
     );
     expect(petted.careScore).toBe(PET_CARE.bonusCap);

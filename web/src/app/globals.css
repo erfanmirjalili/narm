@@ -154,103 +154,196 @@ body {
 /* Study Pet: idle breathing and short reactions. The global reduced-motion
  * rule below collapses every animation, so nothing loops for users who ask
  * the OS to reduce motion. */
-@keyframes pet-idle {
-  0%,
-  100% {
-    transform: translateY(0) rotate(-2deg);
-  }
-  50% {
-    transform: translateY(-7px) rotate(2deg);
-  }
-}
-
-@keyframes pet-happy {
-  0%,
-  100% {
-    transform: scale(1) rotate(0deg);
-  }
-  25% {
-    transform: scale(1.12) rotate(-6deg);
-  }
-  60% {
-    transform: scale(1.06) rotate(6deg);
-  }
-  80% {
-    transform: scale(1.1) rotate(-3deg);
-  }
-}
-
-@keyframes pet-eat {
+@keyframes pet-ambient-breathe {
   0%,
   100% {
     transform: translateY(0) scale(1);
   }
-  30% {
-    transform: translateY(2px) scale(0.92, 1.08);
-  }
-  65% {
-    transform: translateY(-4px) scale(1.08, 0.94);
+  50% {
+    transform: translateY(-3px) scale(1.015);
   }
 }
 
-@keyframes pet-talk {
+@keyframes pet-ambient-look {
+  0%,
+  100% {
+    transform: rotate(0deg) translateX(0);
+  }
+  18% {
+    transform: rotate(-7deg) translateX(-2px);
+  }
+  32%,
+  58% {
+    transform: rotate(7deg) translateX(2px);
+  }
+  72% {
+    transform: rotate(0deg) translateX(0);
+  }
+}
+
+@keyframes pet-ambient-hop {
+  0%,
+  68%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  76% {
+    transform: translateY(-12px) scale(1.05, 0.95);
+  }
+  86% {
+    transform: translateY(0) scale(0.97, 1.03);
+  }
+  92% {
+    transform: translateY(-4px) scale(1.01);
+  }
+}
+
+@keyframes pet-ambient-stretch {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  34%,
+  56% {
+    transform: scaleY(1.12) scaleX(0.95) translateY(-3px);
+  }
+}
+
+@keyframes pet-ambient-wiggle {
+  0%,
+  62%,
+  100% {
+    transform: rotate(0deg);
+  }
+  68% {
+    transform: rotate(-8deg);
+  }
+  74% {
+    transform: rotate(8deg);
+  }
+  80% {
+    transform: rotate(-6deg);
+  }
+  86% {
+    transform: rotate(6deg);
+  }
+  92% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes pet-ambient-nap {
+  0%,
+  100% {
+    transform: scale(0.98) rotate(-3deg);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1) rotate(-3deg);
+    opacity: 1;
+  }
+}
+
+@keyframes pet-react-play {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+  30% {
+    transform: translateY(-10px) rotate(-10deg) scale(1.06);
+  }
+  60% {
+    transform: translateY(-2px) rotate(10deg) scale(1.02);
+  }
+  80% {
+    transform: translateY(-6px) rotate(-4deg) scale(1.04);
+  }
+}
+
+@keyframes pet-react-celebrate {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  35% {
+    transform: scale(1.18) rotate(-8deg);
+  }
+  60% {
+    transform: scale(1.1) rotate(8deg);
+  }
+  80% {
+    transform: scale(1.14) rotate(-4deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes pet-ball-bounce {
   0%,
   100% {
     transform: translateY(0) scale(1);
   }
   35% {
-    transform: translateY(-5px) scale(1.04);
+    transform: translateY(-16px) scale(0.94, 1.06);
   }
   70% {
-    transform: translateY(-2px) scale(0.98);
+    transform: translateY(0) scale(1.06, 0.94);
   }
 }
 
-@keyframes pet-halo {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: scale(0.92);
-  }
-  50% {
-    opacity: 0.7;
-    transform: scale(1.08);
-  }
-}
-
-@keyframes pet-float-up {
+@keyframes pet-confetti-fall {
   0% {
     opacity: 0;
-    transform: translateY(8px) scale(0.8);
+    transform: translateY(-6px) rotate(0deg);
   }
-  25% {
+  20% {
     opacity: 1;
   }
   100% {
     opacity: 0;
-    transform: translateY(-40px) scale(1.15);
+    transform: translateY(44px) rotate(220deg);
   }
 }
 
-@keyframes pet-sparkle {
+@keyframes pet-zzz {
   0%,
   100% {
     opacity: 0;
-    transform: scale(0.5) rotate(0deg);
+    transform: translateY(4px) scale(0.85);
   }
-  40% {
+  35% {
     opacity: 1;
-    transform: scale(1.1) rotate(18deg);
+    transform: translateY(-6px) scale(1);
   }
-  80% {
+  70% {
     opacity: 0;
-    transform: scale(0.7) rotate(-12deg);
+    transform: translateY(-16px) scale(1.1);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .pet-idle {
-    animation: pet-idle 3.6s ease-in-out infinite;
+  .pet-ambient-breathe {
+    animation: pet-ambient-breathe 4.4s ease-in-out infinite;
+  }
+
+  .pet-ambient-look {
+    animation: pet-ambient-look 5.8s ease-in-out infinite;
+  }
+
+  .pet-ambient-hop {
+    animation: pet-ambient-hop 5.2s ease-in-out infinite;
+  }
+
+  .pet-ambient-stretch {
+    animation: pet-ambient-stretch 6.2s ease-in-out infinite;
+  }
+
+  .pet-ambient-wiggle {
+    animation: pet-ambient-wiggle 5.4s ease-in-out infinite;
+  }
+
+  .pet-ambient-nap {
+    animation: pet-ambient-nap 4.8s ease-in-out infinite;
   }
 
   .pet-halo {
@@ -269,6 +362,14 @@ body {
     animation: pet-talk 0.6s ease-in-out;
   }
 
+  .pet-react-play {
+    animation: pet-react-play 0.85s ease-in-out;
+  }
+
+  .pet-react-celebrate {
+    animation: pet-react-celebrate 0.95s ease-in-out;
+  }
+
   .pet-heart,
   .pet-sparkle {
     animation: pet-float-up 1.1s ease-out forwards;
@@ -278,6 +379,18 @@ body {
     animation-name: pet-sparkle;
     animation-duration: 1.2s;
     animation-iteration-count: 2;
+  }
+
+  .pet-ball {
+    animation: pet-ball-bounce 0.85s ease-in-out 2;
+  }
+
+  .pet-confetti {
+    animation: pet-confetti-fall 1.3s ease-in forwards;
+  }
+
+  .pet-zzz {
+    animation: pet-zzz 2.8s ease-in-out infinite;
   }
 }
 

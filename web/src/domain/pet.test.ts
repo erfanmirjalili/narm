@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  PET_ACTIVITY_LABEL,
   PET_BOND_XP,
   PET_BUBBLE_COOLDOWN_MS,
   PET_CARE,
+  PET_IDLE_ACTIONS,
   bubbleEventFor,
   canChangeSpecies,
   canShowBubble,
@@ -10,6 +12,8 @@ import {
   hashSeed,
   isQuietHour,
   petBondXpFor,
+  petMoodFor,
+  pickIdleAction,
   pickReaction,
   stageFor,
   stageProgressFor,
@@ -215,5 +219,49 @@ describe("pickReaction", () => {
   it("uses a stable hash for string seeds", () => {
     expect(hashSeed("abc")).toBe(hashSeed("abc"));
     expect(hashSeed("abc")).not.toBe(hashSeed("abd"));
+  });
+});
+
+describe("petMoodFor", () => {
+  const base = {
+    hour: 12,
+    quiet: false,
+    lessonsToday: 0,
+    streak: 0,
+    active: true,
+  };
+
+  it("sleeps during quiet hours and at night", () => {
+    expect(petMoodFor({ ...base, quiet: true })).toBe("sleepy");
+    expect(petMoodFor({ ...base, hour: 23 })).toBe("sleepy");
+    expect(petMoodFor({ ...base, hour: 6 })).toBe("sleepy");
+  });
+
+  it("prefers a proud mood for a streak, then today's lessons", () => {
+    expect(petMoodFor({ ...base, streak: 3, lessonsToday: 1 })).toBe("proud");
+    expect(petMoodFor({ ...base, lessonsToday: 1 })).toBe("cheerful");
+    expect(petMoodFor({ ...base })).toBe("curious");
+    expect(petMoodFor({ ...base, active: false })).toBe("calm");
+  });
+});
+
+describe("pickIdleAction", () => {
+  it("is deterministic and only returns known actions", () => {
+    const first = pickIdleAction("same-seed", "cheerful");
+    expect(pickIdleAction("same-seed", "cheerful")).toBe(first);
+    expect(PET_IDLE_ACTIONS).toContain(first);
+
+    for (const mood of ["cheerful", "curious", "sleepy", "proud", "calm"] as const) {
+      for (let seed = 0; seed < 12; seed += 1) {
+        expect(PET_IDLE_ACTIONS).toContain(pickIdleAction(seed, mood));
+      }
+    }
+  });
+
+  it("lets a sleepy pet nap and labels every ambient action", () => {
+    expect(pickIdleAction(0, "sleepy")).toBe("nap");
+    for (const action of PET_IDLE_ACTIONS) {
+      expect(PET_ACTIVITY_LABEL[action].length).toBeGreaterThan(0);
+    }
   });
 });

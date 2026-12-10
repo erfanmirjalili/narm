@@ -5,7 +5,12 @@ import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { CheckIcon } from "@/components/icons";
 import { TutorPanel } from "@/components/tutor-panel";
-import { PET_SPECIES_META } from "@/domain/pet";
+import { PetAvatar } from "@/components/pet-avatar";
+import {
+  PET_SPECIES_META,
+  type PetSpecies,
+  type PetStage,
+} from "@/domain/pet";
 
 export type QuizQuestion = {
   id: string;
@@ -54,8 +59,8 @@ type AttemptResult = {
   quests?: { code: string; title: string; paidXp: number }[];
   /** Active pet bond XP for this attempt (null when no pet is active). */
   pet?: {
-    species: "DOG" | "CAT" | "CRAB";
-    stage: string;
+    species: PetSpecies;
+    stage: PetStage;
     bonus: number;
     paid: number;
   } | null;
@@ -297,6 +302,31 @@ export function QuizForm({
             <p className="mt-3 text-[11px] text-muted">
               پاداش همراهی پت فقط با اولین درس هر روز پرداخت می‌شود.
             </p>
+          ) : null}
+
+          {result.pet ? (
+            <div
+              data-testid="pet-result-reaction"
+              className="mt-3 flex items-center gap-3 rounded-xl border border-line bg-surface-2 px-3 py-2"
+            >
+              <PetAvatar
+                species={result.pet.species}
+                stage={result.pet.stage}
+                ambient="none"
+                reaction={
+                  result.score === result.maxScore ? "celebrate" : "happy"
+                }
+                size="sm"
+                className="shrink-0"
+              />
+              <p className="text-xs leading-6 text-ink-soft">
+                {result.score === result.maxScore
+                  ? "پت از این نتیجه ذوق کرد! 🎉"
+                  : result.score / Math.max(1, result.maxScore) >= 0.7
+                    ? "پت بهت افتخار می‌کند؛ نزدیک بهترین نتیجه‌ات بودی."
+                    : "پت می‌گوید ناامید نشو؛ هر تلاش تو را قوی‌تر می‌کند."}
+              </p>
+            </div>
           ) : null}
 
           {result.quests && result.quests.length > 0 ? (

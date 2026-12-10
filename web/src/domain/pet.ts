@@ -52,7 +52,7 @@ export const PET_CARE = {
   activeDay: 5,
   /** Interactions alone can add at most this much, so the pet cannot be maxed by clicking. */
   bonusCap: 60,
-  interaction: { pet: 2, feed: 3 },
+  interaction: { pet: 2, feed: 3, play: 2 },
 } as const;
 
 export const PET_BUBBLE_COOLDOWN_MS = 10 * 60 * 1000;
@@ -79,7 +79,79 @@ export function petBondXpFor(stage: PetStage): number {
   return PET_BOND_XP[stage] ?? 0;
 }
 
-export type PetInteraction = "pet" | "feed";
+export type PetInteraction = "pet" | "feed" | "play";
+
+/**
+ * Mood is a presentation-only state derived from the learner's local time and
+ * recent activity. It never changes care score, XP or access; it only chooses
+ * which idle motions and copy the avatar shows, like a mascot in a learning app.
+ */
+export const PET_MOODS = ["cheerful", "curious", "sleepy", "proud", "calm"] as const;
+export type PetMood = (typeof PET_MOODS)[number];
+
+export const PET_MOOD_META: Record<PetMood, { label: string; glyph: string }> = {
+  cheerful: { label: "سرحال", glyph: "✨" },
+  curious: { label: "کنجکاو", glyph: "👀" },
+  sleepy: { label: "خواب‌آلود", glyph: "💤" },
+  proud: { label: "افتخار", glyph: "🏆" },
+  calm: { label: "آرام", glyph: "🌿" },
+};
+
+export function petMoodFor(input: {
+  hour: number;
+  quiet: boolean;
+  lessonsToday: number;
+  streak: number;
+  active: boolean;
+}): PetMood {
+  if (input.quiet || input.hour >= 22 || input.hour < 7) return "sleepy";
+  if (input.streak >= 3) return "proud";
+  if (input.lessonsToday > 0) return "cheerful";
+  if (input.active) return "curious";
+  return "calm";
+}
+
+/**
+ * Ambient idle actions. They are selected deterministically from a mood-specific
+ * pool and rendered with CSS only, so tests never depend on timers or random
+ * numbers. The dashboard and the pet room both cycle through them.
+ */
+export const PET_IDLE_ACTIONS = [
+  "breathe",
+  "look",
+  "hop",
+  "stretch",
+  "wiggle",
+  "nap",
+] as const;
+export type PetIdleAction = (typeof PET_IDLE_ACTIONS)[number];
+
+export const PET_ACTIVITY_LABEL: Record<PetIdleAction, string> = {
+  breathe: "آرام نفس می‌کشد",
+  look: "کنجکاو اطراف را نگاه می‌کند",
+  hop: "ذوق‌زده کوچک می‌پرد",
+  stretch: "خودش را کش‌وقوس می‌دهد",
+  wiggle: "تکان می‌خورد و می‌رقصد",
+  nap: "چرت می‌زند",
+};
+
+const MOOD_ACTIONS: Record<PetMood, readonly PetIdleAction[]> = {
+  cheerful: ["hop", "wiggle", "breathe", "look"],
+  curious: ["look", "breathe", "hop", "stretch"],
+  sleepy: ["nap", "nap", "breathe", "stretch"],
+  proud: ["wiggle", "hop", "breathe", "look"],
+  calm: ["breathe", "look", "stretch", "wiggle"],
+};
+
+export function pickIdleAction(
+  seed: string | number,
+  mood: PetMood,
+): PetIdleAction {
+  const pool = MOOD_ACTIONS[mood] ?? MOOD_ACTIONS.calm;
+  const value =
+    typeof seed === "number" ? seed >>> 0 : hashSeed(String(seed));
+  return pool[value % pool.length]!;
+}
 
 /** Everything the dashboard card needs; safe to pass to a client component. */
 export type PetView = {
@@ -89,8 +161,10 @@ export type PetView = {
   nextStage: PetStage | null;
   remaining: number;
   percent: number;
-  /** True once the learner has petted/fed the pet at least once. */
+  /** True once the learner has petted, fed or played with the pet at least once. */
   active: boolean;
+  /** Presentation-only mood derived from local time, streak and today's activity. */
+  mood: PetMood;
   /** XP the next first lesson of the day can pay for this stage (0..5). */
   bondXp: number;
   canChangeSpecies: boolean;

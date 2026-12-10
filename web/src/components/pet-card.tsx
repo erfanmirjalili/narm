@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ProgressBar } from "@/components/progress-bar";
 import { PetAvatar, type PetReaction } from "@/components/pet-avatar";
+import { usePetLive } from "@/components/use-pet-live";
 import {
+  PET_ACTIVITY_LABEL,
+  PET_MOOD_META,
   PET_SPECIES_META,
   PET_STAGE_META,
   type PetSpecies,
@@ -17,7 +20,7 @@ type PetResponse = {
   error?: string;
 };
 
-type Action = "pet" | "feed" | "bubble" | "species";
+type Action = "pet" | "feed" | "play" | "bubble" | "species";
 
 export function PetCard({ initialView }: { initialView: PetView }) {
   const [view, setView] = useState(initialView);
@@ -30,6 +33,8 @@ export function PetCard({ initialView }: { initialView: PetView }) {
 
   const species = PET_SPECIES_META[view.species];
   const stage = PET_STAGE_META[view.stage];
+  const mood = PET_MOOD_META[view.mood];
+  const { action: ambient } = usePetLive({ mood: view.mood });
 
   useEffect(() => {
     if (reaction === "idle") return;
@@ -37,7 +42,7 @@ export function PetCard({ initialView }: { initialView: PetView }) {
     return () => window.clearTimeout(timer);
   }, [reaction, reactionSeq]);
 
-  function play(next: PetReaction) {
+  function triggerReaction(next: PetReaction) {
     setReaction(next);
     setReactionSeq((value) => value + 1);
   }
@@ -64,16 +69,18 @@ export function PetCard({ initialView }: { initialView: PetView }) {
       if (data.view) setView(data.view);
 
       if (action === "bubble") {
-        play("talk");
+        triggerReaction("talk");
         if (data.bubble) {
           setBubble(data.bubble.text);
         } else {
           setNote("پت الان حرف تازه‌ای ندارد؛ چند دقیقهٔ دیگر سراغش برو.");
         }
       } else if (action === "feed") {
-        play("feed");
+        triggerReaction("feed");
+      } else if (action === "play") {
+        triggerReaction("play");
       } else {
-        play("happy");
+        triggerReaction("happy");
       }
     } catch {
       setError("ارتباط برقرار نشد. اتصال را بررسی کن و دوباره تلاش کن.");
@@ -100,9 +107,9 @@ export function PetCard({ initialView }: { initialView: PetView }) {
             پت مطالعه
           </h2>
           <p className="mt-1 max-w-2xl text-sm leading-7 text-muted">
-            پت با درس‌ها، کوئست‌ها و روزهای فعال تو رشد می‌کند. نوازش و غذا خودشان
-            XP نمی‌دهند؛ اما پتِ فعال در اولین درس هر روز یک پاداش کوچک همراهی
-            می‌دهد.
+            پت با درس‌ها، کوئست‌ها و روزهای فعال تو رشد می‌کند و حال‌وهوایش با
+            زمان روز، استریک و فعالیتت عوض می‌شود. نوازش، غذا و بازی خودشان XP
+            نمی‌دهند؛ اما پتِ فعال در اولین درس هر روز یک پاداش کوچک همراهی می‌دهد.
           </p>
           <Link
             href="/pet"
@@ -116,12 +123,27 @@ export function PetCard({ initialView }: { initialView: PetView }) {
             species={view.species}
             stage={view.stage}
             reaction={reaction}
+            ambient={ambient}
             seq={reactionSeq}
             size="md"
           />
           <div>
             <p className="text-sm font-bold text-ink">{species.label}</p>
             <p className="text-xs text-muted">مرحلهٔ {stage.label}</p>
+            <p
+              data-testid="pet-mood"
+              className="mt-1 inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-ink"
+            >
+              <span aria-hidden="true">{mood.glyph}</span>
+              {mood.label}
+            </p>
+            <p
+              aria-hidden="true"
+              data-testid="pet-activity"
+              className="mt-1 max-w-36 text-[11px] leading-5 text-muted"
+            >
+              {PET_ACTIVITY_LABEL[ambient]}
+            </p>
           </div>
         </div>
       </div>
@@ -177,6 +199,14 @@ export function PetCard({ initialView }: { initialView: PetView }) {
           className="rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink-soft transition hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
         >
           غذا بده (+۳)
+        </button>
+        <button
+          type="button"
+          disabled={pending !== null}
+          onClick={() => void send("play")}
+          className="rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink-soft transition hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          بازی (+۲)
         </button>
         <button
           type="button"

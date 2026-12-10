@@ -11,6 +11,7 @@ import {
   careScoreFor,
   isQuietHour,
   petBondXpFor,
+  petMoodFor,
   pickReaction,
   stageFor,
   stageProgressFor,
@@ -102,6 +103,31 @@ async function loadFacts(userId: string): Promise<PetFacts> {
   return { lessons, quests, activeDays };
 }
 
+/** Extra facts that only choose the pet's mood; they never affect care score. */
+async function loadMoodFacts(
+  userId: string,
+  now: Date,
+  timeZone: string,
+): Promise<{ lessonsToday: number; streak: number }> {
+  const day = localDayStart(now, timeZone);
+  const [lessonsToday, user] = await Promise.all([
+    prisma.lessonAttempt.count({
+      where: {
+        userId,
+        completedAt: {
+          gte: zonedDayStart(day, timeZone),
+          lt: zonedDayStart(addDays(day, 1), timeZone),
+        },
+      },
+    }),
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { currentStreak: true },
+    }),
+  ]);
+  return { lessonsToday, streak: user?.currentStreak ?? 0 };
+}
+
 function suppressionFor(
   now: Date,
   timeZone: string,
@@ -128,11 +154,22 @@ export async function getPetView(
 ): Promise<PetView> {
   const stored = await loadPet(userId);
   const pet = stored ?? defaultPet;
-  const [facts, settings] = await Promise.all([loadFacts(userId), loadSettings(userId)]);
+  const [facts, settings, moodFacts] = await Promise.all([
+    loadFacts(userId),
+    loadSettings(userId),
+    loadMoodFacts(userId, now, timeZone),
+  ]);
 
   const careScore = careScoreFor({ ...facts, bonus: pet.careBonus });
   const progress = stageProgressFor(careScore);
   const { muted, soundEnabled, quiet } = suppressionFor(now, timeZone, settings);
+  const mood = petMoodFor({
+    hour: localHour(now, timeZone),
+    quiet,
+    lessonsToday: moodFacts.lessonsToday,
+    streak: moodFacts.streak,
+    active: stored !== null,
+  });
 
   return {
     species: pet.species,
@@ -142,6 +179,7 @@ export async function getPetView(
     remaining: progress.remaining,
     percent: progress.percent,
     active: stored !== null,
+    mood,
     bondXp: petBondXpFor(progress.stage),
     canChangeSpecies: canChangeSpecies(progress.stage),
     muted,
@@ -196,9 +234,9 @@ export async function changePetSpecies(
 }
 
 /**
- * Petting/feeding adds a small capped care bonus. The interaction itself never
- * writes XP; an active pet can only add its small bond XP to the first completed
- * lesson of the day. A one-minute cooldown prevents click spam.
+ * Petting/feeding/playing adds a small capped care bonus. The interaction itself
+ * never writes XP; an active pet can only add its small bond XP to the first
+ * completed lesson of the day. A one-minute cooldown prevents click spam.
  */
 export async function interactWithPet(
   userId: string,

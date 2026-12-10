@@ -139,6 +139,17 @@ test("the pet room shows the animated companion, bond schedule and species galle
   expect(["DOG", "CAT", "CRAB"]).toContain(current);
   await expect(avatar).toHaveAttribute("data-reaction", "idle");
 
+  // The live mode cycles a mood-driven idle behavior and can be paused.
+  await expect(page.getByTestId("pet-mood")).toBeVisible();
+  await expect(page.getByTestId("pet-activity")).toBeVisible();
+  const liveToggle = page.getByTestId("pet-live-toggle");
+  await expect(liveToggle).toHaveAttribute("aria-pressed", "true");
+  await liveToggle.click();
+  await expect(liveToggle).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByTestId("pet-activity")).toContainText("خاموش");
+  await liveToggle.click();
+  await expect(liveToggle).toHaveAttribute("aria-pressed", "true");
+
   // The gallery always lists all three species and reflects the active one.
   for (const key of ["DOG", "CAT", "CRAB"]) {
     await expect(page.getByTestId(`pet-species-${key}`)).toBeVisible();
