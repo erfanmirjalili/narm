@@ -56,6 +56,8 @@ model User {
   authoredCourses Course[]   @relation("CourseAuthor")
   reviewedCourses Course[]   @relation("CourseReviewer")
   auditLogs       AuditLog[]
+  sentFriendRequests     Friendship[] @relation("FriendshipRequester")
+  receivedFriendRequests Friendship[] @relation("FriendshipAddressee")
 }
 
 /// A data-driven achievement definition. `criteria` is a small JSON document
@@ -465,4 +467,28 @@ model AuditLog {
 
   @@index([actorId, createdAt])
   @@index([targetType, targetId])
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+}
+
+/// A symmetric friendship. `pairKey` is the two user ids sorted and joined, so
+/// one pair can only ever have a single row regardless of who asked first.
+/// Rejection/removal deletes the row; history lives in the weekly leaderboard.
+model Friendship {
+  id          String           @id @default(cuid())
+  requesterId String
+  addresseeId String
+  pairKey     String           @unique
+  status      FriendshipStatus @default(PENDING)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  requester User @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@index([requesterId, status])
+  @@index([addresseeId, status])
 }
