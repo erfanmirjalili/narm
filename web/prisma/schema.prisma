@@ -299,6 +299,9 @@ model AttemptAnswer {
   optionId   String?
   textAnswer String?
   isCorrect  Boolean @default(false)
+  /// Qualitative AI feedback for SHORT_TEXT, or the deterministic fallback.
+  /// `null` for choice questions and for attempts submitted before S3-G.
+  feedback   Json?
 
   attempt  LessonAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
   question Question      @relation(fields: [questionId], references: [id], onDelete: Cascade)
