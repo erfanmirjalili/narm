@@ -124,9 +124,13 @@
 `src/server/ai/tutor-provider.ts` مرز `TutorProvider` با `server-only` است:
 پیش‌فرض `mock` قطعی؛ `openai`/`openai-compatible` فقط با
 `TUTOR_PROVIDER=openai` + `LLM_API_KEY` و `LLM_BASE_URL` اختیاری.
+`src/server/ai/runtime-config.ts` timeout هر تلاش را با `LLM_TIMEOUT_MS`
+(پیش‌فرض Tutor ۸ ثانیه، بازخورد ۶ ثانیه) و تعداد تلاش‌ها را با
+`LLM_MAX_ATTEMPTS` (پیش‌فرض ۲، یعنی یک retry) کنترل می‌کند. برای مدل‌های
+رایگان/مشترک که کند یا rate-limited هستند، مقدار ۲۰۰۰۰ و ۱ توصیه می‌شود.
 `src/server/services/tutor.ts` context را از ردیف‌های
-قابل‌اعتماد سؤال/درس/سطح کاربر می‌سازد، provider را با timeout کوتاه و حداکثر
-یک retry صدا می‌زند، خروجی را اعتبارسنجی و در `AiResponseCache` کش می‌کند.
+قابل‌اعتماد سؤال/درس/سطح کاربر می‌سازد، provider را با timeout و تلاش
+پیکربندی‌شده صدا می‌زند، خروجی را اعتبارسنجی و در `AiResponseCache` کش می‌کند.
 
 **اعتبارسنجی:** هر خروجی provider قبل از نمایش با Zod پارس می‌شود؛ `mode` باید
 با درخواست یکی باشد؛ در حالت راهنما اگر `leaksAnswer` درست شود خروجی رد می‌شود.
@@ -167,7 +171,8 @@ prompt، نشت پاسخ، fallback)، `src/server/services/tutor.integration.te
 `src/server/ai/feedback-provider.ts` مرز `server-only` است: mock قطعی پیش‌فرض و
 آداپتور OpenAI-compatible فقط با `FEEDBACK_PROVIDER=openai` + `LLM_API_KEY`.
 `src/server/services/feedback.ts`
-provider را با timeout کوتاه و حداکثر یک retry صدا می‌زند، خروجی را اعتبارسنجی
+provider را با timeout و تلاش‌های پیکربندی‌شده (`LLM_TIMEOUT_MS` /
+`LLM_MAX_ATTEMPTS`) صدا می‌زند، خروجی را اعتبارسنجی
 و در `AiResponseCache` با `feature=short_answer_feedback` کش می‌کند. کلید
 SHA-256 شامل سؤال، پاسخ‌های پذیرفته‌شده، پاسخ نرمال‌شده، درستی، سطح و
 provider/model است؛ ایمیل یا هویت کاربر در آن نیست.

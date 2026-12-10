@@ -135,6 +135,24 @@ LLM_MODEL="gpt-4o-mini"
 LLM_BASE_URL=""
 ```
 
+نمونهٔ مدل رایگان OpenRouter:
+
+```env
+TUTOR_PROVIDER="openai"
+FEEDBACK_PROVIDER="openai"
+LLM_BASE_URL="https://openrouter.ai/api/v1"
+LLM_MODEL="nvidia/nemotron-3.5-super-vl:free"
+LLM_API_KEY="sk-or-v1-..."
+LLM_TIMEOUT_MS="20000"
+LLM_MAX_ATTEMPTS="1"
+```
+
+مدل‌های `:free` روی استخر مشترک اجرا می‌شوند و ممکن است کند یا با `429`
+محدود شوند؛ کد در این حالت به پاسخ قطعی fallback می‌کند. با کمتر از ۱۰ دلار
+اعتبار OpenRouter سقف ۵۰ درخواست در روز اعمال می‌شود. endpointهای رایگان ممکن
+است promptها را لاگ/ترین کنند؛ نام یا ایمیل کاربر به مدل فرستاده نمی‌شود، اما
+اگر این سیاست مناسب نیست `mock` را نگه دار.
+
 `LLM_PROVIDER="mock"` را دست نزن؛ تولید کوییز زمان تألیف عمداً mock-only است.
 کلید را در کد، کلاینت یا مخزن commit نکن. تست‌ها، CI و دموی پیش‌فرض همیشه با
 `mock` اجرا می‌شوند.

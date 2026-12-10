@@ -208,7 +208,7 @@ describe.skipIf(!hasDatabase)("tutor service (integration)", () => {
 
     const result = await askTutor(
       { questionId: ids.questionId, mode: "deep" },
-      { userId: ids.userId, provider, timeoutMs: 20 },
+      { userId: ids.userId, provider, timeoutMs: 20, maxAttempts: 2 },
     );
 
     expect(result.fallback).toBe(true);

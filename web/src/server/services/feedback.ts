@@ -15,11 +15,17 @@ import {
   getShortAnswerFeedbackProvider,
   type ShortAnswerFeedbackProvider,
 } from "@/server/ai/feedback-provider";
+import {
+  getLlmMaxAttempts,
+  getLlmTimeoutMs,
+} from "@/server/ai/runtime-config";
 
 export type GenerateFeedbackOptions = {
   provider?: ShortAnswerFeedbackProvider;
   /** Provider timeout for a single attempt; tests use a tiny value. */
   timeoutMs?: number;
+  /** Total attempts including the first; defaults to `LLM_MAX_ATTEMPTS` or one retry. */
+  maxAttempts?: number;
 };
 
 /** Stable SHA-256 over everything that changes the expected feedback. */
@@ -42,15 +48,16 @@ export function shortAnswerFeedbackCacheKey(
   return createHash("sha256").update(canonical).digest("hex");
 }
 
-/** Runs the provider with a short timeout and at most one retry. */
+/** Runs the provider with a short timeout and a configurable number of attempts. */
 export async function callFeedbackProviderWithRetry(
   provider: ShortAnswerFeedbackProvider,
   context: ShortAnswerFeedbackContext,
   timeoutMs: number,
+  maxAttempts = 2,
 ): Promise<unknown> {
   let lastError: unknown;
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -165,7 +172,8 @@ export async function generateShortAnswerFeedback(
     const raw = await callFeedbackProviderWithRetry(
       provider,
       context,
-      options.timeoutMs ?? 6000,
+      options.timeoutMs ?? getLlmTimeoutMs(6000),
+      options.maxAttempts ?? getLlmMaxAttempts(),
     );
     output = validateFeedbackOutput(raw);
   } catch {

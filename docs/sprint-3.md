@@ -98,7 +98,8 @@ Sprint 2 عادت روزانه و پایهٔ AI را ساخت. Sprint 3 باید
 - آداپتور واقعی (سازگار با OpenAI) اختیاری و فقط با `TUTOR_PROVIDER=openai` و
   کلید سرور؛ CI و دموی پیش‌فرض همیشه `mock`. بازخورد پاسخ کوتاه همین الگو را با
   `FEEDBACK_PROVIDER` دارد و تولید کوییز مستقل و mock-only می‌ماند.
-- timeout کوتاه + حداکثر یک retry؛ خطا/خروجی نامعتبر کش نمی‌شود.
+- timeout و تعداد تلاش قابل تنظیم (`LLM_TIMEOUT_MS` / `LLM_MAX_ATTEMPTS`؛
+  پیش‌فرض timeout کوتاه و یک retry)؛ خطا/خروجی نامعتبر کش نمی‌شود.
 - قرارداد Zod: `explanation`، `example`، `nextStep`، `mode`، `safe`.
 - **حالت راهنما:** پاسخ نهایی/متن گزینهٔ درست نباید در خروجی باشد؛ نقض قاعده
   → fallback به `Question.explanation` یا پاسخ امن.

@@ -112,6 +112,7 @@ export function createOpenAiTutorProvider(options: {
         body: JSON.stringify({
           model,
           temperature: 0.2,
+          max_tokens: 1200,
           response_format: { type: "json_object" },
           messages: [{ role: "user", content: buildTutorPrompt(context) }],
         }),

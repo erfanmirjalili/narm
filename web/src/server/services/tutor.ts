@@ -11,6 +11,10 @@ import {
   type TutorRequest,
 } from "@/domain/ai/tutor-contract";
 import { getTutorProvider, type TutorProvider } from "@/server/ai/tutor-provider";
+import {
+  getLlmMaxAttempts,
+  getLlmTimeoutMs,
+} from "@/server/ai/runtime-config";
 
 export class TutorError extends Error {
   constructor(
@@ -130,17 +134,19 @@ export function tutorCacheKey(
 }
 
 /**
- * Runs the provider with a short timeout and at most one retry. Errors are
- * surfaced to the caller so the caller can decide between fallback and cache.
+ * Runs the provider with a short timeout and a configurable number of attempts
+ * (default: one retry). Errors are surfaced to the caller so the caller can
+ * decide between fallback and cache.
  */
 export async function callProviderWithRetry(
   provider: TutorProvider,
   context: TutorContext,
   timeoutMs: number,
+  maxAttempts = 2,
 ): Promise<unknown> {
   let lastError: unknown;
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -229,6 +235,8 @@ export type AskTutorOptions = {
   provider?: TutorProvider;
   /** Provider timeout for a single attempt; tests use a tiny value. */
   timeoutMs?: number;
+  /** Total attempts including the first; defaults to `LLM_MAX_ATTEMPTS` or one retry. */
+  maxAttempts?: number;
 };
 
 /**
@@ -304,7 +312,8 @@ export async function askTutor(
     const raw = await callProviderWithRetry(
       provider,
       context,
-      options.timeoutMs ?? 8000,
+      options.timeoutMs ?? getLlmTimeoutMs(8000),
+      options.maxAttempts ?? getLlmMaxAttempts(),
     );
     output = validateTutorOutput(raw, context);
   } catch {

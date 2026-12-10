@@ -214,7 +214,8 @@ QuizForm (client)
   درست را می‌گیرد.
 - `src/server/services/tutor.ts`: context را از سؤال/درس منتشرشده و سطح کاربر
   می‌سازد؛ در حالت راهنما `correctAnswerTexts=[]` و `storedExplanation=null` است.
-  provider با timeout هشت‌ثانیه و حداکثر یک retry صدا زده می‌شود؛ خروجی نامعتبر
+  provider با timeout و تعداد تلاش پیکربندی‌شده (`LLM_TIMEOUT_MS` /
+  `LLM_MAX_ATTEMPTS`؛ پیش‌فرض هشت ثانیه و یک retry) صدا زده می‌شود؛ خروجی نامعتبر
   یا ناامن و هر خطای provider به `buildFallback` می‌رسد و کش نمی‌شود.
 - `src/server/ai/tutor-provider.ts` و `feedback-provider.ts`: پیش‌فرض `mock`
   قطعی؛ آداپتور سازگار با OpenAI فقط با `TUTOR_PROVIDER=openai` /
@@ -282,7 +283,7 @@ QuizForm (client)
   `server-only`؛ mock قطعی و آداپتور سازگار با OpenAI فقط با `LLM_API_KEY`.
 - `src/server/services/feedback.ts`: کش `AiResponseCache` با
   `feature=short_answer_feedback` و کلید SHA-256 از سؤال، پاسخ‌های پذیرفته‌شده،
-  پاسخ نرمال‌شده، درستی و provider/model؛ timeout کوتاه + یک retry؛ فقط خروجی
+  پاسخ نرمال‌شده، درستی و provider/model؛ timeout/تلاش قابل تنظیم؛ فقط خروجی
   معتبر کش می‌شود و هر خطا/خروجی نامعتبر به fallback می‌رسد. این سرویس هرگز
   خطای provider را به لایهٔ attempt پرتاب نمی‌کند.
 - `src/server/services/attempts.ts`: ابتدا تراکنش نمره/XP/کوئست/نشان کامل
