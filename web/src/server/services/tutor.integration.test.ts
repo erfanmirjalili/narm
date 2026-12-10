@@ -289,6 +289,30 @@ describe.skipIf(!hasDatabase)("tutor service (integration)", () => {
     ).rejects.toMatchObject({ name: "TutorError", code: "not_found" });
   });
 
+  it("falls back when the provider configuration is invalid", async () => {
+    const previousProvider = process.env.LLM_PROVIDER;
+    const previousKey = process.env.LLM_API_KEY;
+    process.env.LLM_PROVIDER = "openai";
+    delete process.env.LLM_API_KEY;
+
+    try {
+      const result = await askTutor(
+        { questionId: ids.questionId, mode: "simple" },
+        { userId: ids.userId },
+      );
+
+      expect(result.fallback).toBe(true);
+      expect(result.cached).toBe(false);
+      expect(result.output.explanation).toContain(STORED_EXPLANATION);
+    } finally {
+      if (previousProvider === undefined) delete process.env.LLM_PROVIDER;
+      else process.env.LLM_PROVIDER = previousProvider;
+
+      if (previousKey === undefined) delete process.env.LLM_API_KEY;
+      else process.env.LLM_API_KEY = previousKey;
+    }
+  });
+
   it("rejects a malformed request before touching the database", async () => {
     const error = await askTutor(
       { questionId: ids.questionId, mode: "cheat" },

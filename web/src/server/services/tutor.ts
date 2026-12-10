@@ -269,7 +269,22 @@ export async function askTutor(
     learnerLevel: learner.level,
   });
 
-  const provider = options.provider ?? getTutorProvider();
+  let provider: TutorProvider;
+  try {
+    provider = options.provider ?? getTutorProvider();
+  } catch {
+    // A misconfigured provider (for example LLM_PROVIDER=openai without a
+    // key) must degrade to the deterministic fallback instead of failing the
+    // learner's request.
+    return {
+      output: buildFallback(context.mode, question.explanation),
+      provider: "unavailable",
+      model: "fallback",
+      cached: false,
+      fallback: true,
+    };
+  }
+
   const cacheKey = tutorCacheKey(context, provider);
 
   const cached = await readCache(cacheKey, context);
