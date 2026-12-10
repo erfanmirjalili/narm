@@ -7,6 +7,7 @@ import type { CurrentUser } from "@/server/auth/guards";
 import { ProgressBar } from "@/components/progress-bar";
 import { ChevronDownIcon, LogOutIcon } from "@/components/icons";
 import { xpForLevel, xpToNextLevel } from "@/domain/gamification/rules";
+import { avatarFor } from "@/domain/settings/options";
 
 const roleLabels: Record<CurrentUser["role"], string> = {
   LEARNER: "یادگیرنده",
@@ -19,7 +20,7 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   const displayName = user.name?.trim() || user.email.split("@")[0];
-  const initials = displayName.slice(0, 1).toUpperCase();
+  const avatar = avatarFor(user.avatar);
   const nextLevelXp = xpForLevel(user.level + 1);
   const span = Math.max(1, xpToNextLevel(user.xp));
   const earned = Math.max(0, user.xp - xpForLevel(user.level));
@@ -53,8 +54,11 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
         aria-expanded={open}
         className="flex items-center gap-2 rounded-full border border-line bg-surface p-1 pe-2 text-sm transition hover:border-line-strong hover:bg-surface-2"
       >
-        <span className="grid size-7 place-items-center rounded-full bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-xs font-black text-on-brand">
-          {initials}
+        <span
+          className="grid size-7 place-items-center rounded-full bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-sm"
+          aria-hidden="true"
+        >
+          {avatar.glyph}
         </span>
         <span className="hidden max-w-28 truncate font-semibold text-ink sm:block">
           {displayName}
@@ -73,8 +77,11 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
         <div className="absolute end-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-2xl border border-line bg-surface shadow-pop">
           <div className="border-b border-line p-4">
             <div className="flex items-center gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-sm font-black text-on-brand">
-                {initials}
+              <span
+                className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-lg"
+                aria-hidden="true"
+              >
+                {avatar.glyph}
               </span>
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-ink">{displayName}</p>
@@ -113,6 +120,13 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
           </div>
 
           <div className="p-1.5">
+            <Link
+              href="/settings"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
+            >
+              تنظیمات حساب
+            </Link>
             {user.role !== "ADMIN" ? (
               <>
                 <Link
