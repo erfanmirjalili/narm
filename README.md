@@ -7,7 +7,7 @@
 
 ---
 
-## وضعیت فعلی: Sprint 1 ✅ · Sprint 2 ✅ · Sprint 3 ✅ (S3-A…S3-G) · Sprint 4 🚧 (S4-A ✅ · S4-B ✅ · S4-C ✅ · S4-D ✅)
+## وضعیت فعلی: Sprint 1 ✅ · Sprint 2 ✅ · Sprint 3 ✅ (S3-A…S3-G) · Sprint 4 ✅ (S4-A…S4-E)
 
 - [x] ساختار مخزن و پوشه‌ها
 - [x] Next.js 16 + TypeScript + Tailwind CSS 4
@@ -376,7 +376,8 @@ Sprint 2 کامل شد: چرخش نسخه، استریک/پاداش روزانه
 روزانه، مسیر تطبیقی، Tutor سه‌حالته، گردش تألیف/moderation با `AuditLog`،
 دوستان/لیدربورد هفتگی و بازخورد کیفی پاسخ کوتاه. Sprint 4 در جریان است: S4-A
 (دفتر مصرف AI، سهمیه و پنل ادمین)، S4-B (تحلیل ادمین)، S4-C
-(پروفایل/تنظیمات و منطقهٔ زمانی per-user) و S4-D (Study Pet) کامل شدند.
+(پروفایل/تنظیمات و منطقهٔ زمانی per-user)، S4-D (Study Pet) و S4-E (بستن،
+migration از صفر و دمو) کامل شدند.
 جزئیات Sprint 1 در
 [`docs/sprint-1.md`](./docs/sprint-1.md)، Sprint 2 در
 [`docs/sprint-2.md`](./docs/sprint-2.md)، Sprint 3 در
