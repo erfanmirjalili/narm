@@ -7,6 +7,7 @@ import { getDailyStatus } from "@/server/db/daily";
 import { getPlacementSummary } from "@/server/db/placement";
 import { getReviewSummary } from "@/server/db/review";
 import { getBadgeLibrary } from "@/server/db/badges";
+import { getQuestBoard } from "@/server/db/quests";
 import { xpForLevel, xpIntoLevel, xpToNextLevel } from "@/domain/gamification/rules";
 import { ProgressBar } from "@/components/progress-bar";
 import {
@@ -51,12 +52,13 @@ function StatCard({
 
 export default async function DashboardPage() {
   const user = await requireUser("/dashboard");
-  const [data, daily, placement, review, badges] = await Promise.all([
+  const [data, daily, placement, review, badges, quests] = await Promise.all([
     getDashboardData(user.id),
     getDailyStatus(user.id),
     getPlacementSummary(user.id),
     getReviewSummary(user.id),
     getBadgeLibrary(user.id),
+    getQuestBoard(user.id),
   ]);
   const earnedBadges = badges.filter((badge) => badge.earnedAt !== null);
 
@@ -322,6 +324,83 @@ export default async function DashboardPage() {
             </p>
           </div>
         </div>
+      </section>
+
+      <section aria-labelledby="daily-quests" className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="daily-quests" className="text-lg font-bold text-ink">
+            کوئست‌های امروز
+          </h2>
+          <span className="text-xs text-muted">
+            {quests.quests.filter((quest) => quest.status === "COMPLETED").length} از{" "}
+            {quests.quests.length} انجام شد
+          </span>
+        </div>
+
+        <ul className="grid gap-4 sm:grid-cols-3">
+          {quests.quests.map((quest) => {
+            const percent = Math.min(
+              100,
+              Math.round((quest.progress / Math.max(1, quest.target)) * 100),
+            );
+            const done = quest.status === "COMPLETED";
+
+            return (
+              <li
+                key={quest.code}
+                data-testid={`quest-${quest.code}`}
+                data-status={done ? "completed" : "pending"}
+                className="flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-card"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-sm font-bold text-ink">{quest.title}</p>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                      done
+                        ? "bg-accent-soft text-accent-ink"
+                        : "bg-brand-soft text-brand-ink"
+                    }`}
+                  >
+                    {done
+                      ? quest.paidXp > 0
+                        ? `+${quest.paidXp} XP`
+                        : "انجام شد"
+                      : `${quest.rewardXp} XP`}
+                  </span>
+                </div>
+
+                <p className="mt-2 flex-1 text-xs leading-6 text-muted">
+                  {quest.description}
+                  {quest.lessonTitle ? (
+                    <span className="block text-[11px] text-brand-ink">
+                      درس مرتبط: {quest.lessonTitle}
+                    </span>
+                  ) : null}
+                </p>
+
+                <div className="mt-3">
+                  <div className="flex items-center justify-between text-[11px] text-muted">
+                    <span>پیشرفت</span>
+                    <span className="font-semibold tabular-nums text-ink-soft">
+                      {Math.min(quest.progress, quest.target)} از {quest.target}
+                    </span>
+                  </div>
+                  <ProgressBar
+                    value={percent}
+                    label={`پیشرفت کوئست ${quest.title}`}
+                    size="sm"
+                    className="mt-1"
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+
+        <p className="text-[11px] leading-5 text-muted">
+          کوئست‌ها هر روز از اشتباه‌های خودت ساخته می‌شوند؛ فقط تا پایان امروز
+          قابل اتمام‌اند و XP‌شان یک‌بار پرداخت می‌شود.
+        </p>
       </section>
 
       <section aria-labelledby="badges" className="space-y-3">

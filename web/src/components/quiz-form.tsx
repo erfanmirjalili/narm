@@ -47,6 +47,8 @@ type AttemptResult = {
       goalCompleted: boolean;
     };
   };
+  /** Daily quests completed by this attempt (server may send an empty list). */
+  quests?: { code: string; title: string; paidXp: number }[];
 };
 
 type Draft = {
@@ -269,6 +271,21 @@ export function QuizForm({
                 </span>
               ) : null}
             </div>
+          ) : null}
+
+          {result.quests && result.quests.length > 0 ? (
+            <ul className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
+              {result.quests.map((quest) => (
+                <li
+                  key={quest.code}
+                  data-testid={`quest-done-${quest.code}`}
+                  className="rounded-full bg-accent px-2.5 py-1 font-semibold text-on-accent"
+                >
+                  کوئست تکمیل شد: {quest.title}
+                  {quest.paidXp > 0 ? ` +${quest.paidXp} XP` : ""}
+                </li>
+              ))}
+            </ul>
           ) : null}
 
           {result.xp.capped && result.xp.awarded > 0 ? (
