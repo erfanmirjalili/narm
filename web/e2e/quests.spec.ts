@@ -77,6 +77,8 @@ test.describe("daily quests", () => {
     expect(scoreMatch).not.toBeNull();
     const score = Number(scoreMatch![1]);
     const maxScore = Number(scoreMatch![2]);
+    expect(score).toBeGreaterThanOrEqual(0);
+    expect(score).toBeLessThanOrEqual(maxScore);
 
     // Finishing the quiz completes the "finish a lesson" quest and shows it.
     await expect(page.getByTestId("quest-done-practice")).toContainText("+30 XP");
