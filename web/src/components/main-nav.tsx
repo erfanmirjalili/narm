@@ -41,6 +41,12 @@ function linksForRole(role: Role): NavLink[] {
         match: (path) => path.startsWith("/admin/ai-usage"),
         desktopOnly: true,
       },
+      {
+        href: "/admin/analytics",
+        label: "تحلیل",
+        match: (path) => path.startsWith("/admin/analytics"),
+        desktopOnly: true,
+      },
     ];
   }
 
