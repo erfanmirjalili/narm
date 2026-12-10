@@ -1,139 +1,23 @@
 import "dotenv/config";
-import { PrismaClient, QuestionType } from "@prisma/client";
+import bcrypt from "bcryptjs";
+import { PrismaClient, Role, CourseStatus } from "@prisma/client";
+import { BADGE_DEFINITIONS } from "../src/domain/gamification/badges";
+import { course, placementQuestions } from "./seed-data";
 
 const prisma = new PrismaClient();
 
-type SeedOption = {
-  text: string;
-  isCorrect: boolean;
-  order: number;
-};
+/**
+ * Stable IDs keep questions and options alive across seed runs. Replacing
+ * questions with `deleteMany` used to cascade-delete every attempt and answer
+ * that referenced them, so re-seeding wiped real learner progress.
+ */
+function questionId(lessonSlug: string, variant: number, order: number): string {
+  return `q_${lessonSlug}_v${variant}_${order}`;
+}
 
-type SeedQuestion = {
-  type: QuestionType;
-  prompt: string;
-  explanation: string;
-  order: number;
-  options: SeedOption[];
-};
-
-type SeedLesson = {
-  slug: string;
-  title: string;
-  content: string;
-  order: number;
-  xpReward: number;
-  questions: SeedQuestion[];
-};
-
-const course = {
-  slug: "system-design-basics",
-  title: "مبانی طراحی سیستم",
-  description:
-    "از مقیاس‌پذیری و Load Balancing تا Caching و صف‌ها — با درس‌های کوتاه، کوییز و تمرین.",
-  published: true,
-  lessons: [
-    {
-      slug: "scalability",
-      title: "مقیاس‌پذیری (Scalability)",
-      order: 1,
-      xpReward: 10,
-      content: `# مقیاس‌پذیری چیست؟
-
-مقیاس‌پذیری یعنی توانایی سیستم برای پاسخ‌دادن به بار بیشتر بدون افت کیفیت.
-
-## دو روش اصلی
-
-- **Vertical Scaling (Scale Up):** قدرت یک سرور را زیاد می‌کنیم؛ مثلاً CPU یا RAM بیشتر.
-- **Horizontal Scaling (Scale Out):** تعداد سرورها را زیاد می‌کنیم و بار را بین آن‌ها پخش می‌کنیم.
-
-مقیاس‌پذیری افقی معمولاً انعطاف‌پذیرتر است، ولی نیاز به Load Balancer و طراحی Stateless دارد.`,
-      questions: [
-        {
-          type: QuestionType.SINGLE_CHOICE,
-          prompt: "کدام گزینه نمونهٔ «Scale Out» (مقیاس‌پذیری افقی) است؟",
-          explanation:
-            "Scale Out یعنی افزودن سرورهای بیشتر به مجموعه؛ Scale Up یعنی قوی‌ترکردن یک سرور.",
-          order: 1,
-          options: [
-            {
-              text: "اضافه‌کردن یک سرور جدید به مجموعه",
-              isCorrect: true,
-              order: 1,
-            },
-            { text: "ارتقای رم سرور فعلی", isCorrect: false, order: 2 },
-            { text: "تعویض CPU با مدل قوی‌تر", isCorrect: false, order: 3 },
-            { text: "افزایش فضای دیسک سرور", isCorrect: false, order: 4 },
-          ],
-        },
-        {
-          type: QuestionType.SINGLE_CHOICE,
-          prompt:
-            "وقتی سیستم را افقی مقیاس می‌دهیم، کدام نیاز معمولاً جدی‌تر می‌شود؟",
-          explanation:
-            "با چند سرور، وضعیت کاربر نباید به یک سرور خاص گره بخورد؛ طراحی Stateless و Load Balancer لازم می‌شود.",
-          order: 2,
-          options: [
-            {
-              text: "طراحی Stateless و استفاده از Load Balancer",
-              isCorrect: true,
-              order: 1,
-            },
-            { text: "افزایش قدرت CPU فقط یک سرور", isCorrect: false, order: 2 },
-            { text: "حذف کامل دیتابیس", isCorrect: false, order: 3 },
-            { text: "کاهش تعداد کاربران", isCorrect: false, order: 4 },
-          ],
-        },
-      ],
-    },
-    {
-      slug: "load-balancing",
-      title: "تعادل بار (Load Balancing)",
-      order: 2,
-      xpReward: 10,
-      content: `# Load Balancing
-
-Load Balancer ترافیک ورودی را بین چند سرور پخش می‌کند تا هیچ سروری بیش از حد شلوغ نشود.
-
-## الگوریتم‌های رایج
-
-- **Round Robin:** به‌ترتیب بین سرورها می‌چرخد.
-- **Least Connections:** سروری را انتخاب می‌کند که کمترین اتصال فعال را دارد.
-- **IP Hash:** بر اساس IP کاربر، سرور ثابتی انتخاب می‌کند.
-
-**Health Check** باعث می‌شود سرور خراب از چرخه خارج شود.`,
-      questions: [
-        {
-          type: QuestionType.SINGLE_CHOICE,
-          prompt: "وظیفهٔ اصلی Load Balancer چیست؟",
-          explanation:
-            "Load Balancer ترافیک را بین سرورها پخش می‌کند تا بار متعادل شود و دسترس‌پذیری بالا برود.",
-          order: 1,
-          options: [
-            { text: "پخش ترافیک بین چند سرور", isCorrect: true, order: 1 },
-            { text: "ذخیره‌سازی دائمی داده‌ها", isCorrect: false, order: 2 },
-            { text: "کامپایل کد برنامه", isCorrect: false, order: 3 },
-            { text: "رمزنگاری کل دیتابیس", isCorrect: false, order: 4 },
-          ],
-        },
-        {
-          type: QuestionType.SINGLE_CHOICE,
-          prompt:
-            "کدام الگوریتم سروری را انتخاب می‌کند که کمترین اتصال فعال را دارد؟",
-          explanation:
-            "Least Connections به تعداد اتصال‌های فعال هر سرور نگاه می‌کند و سبک‌ترین را انتخاب می‌کند.",
-          order: 2,
-          options: [
-            { text: "Least Connections", isCorrect: true, order: 1 },
-            { text: "Round Robin", isCorrect: false, order: 2 },
-            { text: "IP Hash", isCorrect: false, order: 3 },
-            { text: "Random", isCorrect: false, order: 4 },
-          ],
-        },
-      ],
-    },
-  ] satisfies SeedLesson[],
-};
+function optionId(questionId: string, order: number): string {
+  return `o_${questionId}_${order}`;
+}
 
 async function main() {
   console.log("Seeding database...");
@@ -143,13 +27,13 @@ async function main() {
     update: {
       title: course.title,
       description: course.description,
-      published: course.published,
+      status: CourseStatus.PUBLISHED,
     },
     create: {
       slug: course.slug,
       title: course.title,
       description: course.description,
-      published: course.published,
+      status: CourseStatus.PUBLISHED,
     },
   });
 
@@ -177,25 +61,190 @@ async function main() {
       },
     });
 
-    // Keep the seed idempotent: replace the lesson's questions every run.
-    await prisma.question.deleteMany({ where: { lessonId: savedLesson.id } });
+    const keepQuestionIds: string[] = [];
 
     for (const question of lesson.questions) {
-      await prisma.question.create({
-        data: {
+      const variant = question.variant ?? 1;
+      const questionKey = questionId(lesson.slug, variant, question.order);
+      keepQuestionIds.push(questionKey);
+
+      await prisma.question.upsert({
+        where: { id: questionKey },
+        update: {
           lessonId: savedLesson.id,
           type: question.type,
           prompt: question.prompt,
           explanation: question.explanation,
           order: question.order,
-          options: {
-            create: question.options,
-          },
+          variant,
+          acceptedAnswers: question.acceptedAnswers ?? [],
         },
+        create: {
+          id: questionKey,
+          lessonId: savedLesson.id,
+          type: question.type,
+          prompt: question.prompt,
+          explanation: question.explanation,
+          order: question.order,
+          variant,
+          acceptedAnswers: question.acceptedAnswers ?? [],
+        },
+      });
+
+      const keepOptionIds: string[] = [];
+
+      for (const option of question.options) {
+        const optionKey = optionId(questionKey, option.order);
+        keepOptionIds.push(optionKey);
+
+        await prisma.option.upsert({
+          where: { id: optionKey },
+          update: {
+            questionId: questionKey,
+            text: option.text,
+            isCorrect: option.isCorrect,
+            order: option.order,
+          },
+          create: {
+            id: optionKey,
+            questionId: questionKey,
+            text: option.text,
+            isCorrect: option.isCorrect,
+            order: option.order,
+          },
+        });
+      }
+
+      if (keepOptionIds.length > 0) {
+        await prisma.option.deleteMany({
+          where: { questionId: questionKey, id: { notIn: keepOptionIds } },
+        });
+      }
+    }
+
+    // Only remove questions that are no longer in the seed. This is the one
+    // case where attempts can still be cascaded away, so content deletion
+    // should go through a migration or an explicit review.
+    if (keepQuestionIds.length > 0) {
+      await prisma.question.deleteMany({
+        where: { lessonId: savedLesson.id, id: { notIn: keepQuestionIds } },
       });
     }
 
     console.log(`  - lesson "${lesson.title}" ready`);
+  }
+
+  // Placement questions live in their own bank. Stable IDs keep the upsert
+  // idempotent; nothing references them except the stored answer JSON.
+  console.log("Seeding placement questions...");
+  const keepPlacementQuestionIds: string[] = [];
+
+  for (const question of placementQuestions) {
+    keepPlacementQuestionIds.push(question.id);
+
+    await prisma.placementQuestion.upsert({
+      where: { id: question.id },
+      update: {
+        type: question.type,
+        prompt: question.prompt,
+        explanation: question.explanation,
+        difficulty: question.difficulty,
+        order: question.order,
+      },
+      create: {
+        id: question.id,
+        type: question.type,
+        prompt: question.prompt,
+        explanation: question.explanation,
+        difficulty: question.difficulty,
+        order: question.order,
+      },
+    });
+
+    const keepOptionIds: string[] = [];
+    for (const option of question.options) {
+      const optionKey = `${question.id}__o${option.order}`;
+      keepOptionIds.push(optionKey);
+
+      await prisma.placementOption.upsert({
+        where: { id: optionKey },
+        update: {
+          questionId: question.id,
+          text: option.text,
+          isCorrect: option.isCorrect,
+          order: option.order,
+        },
+        create: {
+          id: optionKey,
+          questionId: question.id,
+          text: option.text,
+          isCorrect: option.isCorrect,
+          order: option.order,
+        },
+      });
+    }
+
+    await prisma.placementOption.deleteMany({
+      where: { questionId: question.id, id: { notIn: keepOptionIds } },
+    });
+  }
+
+  await prisma.placementQuestion.deleteMany({
+    where: { id: { notIn: keepPlacementQuestionIds } },
+  });
+  console.log(`  - ${placementQuestions.length} placement questions ready`);
+
+  // Badges are data: the same definitions the evaluator reads, upserted by a
+  // stable code so re-seeding never duplicates or re-dates an award.
+  for (const badge of BADGE_DEFINITIONS) {
+    await prisma.badge.upsert({
+      where: { code: badge.code },
+      update: {
+        title: badge.title,
+        description: badge.description,
+        criteria: badge.criteria,
+        threshold: badge.threshold,
+        order: badge.order,
+        active: true,
+      },
+      create: {
+        code: badge.code,
+        title: badge.title,
+        description: badge.description,
+        criteria: badge.criteria,
+        threshold: badge.threshold,
+        order: badge.order,
+        active: true,
+      },
+    });
+  }
+  console.log(`  - ${BADGE_DEFINITIONS.length} badges ready`);
+
+  // Demo accounts — development and E2E only. Never use these passwords in
+  // production; the README lists them and says so explicitly.
+  const demoPasswordHash = await bcrypt.hash("narm-dev-1405", 12);
+  const demoUsers = [
+    { email: "learner@narm.dev", name: "یادگیرندهٔ نمونه", role: Role.LEARNER },
+    { email: "teacher@narm.dev", name: "معلم نمونه", role: Role.TEACHER },
+    { email: "admin@narm.dev", name: "مدیر نمونه", role: Role.ADMIN },
+  ];
+
+  for (const demoUser of demoUsers) {
+    await prisma.user.upsert({
+      where: { email: demoUser.email },
+      update: {
+        name: demoUser.name,
+        role: demoUser.role,
+        passwordHash: demoPasswordHash,
+      },
+      create: {
+        email: demoUser.email,
+        name: demoUser.name,
+        role: demoUser.role,
+        passwordHash: demoPasswordHash,
+      },
+    });
+    console.log(`  - demo user "${demoUser.email}" ready`);
   }
 
   console.log(`Seed complete: course "${course.title}"`);

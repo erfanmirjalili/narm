@@ -1,10 +1,11 @@
 # طرح دیتابیس و ERD — نارم
 
-> نسخهٔ ۱٫۰ · اسپرینت ۱
-> بخش «پیاده‌شده» دقیقاً با `web/prisma/schema.prisma` و migration
-> `20261208000000_init` هم‌خوان است. بخش «برنامه‌ریزی‌شده» هدف اسپرینت‌های بعد است.
+> نسخهٔ ۱٫۱ · اسپرینت ۲
+> بخش «پیاده‌شده» با `web/prisma/schema.prisma` و migrationها هم‌خوان است.
+> جدول‌های جدید Sprint 2 (تعیین سطح، مرور، کش AI) در بخش ۳ آمده‌اند. بخش
+> «برنامه‌ریزی‌شده» هدف Sprintهای بعد است.
 
-## ۱. ERD پیاده‌شده (فاز ۰ + اسپرینت ۱)
+## ۱. ERD هسته (فاز ۰ + اسپرینت ۱)
 
 ```mermaid
 erDiagram
@@ -37,7 +38,9 @@ erDiagram
     string slug UK
     string title
     string description
-    bool published
+    enum status "DRAFT|PENDING_REVIEW|PUBLISHED|UNPUBLISHED|REJECTED"
+    string authorId FK "nullable, owner teacher"
+    string reviewNote "nullable"
     datetime createdAt
     datetime updatedAt
   }
@@ -61,6 +64,7 @@ erDiagram
     string prompt
     string explanation
     int order
+    string[] acceptedAnswers "for SHORT_TEXT"
   }
 
   Option {
@@ -82,6 +86,7 @@ erDiagram
     string id PK
     string userId FK
     string lessonId FK
+    string idempotencyKey "nullable, unique per user"
     int score
     int maxScore
     datetime completedAt
@@ -95,6 +100,7 @@ erDiagram
     string optionId FK "nullable"
     string textAnswer "nullable"
     bool isCorrect
+    json feedback "nullable"
   }
 
   XpEvent {
@@ -102,6 +108,7 @@ erDiagram
     string userId FK
     int amount
     string reason
+    string sourceId "nullable, unique per user+reason"
     datetime createdAt
   }
 ```
@@ -111,14 +118,14 @@ erDiagram
 | جدول | نقش | قیدهای مهم |
 |---|---|---|
 | `User` | هویت، نقش، XP/سطح کش‌شده | `email` یکتا؛ `role` پیش‌فرض LEARNER |
-| `Course` | دورهٔ یادگیری | `slug` یکتا؛ `published` دروازهٔ نمایش |
+| `Course` | دورهٔ یادگیری | `slug` یکتا؛ `status` تنها دروازهٔ نمایش؛ `authorId` مالک محتوا |
 | `Lesson` | درس | یکتا `(courseId, slug)`؛ index روی `(courseId, order)` |
-| `Question` | سؤال | `type` سه‌حالته؛ index `(lessonId, order)` |
+| `Question` | سؤال | `type` سه‌حالته؛ `acceptedAnswers` برای پاسخ کوتاه؛ index `(lessonId, order)` |
 | `Option` | گزینه | `isCorrect` فقط سمت سرور خوانده می‌شود |
 | `Enrollment` | عضویت در دوره | یکتا `(userId, courseId)` |
-| `LessonAttempt` | یک تلاش کامل | index `(userId, lessonId)` |
-| `AttemptAnswer` | پاسخ هر سؤال | `optionId` یا `textAnswer` (نه هر دو) |
-| `XpEvent` | دفتر XP | index `(userId, createdAt)` |
+| `LessonAttempt` | یک تلاش کامل | یکتا `(userId, idempotencyKey)`؛ index `(userId, lessonId)` |
+| `AttemptAnswer` | پاسخ هر سؤال | `optionId` یا `textAnswer` (نه هر دو)؛ `feedback` فقط برای `SHORT_TEXT` |
+| `XpEvent` | دفتر XP | یکتا `(userId, reason, sourceId)`؛ index `(userId, createdAt)` |
 
 ### چرا XP دفتر رویداد است؟
 
@@ -132,67 +139,122 @@ erDiagram
 پیشرفت (عضویت) و عملکرد (تلاش) دو مفهوم‌اند: کاربر می‌تواند چند بار تلاش کند،
 یا عضو شود و هنوز تلاش نکرده باشد.
 
-## ۳. جدول‌های برنامه‌ریزی‌شده (S2–S4)
+## ۳. جدول‌های Sprint ۲ (پیاده‌شده)
+
+| جدول | نقش | قید یکتا / کلید |
+|---|---|---|
+| `StreakDay` | روزهای فعالیت برای استریک | `(userId, day)` |
+| `PlacementQuestion` + `PlacementOption` | بانک ۸ سؤال تشخیصی، جدا از کوییز درس | شناسهٔ ثابت seed؛ index `(order)` و `(questionId, order)` |
+| `PlacementResult` | وضعیت/نمره/پاسخ‌ها و درس پیشنهادی | `userId` یکتا (اپ تک‌دوره‌ای) |
+| `ReviewSession` | یک دور مرور کامل | `(userId, idempotencyKey)` |
+| `ReviewAnswer` | پاسخ هر سؤال در مرور | `(sessionId, questionId)` |
+| `AiQuizGeneration` | کش خروجی معتبر کوییز تألیفی | `cacheKey` یکتا؛ index `(lessonSlug)`, `(createdAt)` |
+| `Badge` + `UserBadge` | تعریف و اعطای نشان (S3-A) | `code` یکتا؛ `(userId, badgeId)` یکتا؛ index `(userId, earnedAt)` |
+| `Quest` | کوئست روزانه + پیشرفت (S3-B) | `(userId, day, code)` یکتا؛ index `(userId, status)` |
+| `AiResponseCache` | کش پاسخ معتبر Tutor (S3-D) | `cacheKey` یکتا؛ index `(feature)`, `(createdAt)` |
+| `AuditLog` | ردپای تغییرناپذیر اقدامات تألیف/moderation (S3-E) | index `(actorId, createdAt)`, `(targetType, targetId)`؛ `actorId` FK آبشاری |
+| `Course.status/authorId/reviewNote/reviewedBy` | گردش تألیف و بازبینی (S3-E) | index `(status)`, `(authorId)`؛ وضعیت پیش‌فرض `DRAFT` |
+| `Friendship` | دوستی متقارن (S3-F) | `pairKey` یکتا از دو userId مرتب‌شده؛ index `(requesterId, status)`, `(addresseeId, status)` |
+
+`PlacementResult.answers` یک JSON با شکل
+`[{ questionId, optionId | null }]` است؛ `optionId: null` یعنی سؤال رد شده و در
+نمره‌دهی شرکت نمی‌کند. حذف کاربر همهٔ این ردیف‌ها را آبشاری پاک می‌کند.
+
+## ۴. جدول‌های برنامه‌ریزی‌شده (S4)
 
 | جدول | اسپرینت | نقش | قید یکتا / کلید |
 |---|---|---|---|
-| `StreakDay` | ۲ | روزهای فعالیت | `(userId, day)` |
-| `Badge` + `UserBadge` | ۲ | تعریف و اعطای نشان | `code`؛ `(userId, badgeId)` |
-| `PlacementResult` | ۲ | نتیجهٔ تعیین سطح | `(userId, courseId)` آخرین |
-| `Quest` | ۳ | کوئست روزانه | `(userId, day, code)` |
-| `Friendship` | ۳ | دوستی دوطرفه | `(requesterId, addresseeId)` |
-| `AiUsageLog` | ۳ | مصرف/هزینهٔ AI | index `(feature, createdAt)` |
+| `AiUsageLog` | ۴ | مصرف/هزینهٔ AI | index `(feature, createdAt)` |
 | `Pet` | ۴ | وضعیت پت | `userId` یکتا |
 | `PetReaction` | ۴ | قالب واکنش‌ها | `(species, stage, event, weight)` |
-| `AuditLog` | ۴ | حسابرسی اقدامات ادمین | index `(actorId, createdAt)` |
 | `UserSetting` | ۴ | صدا، سکوت، منطقهٔ زمانی | `userId` یکتا |
 
-> `User` در اسپرینت ۲–۴ فیلدهای `displayName`, `timezone`, `streakCount`,
-> `lastActiveDay` را می‌گیرد؛ افزودنشان با migration جدا انجام می‌شود.
+> `User` در Sprint 2 فیلدهای `currentStreak`, `longestStreak`, `lastActiveDay`
+> را دارد. روز فعالیت با منطقهٔ زمانی ثابت `Asia/Tehran` (`APP_TIME_ZONE` در
+> `src/domain/local-day.ts`) محاسبه می‌شود؛ `displayName` و `timezone` هنوز
+> پیاده نشده‌اند و در صورت نیاز با migration جدا اضافه می‌شوند.
 
-## ۴. ناوردا (Invariants)
+## ۵. ناوردا (Invariants)
 
 1. `SUM(XpEvent) = User.xp` — همیشه.
-2. هر `AttemptAnswer` دقیقاً یکی از `optionId`/`textAnswer` را دارد.
+2. هر `AttemptAnswer` دقیقاً یکی از `optionId`/`textAnswer` را دارد؛ `feedback`
+   فقط برای پاسخ‌های `SHORT_TEXT` معنا دارد (برای گزینه‌ای `null` است).
 3. هر `Question` از نوع `SINGLE_CHOICE` دقیقاً **یک** گزینهٔ درست دارد (در سطح سرویس
    و تست؛ دیتابیس قید مستقیم ندارد چون درج گزینه‌ها مرحله‌ای است).
 4. `LessonAttempt.maxScore` برابر مجموع وزن سؤال‌های آن درس در لحظهٔ تلاش.
 5. `Quest` پس از `expiresAt` قابل تکمیل نیست (بررسی سمت سرور).
 6. حذف `User` → حذف آبشاری داده‌های وابسته (Cascade در schema).
-7. `Course.published = false` → هیچ مسیر یادگیرنده آن را برنمی‌گرداند.
+7. `Course.status != PUBLISHED` → هیچ مسیر یادگیرنده آن را برنمی‌گرداند؛ فقط
+   `PUBLISHED` در فهرست/جزئیات/کوییز/Tutor/مرور دیده می‌شود. `DRAFT`/`REJECTED`
+   فقط برای نویسنده یا ادمین قابل خواندن است.
+8. یک `(userId, idempotencyKey)` فقط یک `LessonAttempt` می‌سازد؛ ارسال دوباره همان
+   نتیجه را برمی‌گرداند و XP جدید نمی‌دهد.
+9. یک `(userId, reason, sourceId)` فقط یک `XpEvent` می‌سازد؛ هر منبع پاداش حداکثر یک بار.
+10. `PlacementResult.userId` یکتاست؛ تعیین سطح یک نتیجه به‌ازای هر کاربر دارد و
+    `optionId: null` در `answers` یعنی سؤال رد شده (بدون نمره).
+11. `ReviewAnswer` فقط از سؤال‌های واجد شرایط همان جلسه است و
+    `(sessionId, questionId)` یکتاست؛ `XpEvent` مرور `sourceId=questionId` دارد.
+12. `AiQuizGeneration` فقط خروجی معتبر و منطبق با درخواست را نگه می‌دارد؛
+    `cacheKey` یکتاست و خطا/خروجی نامعتبر کش نمی‌شود.
+13. نشان هیچ `XpEvent` نمی‌نویسد؛ `(userId, badgeId)` یکتا است و اعطای تکراری
+    بی‌صدا رد می‌شود (S3-A).
+14. `AiResponseCache` فقط خروجی معتبر و امن را نگه می‌دارد؛ خطای provider،
+    خروجی نامعتبر و پاسخ نشت‌دهندهٔ حالت راهنما کش نمی‌شوند و `cacheKey`
+    یکتاست (S3-D).
+15. هر گذار `Course.status` فقط از جدول مجاز و در یک تراکنش با یک `AuditLog`
+    انجام می‌شود؛ ویرایش محتوا فقط در `DRAFT`/`REJECTED` (S3-E).
+16. `AuditLog` هرگز حذف/ویرایش نمی‌شود؛ `meta` فقط فرادادهٔ غیرحساس دارد و حذف
+    نویسنده/ادمین ردیف‌های audit را حذف نمی‌کند (بجز Cascade کاربر actor).
+17. `Friendship.pairKey` یکتاست و از دو userId مرتب‌شده ساخته می‌شود؛ برای هر زوج
+    حداکثر یک ردیف وجود دارد و `requesterId != addresseeId` (S3-F).
+18. لیدربورد هفتگی فقط `XpEvent`های `[دوشنبه ۰۰:۰۰ تهران، دوشنبه بعد)` و فقط
+    دوستان `ACCEPTED` + خود کاربر را جمع می‌زند؛ از `User.xp` استفاده نمی‌کند.
+19. `AttemptAnswer.feedback` فقط برای `SHORT_TEXT` نوشته می‌شود، همیشه بعد از
+    commit شدن نمره/XP است و نمره را تغییر نمی‌دهد؛ خروجی AI نامعتبر/خطا در
+    `AiResponseCache` با `feature=short_answer_feedback` کش نمی‌شود (S3-G).
 
-## ۵. استراتژی migration و seed
+## ۶. استراتژی migration و seed
 
 - هر تغییر schema → یک migration با نام تاریخ‌دار؛ هرگز ویرایش migration قدیمی.
 - `prisma migrate deploy` در CI و محیط تازه؛ `migrate dev` فقط محلی.
-- seed **idempotent** است: `upsert` دوره/درس و بازسازی سؤال‌های همان درس؛
-  اجرای دوباره داده تکراری نمی‌سازد.
-- دادهٔ نمونه: یک دورهٔ System Design + دو درس + چهار سؤال (۱۶ گزینه).
+- seed **idempotent** است: `upsert` دوره/درس/سؤال/گزینه با شناسهٔ ثابت؛ اجرای
+  دوباره داده تکراری نمی‌سازد و تلاش‌های موجود را پاک نمی‌کند. فقط سؤال/گزینه‌ای
+  که از seed حذف شده باشد پاک می‌شود (و در آن حالت پاسخ‌های وابسته هم آبشاری
+  حذف می‌شوند؛ حذف محتوا باید آگاهانه باشد).
+- دادهٔ نمونه: یک دورهٔ System Design + ۱۰ درس + ۴۲ سؤال (۲۱ در هر نسخه) + ۸
+  سؤال تعیین سطح + سه حساب دمو (`learner`/`teacher`/`admin`).
 - رمز دیتابیس فقط در `.env` محلی؛ CI مقدار خودش را دارد.
 
-## ۶. حریم خصوصی و نگهداشت
+## ۷. حریم خصوصی و نگهداشت
 
 - `passwordHash` هرگز در پاسخ API یا لاگ نمی‌آید.
 - `AiUsageLog` محتوای prompt/پاسخ را ذخیره نمی‌کند؛ فقط فراداده.
+- `AiResponseCache.input` فقط حالت، عنوان درس، متن سؤال، پاسخ خود یادگیرنده و
+  سطح است؛ ایمیل/نام/داده حساس در آن نیست و متن پاسخ درست در حالت راهنما
+  اصلاً در prompt قرار نمی‌گیرد.
 - `AuditLog.meta` نباید رمز یا کلید داشته باشد.
-- زمان‌ها UTC؛ محاسبهٔ «روز» با `User.timezone`.
+- زمان‌ها UTC؛ محاسبهٔ «روز» با منطقهٔ زمانی ثابت `Asia/Tehran` انجام می‌شود.
 - حذف حساب کاربر: حذف آبشاری + پاک‌شدن cache لیدربورد.
 
-## ۷. کارایی
+## ۸. کارایی
 
 | مسیر | ایندکس لازم |
 |---|---|
 | فهرست درس‌های دوره | `Lesson(courseId, order)` |
-| سؤال‌های درس | `Question(lessonId, order)` |
+| سؤال‌های درس | `Question(lessonId, variant, order)` |
 | تلاش‌های کاربر | `LessonAttempt(userId, lessonId)` |
 | XP هفته | `XpEvent(userId, createdAt)` |
-| لیدربورد | `XpEvent(createdAt)` + فیلتر دوستان (پس از S3) |
-| صف تأیید محتوا | `Course(published)` + وضعیت (پس از S2) |
+| مرور اخیر | `AttemptAnswer(attemptId)` + `LessonAttempt(userId, lessonId)` |
+| کش AI | `AiQuizGeneration(lessonSlug)`, `(createdAt)`؛ `AiResponseCache(cacheKey)` + `(feature)` |
+| بازخورد پاسخ کوتاه | `AttemptAnswer(attemptId)`؛ `AiResponseCache(cacheKey)` با `feature=short_answer_feedback` |
+| لیدربورد | `XpEvent(userId, createdAt)` + `Friendship(pairKey)` |
+| صف تأیید محتوا | `Course(status)` + `Course(authorId)` |
 
-## ۸. نقشهٔ مهاجرت از فاز ۰
+## ۹. نقشهٔ مهاجرت از فاز ۰
 
 | اسپرینت | تغییر |
 |---|---|
-| ۲ | `User.timezone/displayName/streakCount`؛ `StreakDay`, `Badge`, `UserBadge`, `PlacementResult`, `Question.source` |
-| ۳ | `Quest`, `Friendship`, `AiUsageLog`, `LessonAttempt.idempotencyKey` |
-| ۴ | `Pet`, `PetReaction`, `UserSetting`, `AuditLog`, `Course.authorId/status` |
+| ۱ | `Question.acceptedAnswers`؛ `LessonAttempt.idempotencyKey` + یکتایی؛ `XpEvent.sourceId` + یکتایی — migration `20261209000000_sprint1_attempt_idempotency` |
+| ۲ | `Question.variant` + `LessonAttempt.variant`؛ `StreakDay`؛ `PlacementQuestion/Option/Result`؛ `ReviewSession/Answer`؛ `AiQuizGeneration` — migrationهای `sprint2_*` |
+| ۳ | `Badge`, `UserBadge` — migration `20261209150000_sprint3_badges`؛ `Quest` — migration `20261209160000_sprint3_quests`؛ `AiResponseCache` — migration `20261209170000_sprint3_tutor_cache`؛ `Course.status/authorId/review*` + `AuditLog` — migration `20261209180000_sprint3_authoring` (backfill `published=true` → `PUBLISHED`، سپس حذف `published`)؛ `Friendship` — migration `20261209190000_sprint3_friendship`؛ `AttemptAnswer.feedback` — migration `20261209200000_sprint3_short_answer_feedback`؛ باقی‌مانده: `AiUsageLog` |
+| ۴ | `Pet`, `PetReaction`, `UserSetting` |

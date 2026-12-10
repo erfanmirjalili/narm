@@ -28,6 +28,8 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/narm_test?schema=public
       NEXT_PUBLIC_APP_URL: http://localhost:3000
+      # Test-only secret: signing cookies in CI does not need production secrecy.
+      AUTH_SECRET: ci-only-secret-not-used-in-production
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -62,3 +64,15 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: npm run test:e2e

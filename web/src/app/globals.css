@@ -1,24 +1,273 @@
 @import "tailwindcss";
 
-:root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+/*
+ * Semantic design tokens.
+ *
+ * Every surface, border and text colour in the app maps to one of these
+ * variables. `.dark` (set on <html> by the theme toggle) only swaps the
+ * values, so components never need `dark:` variants and cannot drift.
+ */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-ink: var(--brand-ink);
+  --color-on-brand: var(--on-brand);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-on-accent: var(--on-accent);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-ink: var(--warn-ink);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-ink: var(--danger-ink);
+  --color-on-danger: var(--on-danger);
+
+  --font-sans: "Vazirmatn", "Segoe UI", Tahoma, system-ui, sans-serif;
+
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 16px 40px -20px rgb(15 23 42 / 0.25);
+  --shadow-pop: 0 18px 50px -16px rgb(15 23 42 / 0.35);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+:root {
+  color-scheme: light;
+
+  --canvas: #f4f6fb;
+  --surface: #ffffff;
+  --surface-2: #eef1f8;
+  --surface-3: #e3e8f3;
+
+  --ink: #0f172a;
+  --ink-soft: #334155;
+  --muted: #5b6b84;
+
+  --line: #e2e8f0;
+  --line-strong: #c8d2e2;
+
+  --brand: #4f46e5;
+  --brand-strong: #4338ca;
+  --brand-soft: #eef2ff;
+  --brand-ink: #3730a3;
+  --on-brand: #ffffff;
+
+  --accent: #10b981;
+  --accent-soft: #ecfdf5;
+  --accent-ink: #047857;
+  --on-accent: #052e16;
+
+  --warn: #f59e0b;
+  --warn-soft: #fffbeb;
+  --warn-ink: #b45309;
+
+  --danger: #e11d48;
+  --danger-soft: #fff1f2;
+  --danger-ink: #be123c;
+  --on-danger: #ffffff;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --canvas: #070d1a;
+  --surface: #0e1729;
+  --surface-2: #172138;
+  --surface-3: #1f2b46;
+
+  --ink: #e9eefb;
+  --ink-soft: #cbd5e1;
+  --muted: #93a2b8;
+
+  --line: #23304a;
+  --line-strong: #35435f;
+
+  --brand: #818cf8;
+  --brand-strong: #a5b4fc;
+  --brand-soft: #1e1b4b;
+  --brand-ink: #c7d2fe;
+  --on-brand: #0b1020;
+
+  --accent: #34d399;
+  --accent-soft: #052e2b;
+  --accent-ink: #6ee7b7;
+  --on-accent: #052e16;
+
+  --warn: #fbbf24;
+  --warn-soft: #2a2109;
+  --warn-ink: #fcd34d;
+
+  --danger: #fb7185;
+  --danger-soft: #2b0d17;
+  --danger-ink: #fda4af;
+  --on-danger: #2b0d17;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   margin: 0;
-  background: var(--background);
-  color: var(--foreground);
-  font-family:
-    "Vazirmatn",
-    "Segoe UI",
-    Tahoma,
-    system-ui,
-    -apple-system,
-    sans-serif;
+  min-height: 100vh;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans), sans-serif;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--brand) 25%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* A single, short entrance for cards. Only runs when motion is welcome. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rise-in {
+    animation: rise-in 0.35s ease-out both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Minimal typography for lesson Markdown (no plugin needed). */
+.lesson-content {
+  line-height: 2;
+  color: var(--ink-soft);
+}
+
+.lesson-content h1,
+.lesson-content h2,
+.lesson-content h3 {
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.6;
+  margin-block: 1.6em 0.6em;
+}
+
+.lesson-content h1 {
+  font-size: 1.5rem;
+}
+
+.lesson-content h2 {
+  font-size: 1.25rem;
+}
+
+.lesson-content h3 {
+  font-size: 1.1rem;
+}
+
+.lesson-content p {
+  margin-block: 0.75em;
+}
+
+.lesson-content ul,
+.lesson-content ol {
+  margin-block: 0.75em;
+  padding-inline-start: 1.5em;
+}
+
+.lesson-content ul {
+  list-style: disc;
+}
+
+.lesson-content ol {
+  list-style: decimal;
+}
+
+.lesson-content li {
+  margin-block: 0.35em;
+}
+
+.lesson-content strong {
+  color: var(--ink);
+}
+
+.lesson-content a {
+  color: var(--brand-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.lesson-content code {
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  border-radius: 0.35rem;
+  padding: 0.15rem 0.35rem;
+  font-size: 0.9em;
+}
+
+.lesson-content pre {
+  background: #050a14;
+  color: #e2e8f0;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  overflow-x: auto;
+  margin-block: 1em;
+}
+
+.lesson-content pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+
+.lesson-content blockquote {
+  border-inline-start: 4px solid var(--line-strong);
+  padding-inline-start: 1rem;
+  color: var(--muted);
+  margin-block: 1em;
+}
+
+.lesson-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-block: 1em;
+  font-size: 0.95rem;
+}
+
+.lesson-content th,
+.lesson-content td {
+  border: 1px solid var(--line);
+  padding: 0.5rem 0.75rem;
+  text-align: right;
+}
+
+.lesson-content th {
+  background: var(--surface-2);
 }

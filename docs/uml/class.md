@@ -1,8 +1,9 @@
 # نمودار کلاس — نارم
 
-> نسخهٔ ۱٫۰ · اسپرینت ۱
-> مدل دامنه + سرویس‌های منطقی. فیلدهای زیرمجموعهٔ «S2+» هنوز در schema پیاده نشده‌اند
-> و صرفاً هدف طراحی‌اند؛ بقیه با `web/prisma/schema.prisma` هم‌خوان‌اند.
+> نسخهٔ ۱٫۱ · اسپرینت ۲
+> مدل دامنه + سرویس‌های منطقی. کلاس‌های پیاده‌شدهٔ Sprint 2 با
+> `web/prisma/schema.prisma` هم‌خوان‌اند؛ کلاس‌های نشان/کوئست/دوستان/پت/لاگ
+> (`S3+`) هنوز طراحی‌اند و در schema وجود ندارند.
 
 ```mermaid
 classDiagram
@@ -11,15 +12,14 @@ classDiagram
   class User {
     +String id
     +String email
+    +String name
     +String passwordHash
     +Role role
-    +String displayName
-    +String timezone
     +Int xp
     +Int level
-    +Int streakCount
+    +Int currentStreak
+    +Int longestStreak
     +Date lastActiveDay
-    +Boolean petMuted
     +DateTime createdAt
   }
 
@@ -29,8 +29,8 @@ classDiagram
     +String title
     +String description
     +Boolean published
-    +String authorId
-    +ContentStatus status
+    +DateTime createdAt
+    +DateTime updatedAt
   }
 
   class Lesson {
@@ -50,7 +50,8 @@ classDiagram
     +String prompt
     +String explanation
     +Int order
-    +String source
+    +Int variant
+    +String[] acceptedAnswers
   }
 
   class Option {
@@ -97,9 +98,13 @@ classDiagram
   }
 
   class StreakDay {
+    +String id
     +String userId
     +Date day
-    +String timezone
+    +Int lessonsCompleted
+    +Int correctAnswers
+    +Int totalAnswers
+    +Boolean goalAwarded
     +DateTime createdAt
   }
 
@@ -140,9 +145,59 @@ classDiagram
   class PlacementResult {
     +String id
     +String userId
-    +String courseId
-    +Int level
+    +PlacementStatus status
     +Int score
+    +Int maxScore
+    +String recommendedLessonId
+    +Json answers
+    +DateTime startedAt
+    +DateTime completedAt
+  }
+
+  class PlacementQuestion {
+    +String id
+    +QuestionType type
+    +String prompt
+    +String explanation
+    +Int difficulty
+    +Int order
+  }
+
+  class PlacementOption {
+    +String id
+    +String questionId
+    +String text
+    +Boolean isCorrect
+    +Int order
+  }
+
+  class ReviewSession {
+    +String id
+    +String userId
+    +String idempotencyKey
+    +Int score
+    +Int maxScore
+    +Int xpAwarded
+    +DateTime createdAt
+  }
+
+  class ReviewAnswer {
+    +String id
+    +String sessionId
+    +String questionId
+    +String optionId
+    +String textAnswer
+    +Boolean isCorrect
+  }
+
+  class AiQuizGeneration {
+    +String id
+    +String cacheKey
+    +String lessonSlug
+    +String provider
+    +String model
+    +Json input
+    +Json output
     +DateTime createdAt
   }
 
@@ -234,7 +289,14 @@ classDiagram
   User "1" --> "1" Pet
   User "1" --> "*" AiUsageLog
   User "1" --> "*" StreakDay
-  User "1" --> "*" PlacementResult
+  User "1" --> "0..1" PlacementResult
+  User "1" --> "*" ReviewSession
+
+  PlacementQuestion "1" --> "*" PlacementOption
+  Lesson "1" --> "*" PlacementResult : recommendedLesson
+  ReviewSession "1" --> "*" ReviewAnswer
+  Question "1" --> "*" ReviewAnswer
+  Option "1" --> "*" ReviewAnswer
 
   Course "1" --> "*" Lesson
   Course "1" --> "*" Enrollment
@@ -251,7 +313,6 @@ classDiagram
   Friendship --> User : addressee
 
   Pet "1" --> "*" PetReaction : uses templates
-  Course --> User : author
 
   XpEngine ..> XpEvent : creates
   XpEngine ..> User : updates
@@ -274,5 +335,11 @@ classDiagram
   تعویض Mock/واقعی فقط env است.
 - **`PetReaction` داده‌محور:** متن‌ها در دیتابیس‌اند تا افزودن واکنش نیاز به deploy نداشته باشد.
 - **`AiUsageLog` و `AuditLog` جدا:** یکی برای هزینه/کارایی، دیگری برای پاسخگویی اقدامات مدیریتی.
+- **کلاس‌های `S3+`:** `Badge`/`UserBadge`/`Quest`/`Friendship`/`Pet`/`PetReaction`/
+  `AiUsageLog`/`AuditLog` فقط هدف طراحی‌اند و هنوز در schema نیستند؛ پیاده‌سازی
+  Sprint 2 شامل تعیین سطح، مرور و کش تولید کوییز است.
 - **قیدهای یکتا:** `Enrollment(userId, courseId)`، `UserBadge(userId, badgeId)`،
-  `Quest(userId, day, code)` و `LessonAttempt(userId, idempotencyKey)` از تکرار جلوگیری می‌کنند.
+  `Quest(userId, day, code)`، `LessonAttempt(userId, idempotencyKey)`،
+  `PlacementResult(userId)`، `ReviewSession(userId, idempotencyKey)`،
+  `ReviewAnswer(sessionId, questionId)` و `AiQuizGeneration(cacheKey)` از تکرار
+  جلوگیری می‌کنند.

@@ -7,18 +7,40 @@
 
 ---
 
-## وضعیت فعلی: فاز ۰
+## وضعیت فعلی: Sprint 1 ✅ · Sprint 2 ✅ · Sprint 3 ✅ (S3-A…S3-G)
 
 - [x] ساختار مخزن و پوشه‌ها
 - [x] Next.js 16 + TypeScript + Tailwind CSS 4
 - [x] Prisma + PostgreSQL
-- [x] مدل‌های پایه و اولین migration
-- [x] seed محتوای نمونهٔ System Design (۱ دوره، ۲ درس)
+- [x] مدل‌های پایه و migrationها
+- [x] seed محتوای System Design (۱ دوره، ۱۰ درس، ۴۲ سؤال در ۲ نسخه + ۸ سؤال تعیین سطح)
 - [x] endpoint سلامت `/api/health`
-- [x] تست واحد قوانین XP/Level (Vitest)
-- [x] CI با GitHub Actions + سرویس PostgreSQL
-- [x] اجرای migration و seed روی دیتابیس محلی (`narm`، UTF8)
+- [x] احراز هویت Credentials + نقش‌ها + محافظت مسیرها
+- [x] صفحه‌های دوره/درس + کوییز با نمره‌دهی سمت سرور
+- [x] داشبورد پیشرفت + نمایش درصد پیشرفت در فهرست دوره‌ها
+- [x] XP به‌صورت دفتر رویداد + سطح + سقف روزانه + idempotency
+- [x] XP بهبود در تلاش تکراری؛ کاربر با هر شروع می‌تواند به سقف درس برسد
+- [x] پاداش روزانه: اولین فعالیت `+۱۰`، استریک ۷ روزه `+۵۰`، هدف روزانه `+۲۰`
+- [x] استریک با مرز روز تهران، نمایش در هدر/داشبورد و ریست پس از وقفه
+- [x] چرخش نسخه‌های هم‌سطح کوییز با بهترین نمرهٔ مشترک در سطح درس
+- [x] seed idempotent با شناسهٔ ثابت سؤال/گزینه؛ بدون پاک‌کردن تلاش‌ها
+- [x] آزمون تعیین سطح تشخیصی ۸ سؤالی، قابل رد کردن/ادامه، فقط مشورتی
+- [x] مرور سبک اشتباه‌های اخیر با XP یک‌باره و بدون فارم
+- [x] گیت‌وی AI با Mock پیش‌فرض و تولید کوییز کش‌شده در زمان تألیف
+- [x] نشان‌های داده‌محور با اعطای idempotent و صفحهٔ `/achievements`
+- [x] کوئست روزانهٔ شخصی‌سازی‌شده با پاداش یک‌باره و انقضای پایان روز
+- [x] مسیر تطبیقی: موضوعات ضعیف، فعالیت ۷ روز و قدم بعدی مشورتی
+- [x] Tutor سه‌حالته با fallback، کش و محافظت prompt injection
+- [x] رابط کاربری بازطراحی‌شده با توکن‌های معنایی و انتخاب تم روشن/تاریک/سیستم
+- [x] منوی حساب با XP، سطح و خروج؛ ناوبری فعال و نوار پیشرفت مشترک
+- [x] حالت‌های loading / empty / error / not-found
+- [x] تست واحد، یکپارچه (PostgreSQL) و E2E (Playwright)
+- [x] CI با GitHub Actions + سرویس PostgreSQL + اجرای E2E
 - [x] تأیید سلامت: `/api/health` → `200 / database: up`
+- [x] نشان‌های داده‌محور با اعطای خودکار idempotent و صفحهٔ `/achievements` (S3-A)
+- [x] تألیف معلم و moderation: پیش‌نویس → بازبینی → انتشار، پیش‌نویس AI و `AuditLog` (S3-E)
+- [x] دوستان با زوج متقارن و لیدربورد هفتگی دوشنبه–یکشنبه به وقت تهران (S3-F)
+- [x] بازخورد کیفی پاسخ کوتاه با نمرهٔ قطعی، `AttemptAnswer.feedback` و fallback (S3-G)
 
 ---
 
@@ -59,7 +81,7 @@ CREATE DATABASE narm
 .\scripts\setup-db.ps1
 ```
 
-این اسکریپت رمز `postgres` را مخفی می‌پرسد، `web/.env` را با URL امن می‌سازد، migrationها را اعمال و seed را اجرا می‌کند. اگر PowerShell اجرای اسکریپت را بلاک کرد:
+این اسکریپت رمز `postgres` را مخفی می‌پرسد، `web/.env` را با URL امن و یک `AUTH_SECRET` تصادفی می‌سازد (اگر قبلاً وجود داشته باشد نگه می‌دارد)، migrationها را اعمال و seed را اجرا می‌کند. اگر PowerShell اجرای اسکریپت را بلاک کرد:
 
 ```powershell
 powershell -executionpolicy bypass -file .\scripts\setup-db.ps1
@@ -74,10 +96,17 @@ Copy-Item .env.example .env
 notepad .env
 ```
 
-در `web/.env` رمز واقعی `postgres` را جایگزین `CHANGE_ME` کن:
+در `web/.env` رمز واقعی `postgres` را جایگزین `CHANGE_ME` کن و برای `AUTH_SECRET` یک مقدار تصادفی بگذار:
 
 ```env
 DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/narm?schema=public"
+AUTH_SECRET="..."
+```
+
+تولید secret:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
 
 اگر رمز شامل `@`، `:`، `/`، `#`، `?`، `&` یا `%` است، باید URL-encode شود (مثلاً `@` → `%40`).
@@ -99,6 +128,88 @@ npm run dev
 
 - اپ: <http://localhost:3000>
 - سلامت سرور: <http://localhost:3000/api/health>
+
+### حساب‌های دمو (فقط توسعه)
+
+همهٔ حساب‌ها با رمز مشترک `narm-dev-1405` ساخته می‌شوند:
+
+| نقش | ایمیل |
+|---|---|
+| یادگیرنده | `learner@narm.dev` |
+| معلم | `teacher@narm.dev` |
+| مدیر | `admin@narm.dev` |
+
+> این رمزها فقط برای دمو و E2E هستند. در محیط واقعی باید حذف/تغییر کنند.
+>
+> **مسیر تألیف:** با `teacher@narm.dev` به «پنل معلم» برو؛ پیش‌نویس بساز، درس و
+> سؤال اضافه کن و «ارسال برای بازبینی» بزن. با `admin@narm.dev` در «صف بازبینی»
+> تأیید/رد کن. دوره فقط بعد از تأیید برای یادگیرنده دیده می‌شود.
+>
+> **مسیر دوستان:** با دو حساب وارد شو، از `/friends` با ایمیل دقیق درخواست بده،
+> با حساب دوم بپذیر و در `/leaderboard` رتبهٔ XP همین هفته (دوشنبه–یکشنبه تهران)
+> را ببین. بدون دوست، لیدربورد حالت خالی و رتبهٔ خودت را نشان می‌دهد.
+>
+> **بازخورد پاسخ کوتاه:** در درس «کش (Caching)» پاسخ کوتاه را بده؛ بعد از ثبت،
+> زیر همان سؤال «بازخورد نوشتاری» و «قدم بعدی» را می‌بینی. نمره و XP فقط از
+> منطق قطعی می‌آیند.
+
+### ریست پیشرفت (فقط توسعه)
+
+اگر می‌خواهی XP و تلاش‌های یک حساب را پاک کنی و درس‌ها را از صفر بازی کنی:
+
+```powershell
+npm run db:reset-progress -- learner@narm.dev
+
+# یا برای همهٔ حساب‌ها
+npm run db:reset-progress -- --all
+```
+
+حساب، ثبت‌نام و محتوا دست‌نخورده می‌مانند؛ فقط تلاش‌ها، رویدادهای XP،
+روزهای استریک (`StreakDay`) و مقدار `User.xp`/`User.level`/استریک صفر می‌شوند.
+این اسکریپت در `NODE_ENV=production` اجرا نمی‌شود مگر با `ALLOW_PROGRESS_RESET=1`.
+
+### مسیرهای اصلی
+
+| مسیر | دسترسی | توضیح |
+|---|---|---|
+| `/` | عمومی | معرفی + CTA |
+| `/register`, `/login` | عمومی | ثبت‌نام و ورود |
+| `/courses` | نیازمند ورود | فهرست دوره‌ها + پیشرفت هر دوره |
+| `/dashboard` | نیازمند ورود | آمار، دوره‌های من و فعالیت اخیر |
+| `/courses/[slug]` | نیازمند ورود | جزئیات و ثبت‌نام دوره |
+| `/courses/[slug]/lessons/[lessonSlug]` | نیازمند ورود | درس + کوییز |
+| `/placement` | نیازمند ورود | آزمون تعیین سطح و نتیجه |
+| `/review` | نیازمند ورود | مرور اشتباه‌های اخیر |
+| `/achievements` | نیازمند ورود | کتابخانهٔ نشان‌ها (کسب‌شده/قفل) |
+| `POST /api/lessons/[id]/attempt` | نیازمند ورود | نمره‌دهی و XP |
+| `POST /api/placement` | نیازمند ورود | شروع، پاسخ، رد کردن، پایان و شروع دوبارهٔ آزمون |
+| `POST /api/review` | نیازمند ورود | نمره‌دهی مرور |
+| `/api/health` | عمومی | سلامت اپ و دیتابیس |
+
+---
+
+## رابط کاربری و تم
+
+- طراحی با **توکن‌های رنگ معنایی** در `web/src/app/globals.css` انجام می‌شود
+  (`--canvas`, `--surface`, `--ink`, `--brand`, `--accent`, …)؛ کامپوننت‌ها فقط
+  از utilityهایی مثل `bg-surface`، `text-ink` و `border-line` استفاده می‌کنند.
+- تم تاریک با کلاس `.dark` روی `<html>` و بازتعریف همان توکن‌ها اعمال می‌شود؛
+  بنابراین هر دو تم همیشه هماهنگ می‌مانند و هیچ کلاس `dark:` پراکنده‌ای لازم نیست.
+- دکمهٔ انتخاب تم در هدر سه حالت **روشن / تاریک / هماهنگ با سیستم** دارد.
+  انتخاب در `localStorage` (کلید `narm-theme`) ذخیره می‌شود و اسکریپت کوچکی در
+  `app/layout.tsx` پیش از اولین paint آن را اعمال می‌کند تا فلش تم رخ ندهد.
+  در حالت «سیستم»، تغییر تم سیستم‌عامل به‌صورت زنده دنبال می‌شود.
+- خروج از حساب به داخل **منوی حساب** منتقل شده است: نام، ایمیل، نقش، XP/سطح و
+  لینک‌های میان‌بر؛ در موبایل هم همین منو در دسترس است.
+- نوارهای پیشرفت از یک کامپوننت مشترک (`ProgressBar`) با toneهای
+  `brand | accent | inverse` و ویژگی‌های `role="progressbar"`/`aria-valuetext`
+  استفاده می‌کنند.
+- دسترسی‌پذیری: لینک «پرش به محتوای اصلی»، `:focus-visible` سراسری، بستن
+  منوها با `Escape` یا کلیک بیرون، و رنگ متن جدا (`--on-brand`) برای کنتراست
+  کافی روی دکمه‌های رنگی در هر دو تم.
+
+> ترجیح تم فعلاً سمت مرورگر است و به پروفایل کاربر وصل نیست؛ همگام‌سازی
+> بین دستگاه‌ها از کاندیداهای Sprint 2 است.
 
 ---
 
@@ -128,12 +239,17 @@ DATABASE_URL="postgresql://postgres:postgres@localhost:5433/narm?schema=public"
 | `npm run build` | build تولیدی |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | بررسی TypeScript |
-| `npm test` | تست‌های واحد (Vitest) |
+| `npm test` | تست‌های واحد + یکپارچه (Vitest؛ یکپارچه به PostgreSQL نیاز دارد) |
+| `npm run test:e2e` | E2E با Playwright (نیازمند build و دیتابیس) |
+| `npm run test:e2e:ui` | اجرای E2E در حالت UI |
+| `npm run test:e2e:install` | نصب مرورگر Chromium برای Playwright |
 | `npm run db:generate` | تولید Prisma Client |
 | `npm run db:migrate` | ساخت/اعمال migration در توسعه |
 | `npm run db:migrate:deploy` | اعمال migrationهای موجود |
 | `npm run db:seed` | درج محتوای نمونه |
+| `npm run db:reset-progress` | پاک‌کردن XP و تلاش‌ها برای شروع دوباره (فقط توسعه) |
 | `npm run db:studio` | Prisma Studio |
+| `npm run ai:generate-quiz -- --lesson <slug>` | تولید/خواندن کوییز تألیفی با Mock (بدون API key) |
 
 ---
 
@@ -141,25 +257,29 @@ DATABASE_URL="postgresql://postgres:postgres@localhost:5433/narm?schema=public"
 
 ```
 Narm_project/
-├── .github/workflows/ci.yml   # CI: lint, typecheck, test, build
-├── docs/                      # سند تحلیل و طراحی، UML، ERD
+├── .github/workflows/ci.yml   # CI: lint, typecheck, test, build, e2e
+├── docs/                      # سند تحلیل و طراحی، UML، ERD، معماری، Sprint 1 و 2
 ├── prompts/                   # promptهای LLM (از اسپرینت ۲)
-├── scripts/setup-db.ps1       # راه‌اندازی دیتابیس محلی + seed
+├── scripts/setup-db.ps1       # راه‌اندازی دیتابیس محلی + migration + seed
 ├── web/                       # اپ Next.js
-│   ├── prisma.config.ts       # تنظیمات Prisma (schema، seed)
+│   ├── e2e/                   # تست‌های Playwright
+│   ├── playwright.config.ts
+│   ├── prisma.config.ts
 │   ├── prisma/
 │   │   ├── schema.prisma
 │   │   ├── migrations/
 │   │   └── seed.ts
 │   └── src/
 │       ├── app/
-│       │   ├── api/health/route.ts
-│       │   ├── layout.tsx
+│       │   ├── (auth)/        # login, register
+│       │   ├── (app)/         # صفحه‌های محافظت‌شده (courses, dashboard, …)
+│       │   ├── api/           # health, auth, attempt
 │       │   └── page.tsx
-│       └── lib/
-│           ├── prisma.ts
-│           ├── xp.ts
-│           └── xp.test.ts
+│       ├── components/        # UI و فرم کوییز
+│       ├── domain/            # XP، نمره‌دهی، اعتبارسنجی، throttle
+│       ├── server/            # auth، actions، db، services
+│       ├── lib/prisma.ts
+│       └── types/
 ├── docker-compose.yml         # PostgreSQL اختیاری
 └── README.md
 ```
@@ -172,7 +292,8 @@ Narm_project/
 - **دیتابیس:** PostgreSQL 17 (بومی)
 - **ORM:** Prisma 6
 - **UI:** فارسی RTL + Tailwind CSS 4
-- **AI:** provider-agnostic؛ از اسپرینت ۲
+- **AI:** provider-agnostic؛ Mock پیش‌فرض، تولید کوییز زمان تألیف، Tutor سه‌حالته و بازخورد کیفی پاسخ کوتاه
+- **تألیف:** گردش `Course.status` + `AuditLog`؛ پیش‌نویس AI فقط با تأیید معلم ذخیره می‌شود
 - **پت:** کازمتیک، بدون مرگ، واکنش‌های از پیش‌نوشته (حالت A)
 - **محتوا:** System Design
 
@@ -180,4 +301,17 @@ Narm_project/
 
 ## قدم بعدی
 
-اسپرینت ۱: احراز هویت و نقش‌ها، مرور دوره/درس، کوییز با نمره‌دهی سمت سرور، XP/Level و سند طراحی نسخهٔ ۱.
+Sprint 2 کامل شد: چرخش نسخه، استریک/پاداش روزانه، تعیین سطح تشخیصی، مرور سبک،
+۱۰ درس و گیت‌وی Mock AI. Sprint 3 کامل شد: نشان‌ها، کوئست
+روزانه، مسیر تطبیقی، Tutor سه‌حالته، گردش تألیف/moderation با `AuditLog`،
+دوستان/لیدربورد هفتگی و بازخورد کیفی پاسخ کوتاه.
+جزئیات Sprint 1 در
+[`docs/sprint-1.md`](./docs/sprint-1.md)، Sprint 2 در
+[`docs/sprint-2.md`](./docs/sprint-2.md)، Sprint 3 در
+[`docs/sprint-3.md`](./docs/sprint-3.md)، قابلیت‌های AI در
+[`docs/ai.md`](./docs/ai.md) و معماری در
+[`docs/architecture.md`](./docs/architecture.md) است.
+
+> محدودیت آگاهانه: throttle ورود/Tutor و rate limit در حافظهٔ فرایند است و برای
+> چند instance کافی نیست؛ در استقرار واقعی باید به Redis منتقل شود. لاگ
+> مصرف/بودجهٔ AI و streaming پاسخ Tutor هنوز پیاده نشده‌اند.

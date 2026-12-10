@@ -1,0 +1,621 @@
+import "server-only";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { scoreAttempt, type ScoringQuestion } from "@/domain/scoring";
+import { RULES, XP_REASONS, levelFromXp, quizXp } from "@/domain/gamification/rules";
+import { dailyRewardXp } from "@/domain/gamification/daily";
+import { addDays, localDayKey, localDayStart } from "@/domain/local-day";
+import { awardEligibleBadges, type BadgeAward } from "@/server/services/badges";
+import { applyAttemptToQuests, type QuestCompletion } from "@/server/services/quests";
+import {
+  generateShortAnswerFeedback,
+  parseStoredFeedback,
+} from "@/server/services/feedback";
+import {
+  buildShortAnswerFallback,
+  type StoredShortAnswerFeedback,
+} from "@/domain/ai/feedback-contract";
+import type { ShortAnswerFeedbackProvider } from "@/server/ai/feedback-provider";
+import type { AttemptPayload } from "@/domain/validation/attempt";
+
+export class AttemptError extends Error {
+  constructor(
+    readonly code: "not_found" | "invalid" | "forbidden",
+    message: string,
+  ) {
+    super(message);
+    this.name = "AttemptError";
+  }
+}
+
+export type AttemptAnswerView = {
+  questionId: string;
+  isCorrect: boolean;
+  correctOptionId: string | null;
+  correctText: string | null;
+  givenOptionId: string | null;
+  givenText: string | null;
+  explanation: string | null;
+  /** AI or fallback feedback for SHORT_TEXT; `null` for choice questions. */
+  feedback: StoredShortAnswerFeedback | null;
+};
+
+export type DailyXpView = {
+  /** Daily bonus XP included in `awarded` by this attempt. */
+  awarded: number;
+  activity: number;
+  streakBonus: number;
+  goal: number;
+  /** Streak value after this activity. */
+  streak: number;
+  /** True when the daily-goal bonus was paid by this attempt. */
+  goalCompleted: boolean;
+};
+
+export type AttemptResponse = {
+  score: number;
+  maxScore: number;
+  duplicate: boolean;
+  /** Quiz variant that was served and scored. */
+  variant: number;
+  answers: AttemptAnswerView[];
+  xp: {
+    awarded: number;
+    raw: number;
+    capped: boolean;
+    total: number;
+    level: number;
+    levelUp: boolean;
+    /** Best score before this attempt (for explaining a repeat award). */
+    previousBest: number;
+    /** Best score after this attempt. */
+    best: number;
+    /** True when this attempt beat the previous best score. */
+    improved: boolean;
+    /** Streak and daily-habit bonuses paid by this attempt. */
+    daily: DailyXpView;
+  };
+  /** Badges earned by this attempt (empty when none became eligible). */
+  badges: BadgeAward[];
+  /** Daily quests this attempt completed (empty when none finished). */
+  quests: QuestCompletion[];
+};
+
+type LessonWithKey = {
+  id: string;
+  courseId: string;
+  variant: number;
+  variantCount: number;
+  questions: (ScoringQuestion & {
+    prompt: string;
+    explanation: string | null;
+  })[];
+};
+
+async function loadLesson(
+  lessonId: string,
+  requestedVariant: number,
+): Promise<LessonWithKey> {
+  const lesson = await prisma.lesson.findFirst({
+    where: { id: lessonId, course: { status: "PUBLISHED" } },
+    select: {
+      id: true,
+      courseId: true,
+      questions: {
+        orderBy: [{ variant: "asc" }, { order: "asc" }],
+        select: {
+          id: true,
+          type: true,
+          prompt: true,
+          explanation: true,
+          acceptedAnswers: true,
+          variant: true,
+          options: { select: { id: true, isCorrect: true } },
+        },
+      },
+    },
+  });
+
+  if (!lesson) {
+    throw new AttemptError("not_found", "این درس پیدا نشد.");
+  }
+
+  const variants = [...new Set(lesson.questions.map((question) => question.variant))]
+    .sort((a, b) => a - b);
+
+  if (variants.length === 0) {
+    throw new AttemptError("invalid", "این درس هنوز سؤالی ندارد.");
+  }
+
+  if (!variants.includes(requestedVariant)) {
+    throw new AttemptError("invalid", "نسخهٔ کوییز نامعتبر است.");
+  }
+
+  return {
+    id: lesson.id,
+    courseId: lesson.courseId,
+    variant: requestedVariant,
+    variantCount: variants.length,
+    questions: lesson.questions.filter(
+      (question) => question.variant === requestedVariant,
+    ),
+  };
+}
+
+function buildAnswerViews(
+  lesson: LessonWithKey,
+  scored: ReturnType<typeof scoreAttempt>,
+  stored: { questionId: string; givenOptionId: string | null; givenText: string | null; isCorrect: boolean }[],
+  feedbackByQuestion: ReadonlyMap<string, StoredShortAnswerFeedback> = new Map(),
+): AttemptAnswerView[] {
+  const scoredById = new Map(scored.perAnswer.map((answer) => [answer.questionId, answer]));
+  const storedById = new Map(stored.map((answer) => [answer.questionId, answer]));
+  const explanationById = new Map(
+    lesson.questions.map((question) => [question.id, question.explanation]),
+  );
+
+  return lesson.questions.map((question) => {
+    const scoredAnswer = scoredById.get(question.id);
+    const storedAnswer = storedById.get(question.id);
+
+    return {
+      questionId: question.id,
+      isCorrect: storedAnswer?.isCorrect ?? scoredAnswer?.isCorrect ?? false,
+      correctOptionId: scoredAnswer?.correctOptionId ?? null,
+      correctText: scoredAnswer?.correctText ?? null,
+      givenOptionId: storedAnswer?.givenOptionId ?? null,
+      givenText: storedAnswer?.givenText ?? null,
+      explanation: explanationById.get(question.id) ?? null,
+      feedback: feedbackByQuestion.get(question.id) ?? null,
+    };
+  });
+}
+
+async function findExistingAttempt(
+  userId: string,
+  lessonId: string,
+  idempotencyKey: string,
+): Promise<AttemptResponse | null> {
+  const attempt = await prisma.lessonAttempt.findUnique({
+    where: { userId_idempotencyKey: { userId, idempotencyKey } },
+    select: {
+      id: true,
+      lessonId: true,
+      score: true,
+      maxScore: true,
+      variant: true,
+      answers: {
+        select: {
+          questionId: true,
+          optionId: true,
+          textAnswer: true,
+          isCorrect: true,
+          feedback: true,
+        },
+      },
+    },
+  });
+
+  if (!attempt) return null;
+  if (attempt.lessonId !== lessonId) {
+    throw new AttemptError("invalid", "این کلید درخواست برای درس دیگری استفاده شده است.");
+  }
+
+  const lesson = await loadLesson(lessonId, attempt.variant ?? 1);
+
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { xp: true, level: true, currentStreak: true },
+  });
+
+  const awarded = await prisma.xpEvent.aggregate({
+    where: { userId, sourceId: attempt.id },
+    _sum: { amount: true },
+  });
+
+  const best = await prisma.lessonAttempt.aggregate({
+    where: { userId, lessonId, completedAt: { not: null } },
+    _max: { score: true },
+  });
+  const bestScore = best._max.score ?? attempt.score;
+
+  const scored = scoreAttempt(
+    lesson.questions,
+    attempt.answers.map((answer) => ({
+      questionId: answer.questionId,
+      optionId: answer.optionId,
+      textAnswer: answer.textAnswer,
+    })),
+  );
+
+  const feedbackByQuestion = new Map<string, StoredShortAnswerFeedback>();
+  for (const answer of attempt.answers) {
+    const feedback = parseStoredFeedback(answer.feedback);
+    if (feedback) feedbackByQuestion.set(answer.questionId, feedback);
+  }
+
+  return {
+    score: attempt.score,
+    maxScore: attempt.maxScore,
+    duplicate: true,
+    variant: lesson.variant,
+    answers: buildAnswerViews(
+      lesson,
+      scored,
+      attempt.answers.map((answer) => ({
+        questionId: answer.questionId,
+        givenOptionId: answer.optionId,
+        givenText: answer.textAnswer,
+        isCorrect: answer.isCorrect,
+      })),
+      feedbackByQuestion,
+    ),
+    xp: {
+      awarded: awarded._sum.amount ?? 0,
+      raw: awarded._sum.amount ?? 0,
+      capped: false,
+      total: user.xp,
+      level: user.level,
+      levelUp: false,
+      previousBest: bestScore,
+      best: bestScore,
+      improved: false,
+      daily: {
+        awarded: 0,
+        activity: 0,
+        streakBonus: 0,
+        goal: 0,
+        streak: user.currentStreak,
+        goalCompleted: false,
+      },
+    },
+    // A replayed submit never awards anything new.
+    badges: [],
+    quests: [],
+  };
+}
+
+export async function submitAttempt(input: {
+  userId: string;
+  lessonId: string;
+  payload: AttemptPayload;
+  now?: Date;
+  /** Injected in tests; defaults to the server-only env provider. */
+  feedbackProvider?: ShortAnswerFeedbackProvider;
+  feedbackTimeoutMs?: number;
+}): Promise<AttemptResponse> {
+  const { userId, lessonId, payload } = input;
+  const now = input.now ?? new Date();
+
+  const lesson = await loadLesson(lessonId, payload.variant ?? 1);
+
+  const questionIds = new Set(lesson.questions.map((question) => question.id));
+  if (payload.answers.some((answer) => !questionIds.has(answer.questionId))) {
+    throw new AttemptError("invalid", "پاسخ برای سؤالی ارسال شده که در این درس نیست.");
+  }
+
+  const existing = await findExistingAttempt(
+    userId,
+    lessonId,
+    payload.idempotencyKey,
+  );
+  if (existing) return existing;
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      xp: true,
+      level: true,
+      currentStreak: true,
+      longestStreak: true,
+      lastActiveDay: true,
+    },
+  });
+  if (!user) throw new AttemptError("forbidden", "حساب کاربری پیدا نشد.");
+
+  const scored = scoreAttempt(
+    lesson.questions,
+    payload.answers.map((answer) => ({
+      questionId: answer.questionId,
+      optionId: answer.optionId ?? null,
+      textAnswer: answer.textAnswer ?? null,
+    })),
+  );
+
+  const previousBest = await prisma.lessonAttempt.aggregate({
+    where: { userId, lessonId, completedAt: { not: null } },
+    _max: { score: true },
+  });
+  const previousBestCorrect = previousBest._max.score ?? 0;
+
+  // Streaks and the daily cap follow the local (Asia/Tehran) calendar day.
+  const today = localDayStart(now);
+  const todayKey = localDayKey(now);
+
+  const dailyXp = await prisma.xpEvent.aggregate({
+    where: { userId, createdAt: { gte: today, lt: addDays(today, 1) } },
+    _sum: { amount: true },
+  });
+  const dailyXpBefore = dailyXp._sum.amount ?? 0;
+
+  const xpResult = quizXp({
+    correct: scored.score,
+    total: scored.maxScore,
+    alreadyCompleted: previousBest._max.score !== null,
+    previousBestCorrect,
+    dailyXpSoFar: dailyXpBefore,
+  });
+
+  const perAnswerById = new Map(scored.perAnswer.map((answer) => [answer.questionId, answer]));
+
+  try {
+    const outcome = await prisma.$transaction(async (tx) => {
+      const attempt = await tx.lessonAttempt.create({
+        data: {
+          userId,
+          lessonId,
+          idempotencyKey: payload.idempotencyKey,
+          score: scored.score,
+          maxScore: scored.maxScore,
+          variant: lesson.variant,
+          completedAt: now,
+          answers: {
+            create: payload.answers.map((answer) => ({
+              questionId: answer.questionId,
+              optionId: answer.optionId ?? null,
+              textAnswer: answer.textAnswer ?? null,
+              isCorrect: perAnswerById.get(answer.questionId)?.isCorrect ?? false,
+            })),
+          },
+        },
+        select: { id: true },
+      });
+
+      if (xpResult.awarded > 0) {
+        await tx.xpEvent.create({
+          data: {
+            userId,
+            amount: xpResult.awarded,
+            reason: XP_REASONS.lessonCompleted,
+            sourceId: attempt.id,
+            createdAt: now,
+          },
+        });
+      }
+
+      // `createMany` + skipDuplicates is the idempotent "first activity today"
+      // check. Two concurrent first attempts cannot both win the insert.
+      const createdDay = await tx.streakDay.createMany({
+        data: [
+          {
+            userId,
+            day: today,
+            lessonsCompleted: 1,
+            correctAnswers: scored.score,
+            totalAnswers: scored.maxScore,
+          },
+        ],
+        skipDuplicates: true,
+      });
+      const firstActivityToday = createdDay.count === 1;
+
+      if (!firstActivityToday) {
+        await tx.streakDay.update({
+          where: { userId_day: { userId, day: today } },
+          data: {
+            lessonsCompleted: { increment: 1 },
+            correctAnswers: { increment: scored.score },
+            totalAnswers: { increment: scored.maxScore },
+          },
+        });
+      }
+
+      const dayRow = await tx.streakDay.findUniqueOrThrow({
+        where: { userId_day: { userId, day: today } },
+        select: {
+          lessonsCompleted: true,
+          totalAnswers: true,
+          goalAwarded: true,
+        },
+      });
+
+      const daily = dailyRewardXp({
+        firstActivityToday,
+        lastActiveDay: user.lastActiveDay,
+        today,
+        currentStreak: user.currentStreak,
+        lessonsToday: dayRow.lessonsCompleted,
+        answersToday: dayRow.totalAnswers,
+        goalAwarded: dayRow.goalAwarded,
+        dailyXpSoFar: dailyXpBefore + xpResult.awarded,
+      });
+
+      const dailyEvents = [
+        { reason: XP_REASONS.dailyActivity, amount: daily.activityXp },
+        { reason: XP_REASONS.streakMilestone, amount: daily.streakBonusXp },
+        { reason: XP_REASONS.dailyGoal, amount: daily.goalXp },
+      ];
+      for (const event of dailyEvents) {
+        if (event.amount > 0) {
+          await tx.xpEvent.create({
+            data: {
+              userId,
+              amount: event.amount,
+              reason: event.reason,
+              sourceId: todayKey,
+              createdAt: now,
+            },
+          });
+        }
+      }
+
+      if (daily.goalPaid) {
+        await tx.streakDay.update({
+          where: { userId_day: { userId, day: today } },
+          data: { goalAwarded: true },
+        });
+      }
+
+      // Quest progress and completion are written in this same transaction,
+      // after the daily rewards, so the remaining cap is the real one and the
+      // quest XP lands in the same `user.xp` update as the quiz XP.
+      const quests = await applyAttemptToQuests(tx, {
+        userId,
+        lessonId,
+        correctAnswers: scored.score,
+        now,
+        day: today,
+        capRemaining:
+          RULES.dailyXpCap - (dailyXpBefore + xpResult.awarded + daily.awarded),
+      });
+
+      const totalAwarded = xpResult.awarded + daily.awarded + quests.paidXp;
+      const totalXp = user.xp + totalAwarded;
+      const level = levelFromXp(totalXp);
+
+      if (firstActivityToday || totalAwarded > 0) {
+        await tx.user.update({
+          where: { id: userId },
+          data: {
+            xp: totalXp,
+            level,
+            ...(firstActivityToday
+              ? {
+                  currentStreak: daily.streak,
+                  longestStreak: Math.max(user.longestStreak, daily.streak),
+                  lastActiveDay: today,
+                }
+              : {}),
+          },
+        });
+      }
+
+      await tx.enrollment.upsert({
+        where: { userId_courseId: { userId, courseId: lesson.courseId } },
+        create: { userId, courseId: lesson.courseId },
+        update: {},
+      });
+
+      // Badge eligibility is evaluated here, after the XP and streak rows are
+      // written, so the counters see this attempt. The award itself is
+      // idempotent: the (userId, badgeId) unique key makes a replay a no-op.
+      const badges = await awardEligibleBadges(tx, userId, {
+        currentStreak: firstActivityToday ? daily.streak : user.currentStreak,
+        level,
+        now,
+      });
+
+      return {
+        totalXp,
+        level,
+        attemptId: attempt.id,
+        daily,
+        badges,
+        questsPaidXp: quests.paidXp,
+        questsRawXp: quests.rawXp,
+        questsCapped: quests.capped,
+        quests: quests.completed,
+      };
+    });
+
+    // Qualitative feedback runs after the attempt, XP and quests are committed.
+    // A provider failure is swallowed by the feedback service, so it can never
+    // roll back or block a scored attempt (S3-G).
+    const feedbackByQuestion = new Map<string, StoredShortAnswerFeedback>();
+    const shortAnswerQuestions = lesson.questions.filter(
+      (question) => question.type === "SHORT_TEXT",
+    );
+
+    await Promise.all(
+      shortAnswerQuestions.map(async (question) => {
+        const submitted = payload.answers.find(
+          (answer) => answer.questionId === question.id,
+        );
+        const feedbackContext = {
+          questionPrompt: question.prompt,
+          correctAnswers: question.acceptedAnswers,
+          givenAnswer: submitted?.textAnswer?.trim() ?? "",
+          isCorrect: perAnswerById.get(question.id)?.isCorrect ?? false,
+          storedExplanation: question.explanation,
+          learnerLevel: outcome.level,
+        };
+        let feedback: StoredShortAnswerFeedback;
+        try {
+          feedback = await generateShortAnswerFeedback(feedbackContext, {
+            provider: input.feedbackProvider,
+            timeoutMs: input.feedbackTimeoutMs,
+          });
+        } catch {
+          feedback = {
+            ...buildShortAnswerFallback(feedbackContext),
+            source: "fallback",
+          };
+        }
+
+        feedbackByQuestion.set(question.id, feedback);
+
+        // Persist for replays and for the quiz result after a reload. A failed
+        // update only loses persistence; this response still shows the text.
+        await prisma.attemptAnswer
+          .updateMany({
+            where: { attemptId: outcome.attemptId, questionId: question.id },
+            data: { feedback },
+          })
+          .catch(() => undefined);
+      }),
+    );
+
+    return {
+      score: scored.score,
+      maxScore: scored.maxScore,
+      duplicate: false,
+      variant: lesson.variant,
+      answers: buildAnswerViews(
+        lesson,
+        scored,
+        payload.answers.map((answer) => ({
+          questionId: answer.questionId,
+          givenOptionId: answer.optionId ?? null,
+          givenText: answer.textAnswer ?? null,
+          isCorrect: perAnswerById.get(answer.questionId)?.isCorrect ?? false,
+        })),
+        feedbackByQuestion,
+      ),
+      xp: {
+        awarded:
+          xpResult.awarded + outcome.daily.awarded + outcome.questsPaidXp,
+        raw: xpResult.raw + outcome.daily.raw + outcome.questsRawXp,
+        capped: xpResult.capped || outcome.daily.capped || outcome.questsCapped,
+        total: outcome.totalXp,
+        level: outcome.level,
+        levelUp: outcome.level > user.level,
+        previousBest: previousBestCorrect,
+        best: Math.max(previousBestCorrect, scored.score),
+        improved: scored.score > previousBestCorrect,
+        daily: {
+          awarded: outcome.daily.awarded,
+          activity: outcome.daily.activityXp,
+          streakBonus: outcome.daily.streakBonusXp,
+          goal: outcome.daily.goalXp,
+          streak: outcome.daily.streak,
+          goalCompleted: outcome.daily.goalPaid,
+        },
+      },
+      badges: outcome.badges,
+      quests: outcome.quests,
+    };
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      const raced = await findExistingAttempt(
+        userId,
+        lessonId,
+        payload.idempotencyKey,
+      );
+      if (raced) return raced;
+    }
+    throw error;
+  }
+}
