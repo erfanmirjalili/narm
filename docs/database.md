@@ -20,6 +20,7 @@ erDiagram
   Question ||--o{ AttemptAnswer : "برای"
   Option |o--o{ AttemptAnswer : "انتخاب‌شده"
   User ||--o{ XpEvent : "کسب"
+  User ||--o| UserSetting : "تنظیمات"
 
   User {
     string id PK
@@ -29,8 +30,22 @@ erDiagram
     enum role "LEARNER|TEACHER|ADMIN"
     int xp
     int level
+    int currentStreak
+    int longestStreak
+    datetime lastActiveDay "nullable, @db.Date"
+    string timeZone "IANA, default Asia/Tehran"
+    string avatar "allow-list key, default owl"
     datetime createdAt
     datetime updatedAt
+  }
+
+  UserSetting {
+    string id PK
+    string userId UK
+    boolean soundEnabled
+    boolean petMuted
+    int quietHoursStart "0-23"
+    int quietHoursEnd "0-23"
   }
 
   Course {
@@ -117,7 +132,7 @@ erDiagram
 
 | جدول | نقش | قیدهای مهم |
 |---|---|---|
-| `User` | هویت، نقش، XP/سطح کش‌شده | `email` یکتا؛ `role` پیش‌فرض LEARNER |
+| `User` | هویت، نقش، XP/سطح کش‌شده، منطقهٔ زمانی و آواتار | `email` یکتا؛ `role` پیش‌فرض LEARNER؛ `timeZone` پیش‌فرض `Asia/Tehran`؛ `avatar` از allow-list |
 | `Course` | دورهٔ یادگیری | `slug` یکتا؛ `status` تنها دروازهٔ نمایش؛ `authorId` مالک محتوا |
 | `Lesson` | درس | یکتا `(courseId, slug)`؛ index روی `(courseId, order)` |
 | `Question` | سؤال | `type` سه‌حالته؛ `acceptedAnswers` برای پاسخ کوتاه؛ index `(lessonId, order)` |
@@ -157,6 +172,7 @@ erDiagram
 | `Friendship` | دوستی متقارن (S3-F) | `pairKey` یکتا از دو userId مرتب‌شده؛ index `(requesterId, status)`, `(addresseeId, status)` |
 | `AiUsageLog` | دفتر فراخوانی providerهای واقعی (S4-A) | index `(feature, createdAt)`, `(userId, createdAt)`؛ `userId` FK آبشاری؛ `costUsd Decimal(12,6)` |
 | `User.aiBlockedAt/aiBlockReason` | suspend دسترسی AI توسط ادمین (S4-A) | nullable؛ ورود/درس/کوییز را نمی‌بندد |
+| `UserSetting` | صدا/سکوت/ساعات آرام پت (S4-C) | `userId` یکتا؛ FK آبشاری؛ ساعت‌ها ۰–۲۳ |
 
 `PlacementResult.answers` یک JSON با شکل
 `[{ questionId, optionId | null }]` است؛ `optionId: null` یعنی سؤال رد شده و در
@@ -168,13 +184,12 @@ erDiagram
 |---|---|---|---|
 | `Pet` | ۴ | وضعیت پت | `userId` یکتا |
 | `PetReaction` | ۴ | قالب واکنش‌ها | `(species, stage, event, weight)` |
-| `UserSetting` | ۴ | صدا، سکوت، منطقهٔ زمانی | `userId` یکتا |
 
-> `AiUsageLog` و فیلدهای suspend در S4-A پیاده شدند (بخش ۳). `User` در Sprint 2
-> فیلدهای `currentStreak`, `longestStreak`, `lastActiveDay` را دارد. روز فعالیت
-> با منطقهٔ زمانی ثابت `Asia/Tehran` (`APP_TIME_ZONE` در
-> `src/domain/local-day.ts`) محاسبه می‌شود؛ `timeZone` per-user در S4-C با
-> migration جدا اضافه می‌شود.
+> `AiUsageLog`، فیلدهای suspend و `User.timeZone/avatar` + `UserSetting` در
+> S4-A/S4-C پیاده شدند (بخش ۳). `User` در Sprint 2 فیلدهای
+> `currentStreak`, `longestStreak`, `lastActiveDay` را دارد. روز فعالیت با
+> `User.timeZone` (پیش‌فرض `Asia/Tehran`) محاسبه می‌شود؛ روزهای ذخیره‌شده
+> مهاجرت نمی‌کنند و فقط محاسبات بعدی از منطقهٔ جدید استفاده می‌کنند.
 
 ## ۵. ناوردا (Invariants)
 
@@ -221,6 +236,10 @@ erDiagram
     `LessonAttempt` و `AttemptAnswer` می‌خواند، بازه را با ابتدای روز محلی تهران
     محدود می‌کند و سؤال سخت را فقط با `n≥5` و خطای اکیداً بیش از ۵۰٪ نشان
     می‌دهد؛ هیچ تلاش/XP/نشان/کوئستی را تغییر نمی‌دهد.
+22. `User.timeZone` یک IANA zone از allow-list است (پیش‌فرض `Asia/Tehran`) و مرز
+    روز استریک/کوئست/مرور/لی‌دربورد است؛ `UserSetting` حداکثر یک ردیف به‌ازای
+    کاربر دارد، هیچ XP/دسترسی‌ای را تغییر نمی‌دهد و با حذف کاربر آبشاری پاک
+    می‌شود (S4-C).
 
 ## ۶. استراتژی migration و seed
 
@@ -267,4 +286,4 @@ erDiagram
 | ۱ | `Question.acceptedAnswers`؛ `LessonAttempt.idempotencyKey` + یکتایی؛ `XpEvent.sourceId` + یکتایی — migration `20261209000000_sprint1_attempt_idempotency` |
 | ۲ | `Question.variant` + `LessonAttempt.variant`؛ `StreakDay`؛ `PlacementQuestion/Option/Result`؛ `ReviewSession/Answer`؛ `AiQuizGeneration` — migrationهای `sprint2_*` |
 | ۳ | `Badge`, `UserBadge` — migration `20261209150000_sprint3_badges`؛ `Quest` — migration `20261209160000_sprint3_quests`؛ `AiResponseCache` — migration `20261209170000_sprint3_tutor_cache`؛ `Course.status/authorId/review*` + `AuditLog` — migration `20261209180000_sprint3_authoring` (backfill `published=true` → `PUBLISHED`، سپس حذف `published`)؛ `Friendship` — migration `20261209190000_sprint3_friendship`؛ `AttemptAnswer.feedback` — migration `20261209200000_sprint3_short_answer_feedback` |
-| ۴ | `AiUsageLog`, `User.aiBlockedAt/aiBlockReason`, `AuditAction` جدید — migration `20261210104535_sprint4_ai_usage`؛ باقی‌مانده: `Pet`, `PetReaction`, `UserSetting`, `User.timeZone` |
+| ۴ | `AiUsageLog`, `User.aiBlockedAt/aiBlockReason`, `AuditAction` جدید — migration `20261210104535_sprint4_ai_usage`؛ `User.timeZone/avatar` + `UserSetting` — migration `20261210130000_sprint4_profile_settings`؛ باقی‌مانده: `Pet`, `PetReaction` |
