@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { addDays, daysBetween, localDayKey, localDayStart } from "./local-day";
+import {
+  addDays,
+  daysBetween,
+  localDayKey,
+  localDayStart,
+  zonedDayStart,
+} from "./local-day";
 
 describe("localDayKey", () => {
   it("uses the Tehran calendar day, not the UTC day", () => {
@@ -21,6 +27,24 @@ describe("localDayStart", () => {
   it("returns UTC midnight of the local date", () => {
     const day = localDayStart(new Date("2026-12-09T20:30:00.000Z"));
     expect(day.toISOString()).toBe("2026-12-10T00:00:00.000Z");
+  });
+});
+
+describe("zonedDayStart", () => {
+  it("returns the UTC instant of local midnight in Tehran", () => {
+    const found = zonedDayStart(new Date("2026-12-10T00:00:00.000Z"));
+    expect(found.toISOString()).toBe("2026-12-09T20:30:00.000Z");
+  });
+
+  it("respects a custom timezone", () => {
+    const found = zonedDayStart(new Date("2026-12-10T00:00:00.000Z"), "UTC");
+    expect(found.toISOString()).toBe("2026-12-10T00:00:00.000Z");
+  });
+
+  it("starts the local day exactly when localDayKey rolls over", () => {
+    const start = zonedDayStart(new Date("2026-12-10T00:00:00.000Z"));
+    expect(localDayKey(start)).toBe("2026-12-10");
+    expect(localDayKey(new Date(start.getTime() - 1))).toBe("2026-12-09");
   });
 });
 
