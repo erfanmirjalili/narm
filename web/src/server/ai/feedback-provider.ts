@@ -4,6 +4,7 @@ import {
   type ShortAnswerFeedback,
   type ShortAnswerFeedbackContext,
 } from "@/domain/ai/feedback-contract";
+import { normalizeTokenUsage, type TokenUsage } from "@/domain/ai/quota";
 
 /**
  * Provider boundary for short-answer feedback (S3-G).
@@ -15,10 +16,17 @@ import {
 export type ShortAnswerFeedbackProvider = {
   readonly name: string;
   readonly model: string;
+  /** True for adapters that incur real cost; only these are metered/limited. */
+  readonly metered?: boolean;
   respond(
     context: ShortAnswerFeedbackContext,
     signal?: AbortSignal,
   ): Promise<unknown>;
+  /** Optional metered path; the service prefers it when present (S4-A). */
+  respondWithUsage?(
+    context: ShortAnswerFeedbackContext,
+    signal?: AbortSignal,
+  ): Promise<{ output: unknown; usage: TokenUsage }>;
 };
 
 export type FeedbackEnvironment = {
@@ -76,42 +84,54 @@ export function createOpenAiShortAnswerFeedbackProvider(options: {
   );
   const fetchImpl = options.fetchImpl ?? fetch;
 
+  const respondWithUsage: NonNullable<
+    ShortAnswerFeedbackProvider["respondWithUsage"]
+  > = async (context, signal) => {
+    const response = await fetchImpl(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${options.apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.2,
+        max_tokens: 1200,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "user", content: buildShortAnswerFeedbackPrompt(context) },
+        ],
+      }),
+      signal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`feedback provider returned HTTP ${response.status}`);
+    }
+
+    const payload = (await response.json()) as {
+      choices?: { message?: { content?: unknown } }[];
+      usage?: unknown;
+    };
+    const content = payload.choices?.[0]?.message?.content;
+    if (typeof content !== "string" || content.trim() === "") {
+      throw new Error("feedback provider returned an empty message");
+    }
+
+    return {
+      output: JSON.parse(content),
+      usage: normalizeTokenUsage(payload.usage),
+    };
+  };
+
   return {
     name: "openai",
     model,
+    metered: true,
     async respond(context, signal) {
-      const response = await fetchImpl(`${baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${options.apiKey}`,
-        },
-        body: JSON.stringify({
-          model,
-          temperature: 0.2,
-          max_tokens: 1200,
-          response_format: { type: "json_object" },
-          messages: [
-            { role: "user", content: buildShortAnswerFeedbackPrompt(context) },
-          ],
-        }),
-        signal,
-      });
-
-      if (!response.ok) {
-        throw new Error(`feedback provider returned HTTP ${response.status}`);
-      }
-
-      const payload = (await response.json()) as {
-        choices?: { message?: { content?: unknown } }[];
-      };
-      const content = payload.choices?.[0]?.message?.content;
-      if (typeof content !== "string" || content.trim() === "") {
-        throw new Error("feedback provider returned an empty message");
-      }
-
-      return JSON.parse(content);
+      return (await respondWithUsage(context, signal)).output;
     },
+    respondWithUsage,
   };
 }
 

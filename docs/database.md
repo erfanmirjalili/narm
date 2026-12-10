@@ -155,6 +155,8 @@ erDiagram
 | `AuditLog` | ردپای تغییرناپذیر اقدامات تألیف/moderation (S3-E) | index `(actorId, createdAt)`, `(targetType, targetId)`؛ `actorId` FK آبشاری |
 | `Course.status/authorId/reviewNote/reviewedBy` | گردش تألیف و بازبینی (S3-E) | index `(status)`, `(authorId)`؛ وضعیت پیش‌فرض `DRAFT` |
 | `Friendship` | دوستی متقارن (S3-F) | `pairKey` یکتا از دو userId مرتب‌شده؛ index `(requesterId, status)`, `(addresseeId, status)` |
+| `AiUsageLog` | دفتر فراخوانی providerهای واقعی (S4-A) | index `(feature, createdAt)`, `(userId, createdAt)`؛ `userId` FK آبشاری؛ `costUsd Decimal(12,6)` |
+| `User.aiBlockedAt/aiBlockReason` | suspend دسترسی AI توسط ادمین (S4-A) | nullable؛ ورود/درس/کوییز را نمی‌بندد |
 
 `PlacementResult.answers` یک JSON با شکل
 `[{ questionId, optionId | null }]` است؛ `optionId: null` یعنی سؤال رد شده و در
@@ -164,15 +166,15 @@ erDiagram
 
 | جدول | اسپرینت | نقش | قید یکتا / کلید |
 |---|---|---|---|
-| `AiUsageLog` | ۴ | مصرف/هزینهٔ AI | index `(feature, createdAt)` |
 | `Pet` | ۴ | وضعیت پت | `userId` یکتا |
 | `PetReaction` | ۴ | قالب واکنش‌ها | `(species, stage, event, weight)` |
 | `UserSetting` | ۴ | صدا، سکوت، منطقهٔ زمانی | `userId` یکتا |
 
-> `User` در Sprint 2 فیلدهای `currentStreak`, `longestStreak`, `lastActiveDay`
-> را دارد. روز فعالیت با منطقهٔ زمانی ثابت `Asia/Tehran` (`APP_TIME_ZONE` در
-> `src/domain/local-day.ts`) محاسبه می‌شود؛ `displayName` و `timezone` هنوز
-> پیاده نشده‌اند و در صورت نیاز با migration جدا اضافه می‌شوند.
+> `AiUsageLog` و فیلدهای suspend در S4-A پیاده شدند (بخش ۳). `User` در Sprint 2
+> فیلدهای `currentStreak`, `longestStreak`, `lastActiveDay` را دارد. روز فعالیت
+> با منطقهٔ زمانی ثابت `Asia/Tehran` (`APP_TIME_ZONE` در
+> `src/domain/local-day.ts`) محاسبه می‌شود؛ `timeZone` per-user در S4-C با
+> migration جدا اضافه می‌شود.
 
 ## ۵. ناوردا (Invariants)
 
@@ -212,6 +214,9 @@ erDiagram
 19. `AttemptAnswer.feedback` فقط برای `SHORT_TEXT` نوشته می‌شود، همیشه بعد از
     commit شدن نمره/XP است و نمره را تغییر نمی‌دهد؛ خروجی AI نامعتبر/خطا در
     `AiResponseCache` با `feature=short_answer_feedback` کش نمی‌شود (S3-G).
+20. `AiUsageLog` فقط برای providerهای واقعی (`metered`) نوشته می‌شود؛ mock و
+    پاسخ کش‌شده ردیفی نمی‌سازند. بودجهٔ روزانه از مجموع توکن‌های امروز همان
+    کاربر محاسبه می‌شود و suspend فقط AI را می‌بندد، نه ورود/درس/کوییز (S4-A).
 
 ## ۶. استراتژی migration و seed
 
@@ -246,6 +251,7 @@ erDiagram
 | XP هفته | `XpEvent(userId, createdAt)` |
 | مرور اخیر | `AttemptAnswer(attemptId)` + `LessonAttempt(userId, lessonId)` |
 | کش AI | `AiQuizGeneration(lessonSlug)`, `(createdAt)`؛ `AiResponseCache(cacheKey)` + `(feature)` |
+| مصرف AI | `AiUsageLog(userId, createdAt)` + `(feature, createdAt)` |
 | بازخورد پاسخ کوتاه | `AttemptAnswer(attemptId)`؛ `AiResponseCache(cacheKey)` با `feature=short_answer_feedback` |
 | لیدربورد | `XpEvent(userId, createdAt)` + `Friendship(pairKey)` |
 | صف تأیید محتوا | `Course(status)` + `Course(authorId)` |
@@ -256,5 +262,5 @@ erDiagram
 |---|---|
 | ۱ | `Question.acceptedAnswers`؛ `LessonAttempt.idempotencyKey` + یکتایی؛ `XpEvent.sourceId` + یکتایی — migration `20261209000000_sprint1_attempt_idempotency` |
 | ۲ | `Question.variant` + `LessonAttempt.variant`؛ `StreakDay`؛ `PlacementQuestion/Option/Result`؛ `ReviewSession/Answer`؛ `AiQuizGeneration` — migrationهای `sprint2_*` |
-| ۳ | `Badge`, `UserBadge` — migration `20261209150000_sprint3_badges`؛ `Quest` — migration `20261209160000_sprint3_quests`؛ `AiResponseCache` — migration `20261209170000_sprint3_tutor_cache`؛ `Course.status/authorId/review*` + `AuditLog` — migration `20261209180000_sprint3_authoring` (backfill `published=true` → `PUBLISHED`، سپس حذف `published`)؛ `Friendship` — migration `20261209190000_sprint3_friendship`؛ `AttemptAnswer.feedback` — migration `20261209200000_sprint3_short_answer_feedback`؛ باقی‌مانده: `AiUsageLog` |
-| ۴ | `Pet`, `PetReaction`, `UserSetting` |
+| ۳ | `Badge`, `UserBadge` — migration `20261209150000_sprint3_badges`؛ `Quest` — migration `20261209160000_sprint3_quests`؛ `AiResponseCache` — migration `20261209170000_sprint3_tutor_cache`؛ `Course.status/authorId/review*` + `AuditLog` — migration `20261209180000_sprint3_authoring` (backfill `published=true` → `PUBLISHED`، سپس حذف `published`)؛ `Friendship` — migration `20261209190000_sprint3_friendship`؛ `AttemptAnswer.feedback` — migration `20261209200000_sprint3_short_answer_feedback` |
+| ۴ | `AiUsageLog`, `User.aiBlockedAt/aiBlockReason`, `AuditAction` جدید — migration `20261210104535_sprint4_ai_usage`؛ باقی‌مانده: `Pet`, `PetReaction`, `UserSetting`, `User.timeZone` |

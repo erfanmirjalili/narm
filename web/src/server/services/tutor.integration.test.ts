@@ -313,6 +313,101 @@ describe.skipIf(!hasDatabase)("tutor service (integration)", () => {
     }
   });
 
+  it("records token usage for a metered provider", async () => {
+    const provider = {
+      name: `metered-${suffix}`,
+      model: providerModel,
+      metered: true,
+      async respond() {
+        throw new Error("respond must not be used when respondWithUsage exists");
+      },
+      async respondWithUsage() {
+        return {
+          output: simpleOutput(),
+          usage: { promptTokens: 120, completionTokens: 40, totalTokens: 160 },
+        };
+      },
+    };
+
+    const result = await askTutor(
+      { questionId: ids.questionId, mode: "simple" },
+      { userId: ids.userId, provider },
+    );
+
+    expect(result.fallback).toBe(false);
+    expect(result.cached).toBe(false);
+
+    const row = await prisma.aiUsageLog.findFirst({
+      where: { userId: ids.userId, provider: `metered-${suffix}` },
+    });
+    expect(row).not.toBeNull();
+    expect(row?.status).toBe("OK");
+    expect(row?.totalTokens).toBe(160);
+    expect(row?.attempts).toBe(1);
+  });
+
+  it("returns the deterministic fallback when the daily budget is spent", async () => {
+    const previous = process.env.AI_DAILY_TOKEN_BUDGET;
+    process.env.AI_DAILY_TOKEN_BUDGET = "1";
+
+    let calls = 0;
+    const provider = {
+      name: `budget-${suffix}`,
+      model: providerModel,
+      metered: true,
+      async respond() {
+        calls += 1;
+        return simpleOutput();
+      },
+    };
+
+    try {
+      const result = await askTutor(
+        { questionId: ids.questionId, mode: "deep" },
+        { userId: ids.userId, provider },
+      );
+
+      expect(result.fallback).toBe(true);
+      expect(result.quota).toBe("budget_exceeded");
+      expect(result.output.explanation).toContain(STORED_EXPLANATION);
+      expect(calls).toBe(0);
+    } finally {
+      if (previous === undefined) delete process.env.AI_DAILY_TOKEN_BUDGET;
+      else process.env.AI_DAILY_TOKEN_BUDGET = previous;
+    }
+  });
+
+  it("refuses metered AI for a suspended account", async () => {
+    await prisma.user.update({
+      where: { id: ids.userId },
+      data: { aiBlockedAt: new Date(), aiBlockReason: "test suspension" },
+    });
+
+    try {
+      await expect(
+        askTutor(
+          { questionId: ids.questionId, mode: "simple" },
+          {
+            userId: ids.userId,
+            provider: {
+              name: `suspended-${suffix}`,
+              model: providerModel,
+              metered: true,
+              async respond() {
+                return simpleOutput();
+              },
+            },
+          },
+        ),
+      ).rejects.toMatchObject({ name: "TutorError", code: "throttled" });
+    } finally {
+      await prisma.user.update({
+        where: { id: ids.userId },
+        data: { aiBlockedAt: null, aiBlockReason: null },
+      });
+    }
+  });
+
   it("rejects a malformed request before touching the database", async () => {
     const error = await askTutor(
       { questionId: ids.questionId, mode: "cheat" },

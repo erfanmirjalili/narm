@@ -60,7 +60,13 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof TutorError) {
       const status =
-        error.code === "not_found" ? 404 : error.code === "forbidden" ? 403 : 400;
+        error.code === "not_found"
+          ? 404
+          : error.code === "forbidden"
+            ? 403
+            : error.code === "throttled"
+              ? 429
+              : 400;
       return NextResponse.json({ error: error.message }, { status });
     }
 

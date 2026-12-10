@@ -42,6 +42,10 @@ model User {
   currentStreak Int       @default(0)
   longestStreak Int       @default(0)
   lastActiveDay DateTime? @db.Date
+  /// Admin-issued AI suspension. It never blocks login, lessons or quizzes;
+  /// only paid/metered AI calls are refused while it is set (S4-A).
+  aiBlockedAt   DateTime?
+  aiBlockReason String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -58,6 +62,7 @@ model User {
   auditLogs       AuditLog[]
   sentFriendRequests     Friendship[] @relation("FriendshipRequester")
   receivedFriendRequests Friendship[] @relation("FriendshipAddressee")
+  aiUsageLogs            AiUsageLog[]
 }
 
 /// A data-driven achievement definition. `criteria` is a small JSON document
@@ -454,6 +459,8 @@ enum AuditAction {
   COURSE_REJECTED
   COURSE_UNPUBLISHED
   AI_DRAFT_CREATED
+  AI_USER_SUSPENDED
+  AI_USER_RESTORED
 }
 
 /// Immutable trail of teacher/admin actions. `meta` must never hold secrets.
@@ -494,4 +501,43 @@ model Friendship {
 
   @@index([requesterId, status])
   @@index([addresseeId, status])
+}
+
+enum AiUsageStatus {
+  /// The provider answered with a schema-valid payload.
+  OK
+  /// The provider answered, but the payload was rejected by validation.
+  INVALID
+  /// Timeout, HTTP error or any other provider failure.
+  ERROR
+}
+
+/// One row per call to a metered (paid) AI provider. Mock providers are never
+/// logged: they have no cost and must not pollute the demo or the daily budget.
+///
+/// The row is an audit trail and the source of the per-user daily token budget
+/// (S4-A). Writing it must never break a learner request, so the service
+/// swallows logging errors.
+model AiUsageLog {
+  id       String        @id @default(cuid())
+  userId   String
+  feature  String
+  provider String
+  model    String
+  status   AiUsageStatus @default(OK)
+
+  promptTokens     Int @default(0)
+  completionTokens Int @default(0)
+  totalTokens      Int @default(0)
+  latencyMs        Int @default(0)
+  attempts         Int @default(1)
+  /// Estimated USD cost from optional per-million-token env prices.
+  costUsd          Decimal @default(0) @db.Decimal(12, 6)
+
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([feature, createdAt])
+  @@index([userId, createdAt])
 }

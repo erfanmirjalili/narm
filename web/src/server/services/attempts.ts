@@ -543,6 +543,7 @@ export async function submitAttempt(input: {
         try {
           feedback = await generateShortAnswerFeedback(feedbackContext, {
             provider: input.feedbackProvider,
+            userId,
             timeoutMs: input.feedbackTimeoutMs,
           });
         } catch {

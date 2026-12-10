@@ -19,9 +19,13 @@ import {
   getLlmMaxAttempts,
   getLlmTimeoutMs,
 } from "@/server/ai/runtime-config";
+import { invokeProvider } from "@/server/ai/invoke";
+import { checkAiQuota, recordAiUsage } from "@/server/ai/usage";
 
 export type GenerateFeedbackOptions = {
   provider?: ShortAnswerFeedbackProvider;
+  /** Needed only for metered providers, so quota can be checked per learner. */
+  userId?: string;
   /** Provider timeout for a single attempt; tests use a tiny value. */
   timeoutMs?: number;
   /** Total attempts including the first; defaults to `LLM_MAX_ATTEMPTS` or one retry. */
@@ -55,31 +59,22 @@ export async function callFeedbackProviderWithRetry(
   timeoutMs: number,
   maxAttempts = 2,
 ): Promise<unknown> {
-  let lastError: unknown;
+  const invocation = await invokeProvider({
+    call: (signal) => provider.respond(context, signal),
+    meteredCall: provider.respondWithUsage
+      ? (signal) => provider.respondWithUsage!(context, signal)
+      : undefined,
+    timeoutMs,
+    maxAttempts,
+  });
 
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-
-    try {
-      return await Promise.race([
-        provider.respond(context, controller.signal),
-        new Promise((_, reject) => {
-          controller.signal.addEventListener("abort", () =>
-            reject(new Error("feedback provider timed out")),
-          );
-        }),
-      ]);
-    } catch (error) {
-      lastError = error;
-    } finally {
-      clearTimeout(timer);
-    }
+  if (!invocation.ok) {
+    throw invocation.error instanceof Error
+      ? invocation.error
+      : new Error("feedback provider failed");
   }
 
-  throw lastError instanceof Error
-    ? lastError
-    : new Error("feedback provider failed");
+  return invocation.output;
 }
 
 /** Returns the parsed output or `null`; invalid output is never cached. */
@@ -167,17 +162,41 @@ export async function generateShortAnswerFeedback(
   const cached = await readCache(cacheKey);
   if (cached) return { ...cached, source: "ai" };
 
-  let output: ShortAnswerFeedback | null = null;
-  try {
-    const raw = await callFeedbackProviderWithRetry(
-      provider,
-      context,
-      options.timeoutMs ?? getLlmTimeoutMs(6000),
-      options.maxAttempts ?? getLlmMaxAttempts(),
-    );
-    output = validateFeedbackOutput(raw);
-  } catch {
-    output = null;
+  const metered = provider.metered === true && Boolean(options.userId);
+
+  if (metered && options.userId) {
+    try {
+      const quota = await checkAiQuota(options.userId, "short_answer_feedback");
+      if (!quota.allowed) {
+        return { ...buildShortAnswerFallback(context), source: "fallback" };
+      }
+    } catch {
+      // Fail open: quota accounting must never block the attempt result.
+    }
+  }
+
+  const invocation = await invokeProvider({
+    call: (signal) => provider.respond(context, signal),
+    meteredCall: provider.respondWithUsage
+      ? (signal) => provider.respondWithUsage!(context, signal)
+      : undefined,
+    timeoutMs: options.timeoutMs ?? getLlmTimeoutMs(6000),
+    maxAttempts: options.maxAttempts ?? getLlmMaxAttempts(),
+  });
+
+  const output = invocation.ok ? validateFeedbackOutput(invocation.output) : null;
+
+  if (metered && options.userId) {
+    await recordAiUsage({
+      userId: options.userId,
+      feature: "short_answer_feedback",
+      provider: provider.name,
+      model: provider.model,
+      status: invocation.ok ? (output ? "OK" : "INVALID") : "ERROR",
+      usage: invocation.usage,
+      latencyMs: invocation.latencyMs,
+      attempts: invocation.attempts,
+    });
   }
 
   if (!output) {

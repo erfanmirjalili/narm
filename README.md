@@ -7,7 +7,7 @@
 
 ---
 
-## وضعیت فعلی: Sprint 1 ✅ · Sprint 2 ✅ · Sprint 3 ✅ (S3-A…S3-G)
+## وضعیت فعلی: Sprint 1 ✅ · Sprint 2 ✅ · Sprint 3 ✅ (S3-A…S3-G) · Sprint 4 🚧 (S4-A ✅)
 
 - [x] ساختار مخزن و پوشه‌ها
 - [x] Next.js 16 + TypeScript + Tailwind CSS 4
@@ -41,6 +41,7 @@
 - [x] تألیف معلم و moderation: پیش‌نویس → بازبینی → انتشار، پیش‌نویس AI و `AuditLog` (S3-E)
 - [x] دوستان با زوج متقارن و لیدربورد هفتگی دوشنبه–یکشنبه به وقت تهران (S3-F)
 - [x] بازخورد کیفی پاسخ کوتاه با نمرهٔ قطعی، `AttemptAnswer.feedback` و fallback (S3-G)
+- [x] دفتر مصرف AI، سقف نرخ/بودجهٔ توکن روزانه و پنل ادمین `/admin/ai-usage` با suspend/restore (S4-A)
 
 ---
 
@@ -156,6 +157,21 @@ LLM_MAX_ATTEMPTS="1"
 `LLM_PROVIDER="mock"` را دست نزن؛ تولید کوییز زمان تألیف عمداً mock-only است.
 کلید را در کد، کلاینت یا مخزن commit نکن. تست‌ها، CI و دموی پیش‌فرض همیشه با
 `mock` اجرا می‌شوند.
+
+از Sprint 4 هر فراخوانی provider واقعی در `AiUsageLog` ثبت می‌شود و سهمیهٔ
+هر کاربر اعمال می‌شود (پیش‌فرض: ۲۰ درخواست در دقیقه و ۱۰۰٬۰۰۰ توکن در روز):
+
+```env
+AI_RATE_LIMIT_PER_MINUTE="20"
+AI_DAILY_TOKEN_BUDGET="100000"   # 0 = بدون سقف
+# قیمت اختیاری برای تخمین هزینه (مدل رایگان: 0)
+LLM_PRICE_INPUT_PER_1M="0"
+LLM_PRICE_OUTPUT_PER_1M="0"
+```
+
+مدیر در `/admin/ai-usage` مصرف، هزینه و کاربران پرمصرف را می‌بیند و می‌تواند
+دسترسی AI یک کاربر را موقتاً suspend/restore کند؛ ورود، درس و کوییز باز
+می‌مانند و فقط فراخوانی‌های هزینه‌دار AI بسته می‌شوند.
 
 ### ۵) اجرا
 
@@ -329,7 +345,7 @@ Narm_project/
 - **دیتابیس:** PostgreSQL 17 (بومی)
 - **ORM:** Prisma 6
 - **UI:** فارسی RTL + Tailwind CSS 4
-- **AI:** provider-agnostic؛ Mock پیش‌فرض، تولید کوییز زمان تألیف، Tutor سه‌حالته و بازخورد کیفی پاسخ کوتاه
+- **AI:** provider-agnostic؛ Mock پیش‌فرض، تولید کوییز زمان تألیف، Tutor سه‌حالته، بازخورد کیفی پاسخ کوتاه و دفتر مصرف/سهمیه برای providerهای واقعی
 - **تألیف:** گردش `Course.status` + `AuditLog`؛ پیش‌نویس AI فقط با تأیید معلم ذخیره می‌شود
 - **پت:** کازمتیک، بدون مرگ، واکنش‌های از پیش‌نوشته (حالت A)
 - **محتوا:** System Design
@@ -341,14 +357,17 @@ Narm_project/
 Sprint 2 کامل شد: چرخش نسخه، استریک/پاداش روزانه، تعیین سطح تشخیصی، مرور سبک،
 ۱۰ درس و گیت‌وی Mock AI. Sprint 3 کامل شد: نشان‌ها، کوئست
 روزانه، مسیر تطبیقی، Tutor سه‌حالته، گردش تألیف/moderation با `AuditLog`،
-دوستان/لیدربورد هفتگی و بازخورد کیفی پاسخ کوتاه.
+دوستان/لیدربورد هفتگی و بازخورد کیفی پاسخ کوتاه. Sprint 4 در جریان است: S4-A
+(دفتر مصرف AI، سهمیه و پنل ادمین) کامل شد؛ تحلیل ادمین، پروفایل/منطقهٔ زمانی و
+Study Pet در ادامه.
 جزئیات Sprint 1 در
 [`docs/sprint-1.md`](./docs/sprint-1.md)، Sprint 2 در
 [`docs/sprint-2.md`](./docs/sprint-2.md)، Sprint 3 در
-[`docs/sprint-3.md`](./docs/sprint-3.md)، قابلیت‌های AI در
+[`docs/sprint-3.md`](./docs/sprint-3.md)، Sprint 4 در
+[`docs/sprint-4.md`](./docs/sprint-4.md)، قابلیت‌های AI در
 [`docs/ai.md`](./docs/ai.md) و معماری در
 [`docs/architecture.md`](./docs/architecture.md) است.
 
-> محدودیت آگاهانه: throttle ورود/Tutor و rate limit در حافظهٔ فرایند است و برای
-> چند instance کافی نیست؛ در استقرار واقعی باید به Redis منتقل شود. لاگ
-> مصرف/بودجهٔ AI و streaming پاسخ Tutor هنوز پیاده نشده‌اند.
+> محدودیت آگاهانه: throttle ورود، rate limit و سهمیهٔ AI در حافظهٔ همان فرایند
+> نگه داشته می‌شوند و برای چند instance کافی نیست؛ در استقرار واقعی باید به
+> Redis منتقل شوند. streaming پاسخ Tutor هنوز پیاده نشده است.

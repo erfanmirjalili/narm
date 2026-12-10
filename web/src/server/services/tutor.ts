@@ -15,10 +15,12 @@ import {
   getLlmMaxAttempts,
   getLlmTimeoutMs,
 } from "@/server/ai/runtime-config";
+import { invokeProvider } from "@/server/ai/invoke";
+import { checkAiQuota, recordAiUsage } from "@/server/ai/usage";
 
 export class TutorError extends Error {
   constructor(
-    readonly code: "not_found" | "invalid" | "forbidden",
+    readonly code: "not_found" | "invalid" | "forbidden" | "throttled",
     message: string,
   ) {
     super(message);
@@ -34,6 +36,8 @@ export type TutorAnswer = {
   cached: boolean;
   /** True when the provider failed or the output was rejected as unsafe. */
   fallback: boolean;
+  /** Set when the deterministic fallback replaced a quota refusal (S4-A). */
+  quota?: "rate_limited" | "budget_exceeded";
 };
 
 type LoadedQuestion = {
@@ -137,6 +141,9 @@ export function tutorCacheKey(
  * Runs the provider with a short timeout and a configurable number of attempts
  * (default: one retry). Errors are surfaced to the caller so the caller can
  * decide between fallback and cache.
+ *
+ * Kept as a thin wrapper over the shared metered invoker for callers that only
+ * need the parsed output.
  */
 export async function callProviderWithRetry(
   provider: TutorProvider,
@@ -144,29 +151,22 @@ export async function callProviderWithRetry(
   timeoutMs: number,
   maxAttempts = 2,
 ): Promise<unknown> {
-  let lastError: unknown;
+  const invocation = await invokeProvider({
+    call: (signal) => provider.respond(context, signal),
+    meteredCall: provider.respondWithUsage
+      ? (signal) => provider.respondWithUsage!(context, signal)
+      : undefined,
+    timeoutMs,
+    maxAttempts,
+  });
 
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-
-    try {
-      return await Promise.race([
-        provider.respond(context, controller.signal),
-        new Promise((_, reject) => {
-          controller.signal.addEventListener("abort", () =>
-            reject(new Error("tutor provider timed out")),
-          );
-        }),
-      ]);
-    } catch (error) {
-      lastError = error;
-    } finally {
-      clearTimeout(timer);
-    }
+  if (!invocation.ok) {
+    throw invocation.error instanceof Error
+      ? invocation.error
+      : new Error("tutor provider failed");
   }
 
-  throw lastError instanceof Error ? lastError : new Error("tutor provider failed");
+  return invocation.output;
 }
 
 /** Parses provider output and enforces the guide-mode non-disclosure rule. */
@@ -306,18 +306,61 @@ export async function askTutor(
     };
   }
 
-  let output: TutorOutput | null = null;
+  const metered = provider.metered === true;
 
-  try {
-    const raw = await callProviderWithRetry(
-      provider,
-      context,
-      options.timeoutMs ?? getLlmTimeoutMs(8000),
-      options.maxAttempts ?? getLlmMaxAttempts(),
-    );
-    output = validateTutorOutput(raw, context);
-  } catch {
-    output = null;
+  // Quota is checked only for real providers, and only after a cache miss, so
+  // repeat questions and suspended accounts can still read a cached answer.
+  if (metered) {
+    try {
+      const quota = await checkAiQuota(options.userId, "tutor");
+      if (!quota.allowed) {
+        if (quota.reason === "suspended") {
+          throw new TutorError(
+            "throttled",
+            "دسترسی AI این حساب موقتاً محدود شده است. با مدیر تماس بگیر.",
+          );
+        }
+
+        return {
+          output: buildFallback(context.mode, question.explanation),
+          provider: provider.name,
+          model: provider.model,
+          cached: false,
+          fallback: true,
+          quota: quota.reason,
+        };
+      }
+    } catch (error) {
+      // A quota/DB outage must not block the learner; fail open and let the
+      // provider attempt proceed.
+      if (error instanceof TutorError) throw error;
+    }
+  }
+
+  const invocation = await invokeProvider({
+    call: (signal) => provider.respond(context, signal),
+    meteredCall: provider.respondWithUsage
+      ? (signal) => provider.respondWithUsage!(context, signal)
+      : undefined,
+    timeoutMs: options.timeoutMs ?? getLlmTimeoutMs(8000),
+    maxAttempts: options.maxAttempts ?? getLlmMaxAttempts(),
+  });
+
+  const output = invocation.ok
+    ? validateTutorOutput(invocation.output, context)
+    : null;
+
+  if (metered) {
+    await recordAiUsage({
+      userId: options.userId,
+      feature: "tutor",
+      provider: provider.name,
+      model: provider.model,
+      status: invocation.ok ? (output ? "OK" : "INVALID") : "ERROR",
+      usage: invocation.usage,
+      latencyMs: invocation.latencyMs,
+      attempts: invocation.attempts,
+    });
   }
 
   if (!output) {

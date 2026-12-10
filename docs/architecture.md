@@ -293,6 +293,29 @@ QuizForm (client)
 - `src/components/quiz-form.tsx`: بازخورد را با `data-testid="short-answer-feedback"`
   زیر توضیح همان سؤال نشان می‌دهد؛ برای سؤالات گزینه‌ای چیزی رندر نمی‌شود.
 
+## ۹٫۴ دفتر مصرف، سهمیه و پنل AI ادمین (S4-A)
+
+- `src/domain/ai/quota.ts`: قواعد خالص سهمیه و هزینه — خواندن و clamp کردن
+  `AI_RATE_LIMIT_PER_MINUTE` / `AI_DAILY_TOKEN_BUDGET`، خواندن قیمت اختیاری
+  `LLM_PRICE_*_PER_1M`، نرمال‌سازی `usage` سازگار با OpenAI و محاسبهٔ هزینهٔ
+  شش‌رقمی. بودجهٔ `0` یعنی بدون سقف.
+- `src/server/ai/invoke.ts`: اجرای مشترک provider با timeout و retry محدود که
+  خروجی، `usage` و `latencyMs` را برمی‌گرداند؛ خطا هم به‌صورت نتیجه برگردانده
+  می‌شود تا بتوان شکست را در دفتر مصرف ثبت کرد.
+- `src/server/ai/usage.ts`: `checkAiQuota` (suspend ادمین → سقف نرخ دقیقه‌ای →
+  بودجهٔ توکن امروز) و `recordAiUsage` (درج `AiUsageLog`). خطای ثبت لاگ هرگز
+  پاسخ یادگیرنده را نمی‌شکند.
+- آداپتورهای واقعی با `metered: true` و `respondWithUsage` مشخص می‌شوند؛ mock
+  این پرچم را ندارد، پس تست/دمو هیچ ردیف مصرفی نمی‌سازد.
+- Tutor پس از cache miss سهمیه را می‌سنجد: عبور از نرخ/بودجه → fallback قطعی
+  با پرچم `quota`؛ suspend → `TutorError("throttled")` و `429`. بازخورد پاسخ
+  کوتاه همیشه به fallback می‌رود و تلاش را rollback نمی‌کند.
+- `src/server/services/ai-usage.ts`: تجمیع فقط‌خواندنی بازهٔ ۷/۳۰/۹۰ روز
+  (درخواست، توکن، هزینه، نرخ موفقیت، تفکیک feature، کاربران پرمصرف) و
+  `suspendAiUser`/`restoreAiUser` با `AuditLog` در همان تراکنش.
+- `src/app/(app)/admin/ai-usage`: نمای ادمین + فرم suspend/restore؛ ناوبری
+  نقش‌آگاه لینک «مصرف AI» را فقط برای `ADMIN` نشان می‌دهد.
+
 ## ۱۰. مرزهای Sprint 1–3
 
 داخل تا اینجا: احراز هویت، دوره/درس، کوییز سه‌نوعی و چرخشی، XP/سطح، پاداش

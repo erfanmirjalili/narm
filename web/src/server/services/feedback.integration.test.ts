@@ -152,6 +152,39 @@ describe.skipIf(!hasDatabase)("short-answer feedback service (integration)", () 
     });
   });
 
+  it("falls back instead of calling a metered provider for a suspended user", async () => {
+    const user = await prisma.user.create({
+      data: {
+        email: `feedback-suspended-${suffix}@narm.test`,
+        aiBlockedAt: new Date(),
+        aiBlockReason: "test suspension",
+      },
+      select: { id: true },
+    });
+
+    let calls = 0;
+    const provider = {
+      ...providerWith("metered-suspended", async () => {
+        calls += 1;
+        return { comment: "should not be used", nextStep: "should not be used" };
+      }),
+      metered: true,
+    };
+
+    try {
+      const result = await generateShortAnswerFeedback(context, {
+        provider,
+        userId: user.id,
+      });
+
+      expect(result.source).toBe("fallback");
+      expect(result.comment).not.toBe("should not be used");
+      expect(calls).toBe(0);
+    } finally {
+      await prisma.user.delete({ where: { id: user.id } });
+    }
+  });
+
   it("uses the deterministic tone for correct and incorrect answers", async () => {
     const wrongContext: ShortAnswerFeedbackContext = {
       ...context,
