@@ -14,13 +14,33 @@ type NavLink = {
 };
 
 function linksForRole(role: Role): NavLink[] {
+  const courses: NavLink = {
+    href: "/courses",
+    label: "دوره‌ها",
+    match: (path) => path.startsWith("/courses"),
+  };
+
+  if (role === "ADMIN") {
+    return [
+      courses,
+      {
+        href: "/teacher/courses",
+        label: "پنل معلم",
+        match: (path) => path.startsWith("/teacher"),
+        desktopOnly: true,
+      },
+      {
+        href: "/admin/moderation",
+        label: "بازبینی",
+        match: (path) => path.startsWith("/admin"),
+        desktopOnly: true,
+      },
+    ];
+  }
+
   return [
-    {
-      href: "/courses",
-      label: "دوره‌ها",
-      match: (path) => path.startsWith("/courses"),
-    },
-    ...(role === "TEACHER" || role === "ADMIN"
+    courses,
+    ...(role === "TEACHER"
       ? [
           {
             href: "/teacher/courses",
@@ -45,16 +65,6 @@ function linksForRole(role: Role): NavLink[] {
       label: "دوستان",
       match: (path) => path === "/friends" || path === "/leaderboard",
     },
-    ...(role === "ADMIN"
-      ? [
-          {
-            href: "/admin/moderation",
-            label: "بازبینی",
-            match: (path: string) => path.startsWith("/admin"),
-            desktopOnly: true,
-          },
-        ]
-      : []),
   ];
 }
 

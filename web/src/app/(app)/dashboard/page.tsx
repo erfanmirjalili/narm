@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import type { ComponentType } from "react";
 import { requireUser } from "@/server/auth/guards";
 import { getDashboardData } from "@/server/db/dashboard";
@@ -54,6 +55,10 @@ function StatCard({
 
 export default async function DashboardPage() {
   const user = await requireUser("/dashboard");
+
+  // Admins do not have a learner progress view; their home is moderation.
+  if (user.role === "ADMIN") redirect("/admin/moderation");
+
   const [data, daily, placement, review, badges, quests, adaptive] =
     await Promise.all([
       getDashboardData(user.id),
@@ -111,7 +116,7 @@ export default async function DashboardPage() {
         </p>
       </header>
 
-      {user.role !== "LEARNER" ? (
+      {user.role === "TEACHER" ? (
         <section
           aria-labelledby="teacher-tools"
           className="rounded-3xl border border-brand/30 bg-gradient-to-bl from-brand-soft via-surface to-surface p-5 shadow-card sm:p-6"
@@ -119,15 +124,13 @@ export default async function DashboardPage() {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0">
               <p className="text-xs font-semibold tracking-widest text-brand-ink">
-                {user.role === "ADMIN" ? "ابزارهای مدیر" : "ابزارهای معلم"}
+                ابزارهای معلم
               </p>
               <h2 id="teacher-tools" className="mt-1 text-lg font-bold text-ink">
-                {user.role === "ADMIN" ? "مدیریت محتوا و بازبینی" : "پنل معلم"}
+                پنل معلم
               </h2>
               <p className="mt-1 max-w-2xl text-sm leading-7 text-muted">
-                {user.role === "ADMIN"
-                  ? "دوره‌های در انتظار بازبینی را بررسی کن یا محتوای تازه بساز."
-                  : "دورهٔ جدید بساز، درس و سؤال اضافه کن و برای بازبینی بفرست."}
+                دورهٔ جدید بساز، درس و سؤال اضافه کن و برای بازبینی بفرست.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -143,14 +146,6 @@ export default async function DashboardPage() {
               >
                 مدیریت دوره‌ها
               </Link>
-              {user.role === "ADMIN" ? (
-                <Link
-                  href="/admin/moderation"
-                  className="rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-soft transition hover:border-line-strong hover:text-ink"
-                >
-                  صف بازبینی
-                </Link>
-              ) : null}
             </div>
           </div>
         </section>

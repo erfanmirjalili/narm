@@ -88,67 +88,77 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
               <span className="rounded-full bg-brand-soft px-2 py-0.5 font-semibold text-brand-ink">
                 {roleLabels[user.role]}
               </span>
-              <span className="text-muted">
-                سطح {user.level} · {user.xp} XP
-              </span>
+              {user.role !== "ADMIN" ? (
+                <span className="text-muted">
+                  سطح {user.level} · {user.xp} XP
+                </span>
+              ) : null}
             </div>
 
-            <div className="mt-2">
-              <ProgressBar value={percent} size="sm" label="پیشرفت تا سطح بعد" />
-            </div>
-            <p className="mt-1.5 text-[11px] text-muted">
-              {Math.max(0, nextLevelXp - user.xp)} XP تا سطح {user.level + 1}
-            </p>
-            {user.streak > 0 ? (
-              <p className="mt-1 text-[11px] font-semibold text-warn-ink">
-                🔥 {user.streak} روز پیاپی
-              </p>
+            {user.role !== "ADMIN" ? (
+              <>
+                <div className="mt-2">
+                  <ProgressBar value={percent} size="sm" label="پیشرفت تا سطح بعد" />
+                </div>
+                <p className="mt-1.5 text-[11px] text-muted">
+                  {Math.max(0, nextLevelXp - user.xp)} XP تا سطح {user.level + 1}
+                </p>
+                {user.streak > 0 ? (
+                  <p className="mt-1 text-[11px] font-semibold text-warn-ink">
+                    🔥 {user.streak} روز پیاپی
+                  </p>
+                ) : null}
+              </>
             ) : null}
           </div>
 
           <div className="p-1.5">
-            <Link
-              href="/dashboard"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
-            >
-              پیشرفت من
-            </Link>
-            <Link
-              href="/placement"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
-            >
-              تعیین سطح
-            </Link>
-            <Link
-              href="/review"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
-            >
-              مرور اشتباه‌ها
-            </Link>
-            <Link
-              href="/achievements"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
-            >
-              دستاوردها
-            </Link>
-            <Link
-              href="/friends"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
-            >
-              دوستان
-            </Link>
-            <Link
-              href="/leaderboard"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
-            >
-              لیدربورد هفتگی
-            </Link>
+            {user.role !== "ADMIN" ? (
+              <>
+                <Link
+                  href="/dashboard"
+                  onClick={() => setOpen(false)}
+                  className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
+                >
+                  پیشرفت من
+                </Link>
+                <Link
+                  href="/placement"
+                  onClick={() => setOpen(false)}
+                  className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
+                >
+                  تعیین سطح
+                </Link>
+                <Link
+                  href="/review"
+                  onClick={() => setOpen(false)}
+                  className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
+                >
+                  مرور اشتباه‌ها
+                </Link>
+                <Link
+                  href="/achievements"
+                  onClick={() => setOpen(false)}
+                  className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
+                >
+                  دستاوردها
+                </Link>
+                <Link
+                  href="/friends"
+                  onClick={() => setOpen(false)}
+                  className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
+                >
+                  دوستان
+                </Link>
+                <Link
+                  href="/leaderboard"
+                  onClick={() => setOpen(false)}
+                  className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
+                >
+                  لیدربورد هفتگی
+                </Link>
+              </>
+            ) : null}
             {user.role === "TEACHER" || user.role === "ADMIN" ? (
               <Link
                 href="/teacher/courses"

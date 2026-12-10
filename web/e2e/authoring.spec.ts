@@ -66,6 +66,25 @@ test.describe("authoring and moderation", () => {
     ).toHaveCount(0);
   });
 
+  test("admins land on moderation and have no learner progress entry", async ({
+    page,
+  }) => {
+    await signIn(page, "admin@narm.dev");
+
+    await expect(
+      page.getByRole("link", { name: "بازبینی", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "پیشرفت من", exact: true }),
+    ).toHaveCount(0);
+
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL(/\/admin\/moderation/);
+    await expect(
+      page.getByRole("heading", { name: /صف بازبینی/ }),
+    ).toBeVisible();
+  });
+
   test("learners are redirected away from teacher and admin tools", async ({
     page,
   }) => {
