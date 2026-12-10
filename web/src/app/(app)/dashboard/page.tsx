@@ -10,9 +10,11 @@ import { getReviewSummary } from "@/server/db/review";
 import { getBadgeLibrary } from "@/server/db/badges";
 import { getQuestBoard } from "@/server/db/quests";
 import { getAdaptiveSummary } from "@/server/db/adaptive";
+import { getPetView } from "@/server/services/pet";
 import { pickNextStep } from "@/domain/gamification/adaptive";
 import { xpForLevel, xpIntoLevel, xpToNextLevel } from "@/domain/gamification/rules";
 import { ProgressBar } from "@/components/progress-bar";
+import { PetCard } from "@/components/pet-card";
 import {
   BoltIcon,
   BookIcon,
@@ -59,7 +61,7 @@ export default async function DashboardPage() {
   // Admins do not have a learner progress view; their home is moderation.
   if (user.role === "ADMIN") redirect("/admin/moderation");
 
-  const [data, daily, placement, review, badges, quests, adaptive] =
+  const [data, daily, placement, review, badges, quests, adaptive, pet] =
     await Promise.all([
       getDashboardData(user.id),
       getDailyStatus(user.id, new Date(), user.timeZone),
@@ -68,6 +70,7 @@ export default async function DashboardPage() {
       getBadgeLibrary(user.id),
       getQuestBoard(user.id, new Date(), user.timeZone),
       getAdaptiveSummary(user.id, new Date(), user.timeZone),
+      getPetView(user.id, new Date(), user.timeZone),
     ]);
   const earnedBadges = badges.filter((badge) => badge.earnedAt !== null);
 
@@ -463,6 +466,8 @@ export default async function DashboardPage() {
           قابل اتمام‌اند و XP‌شان یک‌بار پرداخت می‌شود.
         </p>
       </section>
+
+      <PetCard initialView={pet} />
 
       <section aria-labelledby="adaptive-path" className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
