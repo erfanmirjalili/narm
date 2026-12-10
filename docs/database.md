@@ -147,6 +147,7 @@ erDiagram
 | `ReviewAnswer` | پاسخ هر سؤال در مرور | `(sessionId, questionId)` |
 | `AiQuizGeneration` | کش خروجی معتبر کوییز تألیفی | `cacheKey` یکتا؛ index `(lessonSlug)`, `(createdAt)` |
 | `Badge` + `UserBadge` | تعریف و اعطای نشان (S3-A) | `code` یکتا؛ `(userId, badgeId)` یکتا؛ index `(userId, earnedAt)` |
+| `Quest` | کوئست روزانه + پیشرفت (S3-B) | `(userId, day, code)` یکتا؛ index `(userId, status)` |
 
 `PlacementResult.answers` یک JSON با شکل
 `[{ questionId, optionId | null }]` است؛ `optionId: null` یعنی سؤال رد شده و در
@@ -156,7 +157,6 @@ erDiagram
 
 | جدول | اسپرینت | نقش | قید یکتا / کلید |
 |---|---|---|---|
-| `Quest` | ۳ | کوئست روزانه | `(userId, day, code)` |
 | `Friendship` | ۳ | دوستی دوطرفه | `(requesterId, addresseeId)` |
 | `AiUsageLog` | ۴ | مصرف/هزینهٔ AI | index `(feature, createdAt)` |
 | `Pet` | ۴ | وضعیت پت | `userId` یکتا |
@@ -230,5 +230,5 @@ erDiagram
 |---|---|
 | ۱ | `Question.acceptedAnswers`؛ `LessonAttempt.idempotencyKey` + یکتایی؛ `XpEvent.sourceId` + یکتایی — migration `20261209000000_sprint1_attempt_idempotency` |
 | ۲ | `Question.variant` + `LessonAttempt.variant`؛ `StreakDay`؛ `PlacementQuestion/Option/Result`؛ `ReviewSession/Answer`؛ `AiQuizGeneration` — migrationهای `sprint2_*` |
-| ۳ | `Badge`, `UserBadge` — migration `20261209150000_sprint3_badges`؛ باقی‌مانده: `Quest`, `Friendship`, `AiUsageLog` |
+| ۳ | `Badge`, `UserBadge` — migration `20261209150000_sprint3_badges`؛ `Quest` — migration `20261209160000_sprint3_quests`؛ باقی‌مانده: `Friendship`, `AiUsageLog` |
 | ۴ | `Pet`, `PetReaction`, `UserSetting`, `AuditLog`, `Course.authorId/status` |
