@@ -7,6 +7,7 @@ import { reviewXp } from "@/domain/review";
 import { scoreAttempt, type ScoringQuestion } from "@/domain/scoring";
 import type { ReviewPayload } from "@/domain/validation/review";
 import { getReviewCandidateIds } from "@/server/db/review";
+import { lockUserGamification } from "@/server/db/locks";
 
 export class ReviewError extends Error {
   constructor(
@@ -205,6 +206,22 @@ export async function submitReview(input: {
     throw new ReviewError("not_found", "برخی سؤال‌های مرور پیدا نشدند.");
   }
 
+  // Reject an option that belongs to another question (or does not exist).
+  // Otherwise the row would store a meaningless answer, or an unknown id would
+  // reach the foreign key as a 500.
+  const optionOwner = new Map<string, string>();
+  for (const question of questions) {
+    for (const option of question.options) {
+      optionOwner.set(option.id, question.id);
+    }
+  }
+  for (const answer of payload.answers) {
+    if (!answer.optionId) continue;
+    if (optionOwner.get(answer.optionId) !== answer.questionId) {
+      throw new ReviewError("invalid", "گزینهٔ انتخابی برای این سؤال معتبر نیست.");
+    }
+  }
+
   const scored = scoreAttempt(
     questions,
     payload.answers.map((answer) => ({
@@ -223,46 +240,50 @@ export async function submitReview(input: {
   // rejects the duplicate; we then recompute what is still payable and retry.
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const user = await prisma.user.findUnique({
-        where: { id: userId },
-        select: { xp: true, level: true, timeZone: true },
-      });
-      if (!user) throw new ReviewError("forbidden", "حساب کاربری پیدا نشد.");
-
-      const alreadyRewarded =
-        correctQuestionIds.length > 0
-          ? await prisma.xpEvent.findMany({
-              where: {
-                userId,
-                reason: XP_REASONS.reviewCorrect,
-                sourceId: { in: correctQuestionIds },
-              },
-              select: { sourceId: true },
-            })
-          : [];
-
-      // The shared daily cap follows the learner's own local day.
-      const today = localDayStart(now, user.timeZone);
-      const dailyXp = await prisma.xpEvent.aggregate({
-        where: {
-          userId,
-          createdAt: {
-            gte: zonedDayStart(today, user.timeZone),
-            lt: zonedDayStart(addDays(today, 1), user.timeZone),
-          },
-        },
-        _sum: { amount: true },
-      });
-
-      const xpResult = reviewXp({
-        correctQuestionIds,
-        alreadyRewardedQuestionIds: alreadyRewarded
-          .map((event) => event.sourceId)
-          .filter((sourceId): sourceId is string => Boolean(sourceId)),
-        dailyXpSoFar: dailyXp._sum.amount ?? 0,
-      });
-
       const outcome = await prisma.$transaction(async (tx) => {
+        // Serialize with quiz attempts for the same learner: the XP total,
+        // daily cap and already-paid questions must not change under us.
+        await lockUserGamification(tx, userId);
+
+        const user = await tx.user.findUnique({
+          where: { id: userId },
+          select: { xp: true, level: true, timeZone: true },
+        });
+        if (!user) throw new ReviewError("forbidden", "حساب کاربری پیدا نشد.");
+
+        const alreadyRewarded =
+          correctQuestionIds.length > 0
+            ? await tx.xpEvent.findMany({
+                where: {
+                  userId,
+                  reason: XP_REASONS.reviewCorrect,
+                  sourceId: { in: correctQuestionIds },
+                },
+                select: { sourceId: true },
+              })
+            : [];
+
+        // The shared daily cap follows the learner's own local day.
+        const today = localDayStart(now, user.timeZone);
+        const dailyXp = await tx.xpEvent.aggregate({
+          where: {
+            userId,
+            createdAt: {
+              gte: zonedDayStart(today, user.timeZone),
+              lt: zonedDayStart(addDays(today, 1), user.timeZone),
+            },
+          },
+          _sum: { amount: true },
+        });
+
+        const xpResult = reviewXp({
+          correctQuestionIds,
+          alreadyRewardedQuestionIds: alreadyRewarded
+            .map((event) => event.sourceId)
+            .filter((sourceId): sourceId is string => Boolean(sourceId)),
+          dailyXpSoFar: dailyXp._sum.amount ?? 0,
+        });
+
         await tx.reviewSession.create({
           data: {
             userId,
@@ -301,23 +322,23 @@ export async function submitReview(input: {
         if (xpResult.awarded > 0) {
           await tx.user.update({
             where: { id: userId },
-            data: { xp: totalXp, level },
+            data: { xp: { increment: xpResult.awarded }, level },
           });
         }
 
-        return { totalXp, level };
-      });
+        return { totalXp, level, previousLevel: user.level, xpResult };
+      }, { timeout: 15_000, maxWait: 10_000 });
 
       return {
         duplicate: false,
         score: scored.score,
         maxScore: scored.maxScore,
-        xpAwarded: xpResult.awarded,
+        xpAwarded: outcome.xpResult.awarded,
         xp: {
           total: outcome.totalXp,
           level: outcome.level,
-          levelUp: outcome.level > user.level,
-          capped: xpResult.capped,
+          levelUp: outcome.level > outcome.previousLevel,
+          capped: outcome.xpResult.capped,
         },
         answers: buildAnswerViews(questions, scored, buildGivenAnswers(payload, scoredById)),
       };

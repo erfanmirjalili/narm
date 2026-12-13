@@ -96,6 +96,12 @@ export type WeakTopic = {
 
 export type NextStep =
   | {
+      kind: "quest";
+      title: string;
+      description: string;
+      href: string;
+    }
+  | {
       kind: "weak-topic";
       title: string;
       description: string;
@@ -120,6 +126,15 @@ export type NextStep =
       href: string;
     };
 
+/** An unfinished daily quest the dashboard can promote to the main action. */
+export type ActiveQuest = {
+  title: string;
+  /** Deep link to the quest's lesson, or the course list. */
+  href: string;
+  progress: number;
+  target: number;
+};
+
 export type NextStepInput = {
   /** Weakest topic first; empty when the learner has no weak data yet. */
   weakTopics: readonly WeakTopic[];
@@ -127,14 +142,33 @@ export type NextStepInput = {
   reviewReady: boolean;
   /** The next uncompleted lesson, when the learner already started a course. */
   nextLesson: { title: string; href: string } | null;
+  /**
+   * Today's unfinished quest with the highest reward. Only promoted when the
+   * learner has already started a course, so a brand-new account still lands
+   * on the course list first.
+   */
+  activeQuest?: ActiveQuest | null;
 };
 
 /**
  * The advisory next step. Nothing here locks a lesson or changes XP: it only
- * picks which link to highlight, weakest topic first, then review, then the
- * lesson the learner was working on.
+ * picks which link to highlight.
+ *
+ * Order: a started learner's daily quest first (the most concrete, time-boxed
+ * action), then the weakest topic, then mistake review, then the lesson they
+ * were working on. A learner with no course at all always starts there.
  */
 export function pickNextStep(input: NextStepInput): NextStep {
+  const quest = input.activeQuest;
+  if (input.nextLesson && quest) {
+    return {
+      kind: "quest",
+      title: `کوئست امروز: ${quest.title}`,
+      description: `تا الان ${quest.progress} از ${quest.target} انجام شده؛ تا پایان امروز کاملش کن.`,
+      href: quest.href || input.nextLesson.href,
+    };
+  }
+
   const weak = input.weakTopics[0];
   if (weak) {
     return {

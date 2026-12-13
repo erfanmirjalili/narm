@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 
 export default function RootError({
   error,
@@ -17,7 +17,7 @@ export default function RootError({
   return (
     <main className="relative mx-auto grid min-h-screen w-full max-w-2xl place-items-center px-4 py-16">
       <div className="absolute end-4 top-4">
-        <ThemeToggle />
+        <ThemeSwitcher />
       </div>
       <div className="w-full rounded-3xl border border-danger/40 bg-danger-soft p-8 text-center">
         <p className="text-5xl" aria-hidden>

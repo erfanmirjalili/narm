@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/server/auth/guards";
 import { consumeRateLimit, createRateLimitStore } from "@/domain/rate-limit";
+import { field, redirectActionError } from "@/server/actions/shared";
 import {
   acceptFriendRequest,
   declineFriendRequest,
@@ -11,19 +12,6 @@ import {
   sendFriendRequest,
   SocialError,
 } from "@/server/services/friends";
-
-function field(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === "string" ? value : "";
-}
-
-function errorRedirect(error: unknown): never {
-  const message =
-    error instanceof SocialError
-      ? error.message
-      : "عملیات انجام نشد. دوباره تلاش کن.";
-  redirect(`/friends?error=${encodeURIComponent(message)}`);
-}
 
 // Per process; sending is the only friend action that creates rows.
 const requestLimiter = createRateLimitStore();
@@ -49,7 +37,7 @@ export async function sendFriendRequestAction(formData: FormData): Promise<void>
           ? "already-friends"
           : "already-pending";
   } catch (error) {
-    errorRedirect(error);
+    redirectActionError("/friends", SocialError, error);
   }
 
   revalidatePath("/friends");
@@ -62,7 +50,7 @@ export async function acceptFriendAction(formData: FormData): Promise<void> {
   try {
     await acceptFriendRequest(user.id, field(formData, "friendshipId"));
   } catch (error) {
-    errorRedirect(error);
+    redirectActionError("/friends", SocialError, error);
   }
 
   revalidatePath("/friends");
@@ -76,7 +64,7 @@ export async function declineFriendAction(formData: FormData): Promise<void> {
   try {
     await declineFriendRequest(user.id, field(formData, "friendshipId"));
   } catch (error) {
-    errorRedirect(error);
+    redirectActionError("/friends", SocialError, error);
   }
 
   revalidatePath("/friends");
@@ -89,7 +77,7 @@ export async function removeFriendAction(formData: FormData): Promise<void> {
   try {
     await removeFriend(user.id, field(formData, "friendshipId"));
   } catch (error) {
-    errorRedirect(error);
+    redirectActionError("/friends", SocialError, error);
   }
 
   revalidatePath("/friends");

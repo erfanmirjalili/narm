@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
-import { SiteHeader } from "@/components/site-header";
+import { AppShell } from "@/components/app-shell";
+import { CornerPet } from "@/components/corner-pet";
 import { requireUser } from "@/server/auth/guards";
+import { getPetPresence } from "@/server/services/pet";
 
 export const metadata: Metadata = {
   title: {
@@ -11,6 +13,9 @@ export const metadata: Metadata = {
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  // Learners only: teachers and admins keep a clean console. A learner without
+  // a chosen pet gets `null` and sees no panel.
+  const pet = user.role === "LEARNER" ? await getPetPresence(user) : null;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -20,13 +25,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       >
         پرش به محتوای اصلی
       </a>
-      <SiteHeader user={user} />
-      <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
-        {children}
-      </main>
-      <footer className="border-t border-line py-6 text-center text-xs text-muted">
-        نارم · یادگیری بازی‌وار طراحی سیستم
-      </footer>
+      <AppShell user={user}>
+        <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+          {children}
+        </main>
+      </AppShell>
+      {pet ? (
+        <CornerPet
+          species={pet.species}
+          streak={pet.streak}
+          scene={pet.scene}
+          asleep={pet.asleep}
+          timeZone={pet.timeZone}
+        />
+      ) : null}
     </div>
   );
 }

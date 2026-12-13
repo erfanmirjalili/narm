@@ -89,32 +89,41 @@ test("growth, one bubble per cooldown, care without XP and a persisted species",
   page,
 }) => {
   await signIn(page, users.learner);
-  await page.goto("/dashboard");
+  await page.goto("/pet");
 
-  const card = page.getByTestId("pet-card");
-  await expect(card).toContainText("پت مطالعه");
-  await expect(card).toContainText("مرحلهٔ کوچک");
+  const studio = page.getByTestId("pet-studio");
+  await expect(page.getByRole("heading", { name: "اتاق پت" })).toBeVisible();
+  await expect(studio).toContainText("مرحلهٔ کوچک");
   await expect(page.getByTestId("pet-care-score")).toHaveText("۴۰");
-  await expect(page.getByRole("img", { name: "سگ" })).toBeVisible();
+  await expect(page.getByTestId("pet-avatar").first()).toHaveAttribute(
+    "data-species",
+    "DOG",
+  );
 
   await page.getByRole("button", { name: "یک حرف بزن" }).click();
-  await expect(page.getByTestId("pet-bubble")).toBeVisible();
-  const firstBubble = (await page.getByTestId("pet-bubble").textContent()) ?? "";
+  await expect(page.getByTestId("pet-speech")).toBeVisible();
+  const firstBubble = (await page.getByTestId("pet-speech").textContent()) ?? "";
   expect(firstBubble.trim().length).toBeGreaterThan(0);
 
   await page.getByRole("button", { name: "یک حرف بزن" }).click();
-  await expect(page.getByTestId("pet-note")).toContainText("حرف تازه‌ای ندارد");
+  await expect(page.getByTestId("pet-studio-note")).toContainText("حرف تازه‌ای ندارد");
 
   await page.getByRole("button", { name: "نوازش (+۲)" }).click();
   await expect(page.getByTestId("pet-care-score")).toHaveText("۴۲");
 
-  await page.getByRole("button", { name: "گربه" }).click();
-  await expect(page.getByRole("img", { name: "گربه" })).toBeVisible();
+  await page.getByTestId("pet-species-CAT").click();
+  await expect(page.getByTestId("pet-avatar").first()).toHaveAttribute(
+    "data-species",
+    "CAT",
+  );
 
   await page.reload();
   await expect(page.getByTestId("pet-care-score")).toHaveText("۴۲");
-  await expect(page.getByRole("img", { name: "گربه" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "گربه" })).toHaveAttribute(
+  await expect(page.getByTestId("pet-avatar").first()).toHaveAttribute(
+    "data-species",
+    "CAT",
+  );
+  await expect(page.getByTestId("pet-species-CAT")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -178,9 +187,9 @@ test("the pet room shows the animated companion, bond schedule and species galle
 
 test("a muted pet shows no bubble and disables the talk button", async ({ page }) => {
   await signIn(page, users.muted);
-  await page.goto("/dashboard");
+  await page.goto("/pet");
 
-  await expect(page.getByTestId("pet-note")).toContainText("بی‌صدا");
+  await expect(page.getByTestId("pet-studio-note")).toContainText("بی‌صدا");
   await expect(page.getByRole("button", { name: "یک حرف بزن" })).toBeDisabled();
-  await expect(page.getByTestId("pet-bubble")).toHaveCount(0);
+  await expect(page.getByTestId("pet-speech")).toHaveCount(0);
 });

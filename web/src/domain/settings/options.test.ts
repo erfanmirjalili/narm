@@ -24,8 +24,9 @@ describe("avatar allow-list", () => {
     expect(isAvatarKey("")).toBe(false);
   });
 
-  it("falls back to the owl for legacy or unknown stored values", () => {
-    expect(avatarFor("fox")).toMatchObject({ key: "fox", glyph: "🦊" });
+  it("falls back to the boy for legacy or unknown stored values", () => {
+    expect(avatarFor("girl")).toMatchObject({ key: "girl", label: "دختر" });
+    expect(avatarFor("owl")).toBe(AVATARS[0]);
     expect(avatarFor("nope")).toBe(AVATARS[0]);
   });
 });

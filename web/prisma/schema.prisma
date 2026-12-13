@@ -51,7 +51,7 @@ model User {
   /// migrated when it changes; only subsequent calculations use the new zone.
   timeZone      String   @default("Asia/Tehran")
   /// Key from the fixed avatar allow-list in `src/domain/settings/options.ts`.
-  avatar        String   @default("owl")
+  avatar        String   @default("boy")
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -378,9 +378,36 @@ model LessonAttempt {
   user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   lesson  Lesson          @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   answers AttemptAnswer[]
+  share   ResultShare?
 
   @@unique([userId, idempotencyKey])
   @@index([userId, lessonId])
+}
+
+/// Opt-in public link for one completed quiz attempt. The row exists only
+/// after the learner presses the share button, so no result is public by
+/// default. The numbers are a snapshot taken when the link is created; they
+/// never feed back into scoring, XP, streaks or the pet.
+model ResultShare {
+  id        String    @id @default(cuid())
+  /// Long random URL-safe token; the page is read by token, not by attempt id.
+  token     String    @unique
+  attemptId String    @unique
+  /// False hides even the first name on the public page and image card.
+  showName  Boolean   @default(true)
+  /// Presentation snapshot for the shared card (never used in calculations).
+  streak     Int        @default(0)
+  level      Int        @default(1)
+  petSpecies PetSpecies?
+  petStage   PetStage?
+  /// Links expire automatically; the learner can also revoke one early.
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  attempt LessonAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
 }
 
 model AttemptAnswer {

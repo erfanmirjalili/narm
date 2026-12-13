@@ -4,9 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { logoutAction } from "@/server/actions/auth";
 import type { CurrentUser } from "@/server/auth/guards";
-import { ProgressBar } from "@/components/progress-bar";
-import { ChevronDownIcon, LogOutIcon } from "@/components/icons";
-import { xpForLevel, xpToNextLevel } from "@/domain/gamification/rules";
+import { AwardIcon, ChevronDownIcon, LogOutIcon, SettingsIcon } from "@/components/icons";
+import { AvatarArt } from "@/components/avatar-art";
 import { avatarFor } from "@/domain/settings/options";
 
 const roleLabels: Record<CurrentUser["role"], string> = {
@@ -21,10 +20,6 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
 
   const displayName = user.name?.trim() || user.email.split("@")[0];
   const avatar = avatarFor(user.avatar);
-  const nextLevelXp = xpForLevel(user.level + 1);
-  const span = Math.max(1, xpToNextLevel(user.xp));
-  const earned = Math.max(0, user.xp - xpForLevel(user.level));
-  const percent = Math.round((Math.min(earned, span) / span) * 100);
 
   useEffect(() => {
     if (!open) return;
@@ -55,10 +50,10 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
         className="flex items-center gap-2 rounded-full border border-line bg-surface p-1 pe-2 text-sm transition hover:border-line-strong hover:bg-surface-2"
       >
         <span
-          className="grid size-7 place-items-center rounded-full bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-sm"
+          className="grid size-7 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-brand via-brand-strong to-brand-ink"
           aria-hidden="true"
         >
-          {avatar.glyph}
+          <AvatarArt avatar={avatar.key} className="size-7" />
         </span>
         <span className="hidden max-w-28 truncate font-semibold text-ink sm:block">
           {displayName}
@@ -74,14 +69,17 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
       </button>
 
       {open ? (
-        <div className="absolute end-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-2xl border border-line bg-surface shadow-pop">
+        <div
+          data-testid="account-menu"
+          className="absolute end-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-2xl border border-line bg-surface shadow-pop"
+        >
           <div className="border-b border-line p-4">
             <div className="flex items-center gap-3">
               <span
-                className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-lg"
+                className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-brand via-brand-strong to-brand-ink"
                 aria-hidden="true"
               >
-                {avatar.glyph}
+                <AvatarArt avatar={avatar.key} className="size-10" />
               </span>
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-ink">{displayName}</p>
@@ -91,128 +89,29 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
               </div>
             </div>
 
-            <div className="mt-3 flex items-center justify-between gap-2 text-[11px]">
-              <span className="rounded-full bg-brand-soft px-2 py-0.5 font-semibold text-brand-ink">
+            <div className="mt-3">
+              <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-ink">
                 {roleLabels[user.role]}
               </span>
-              {user.role !== "ADMIN" ? (
-                <span className="text-muted">
-                  سطح {user.level} · {user.xp} XP
-                </span>
-              ) : null}
             </div>
-
-            {user.role !== "ADMIN" ? (
-              <>
-                <div className="mt-2">
-                  <ProgressBar value={percent} size="sm" label="پیشرفت تا سطح بعد" />
-                </div>
-                <p className="mt-1.5 text-[11px] text-muted">
-                  {Math.max(0, nextLevelXp - user.xp)} XP تا سطح {user.level + 1}
-                </p>
-                {user.streak > 0 ? (
-                  <p className="mt-1 text-[11px] font-semibold text-warn-ink">
-                    🔥 {user.streak} روز پیاپی
-                  </p>
-                ) : null}
-              </>
-            ) : null}
           </div>
 
-          <div className="p-1.5">
+          <div className="space-y-1 p-1.5">
             <Link
               href="/settings"
               onClick={() => setOpen(false)}
-              className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
+              className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
             >
+              <SettingsIcon className="size-4 text-muted" />
               تنظیمات حساب
             </Link>
-            {user.role !== "ADMIN" ? (
-              <>
-                <Link
-                  href="/dashboard"
-                  onClick={() => setOpen(false)}
-                  className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
-                >
-                  پیشرفت من
-                </Link>
-                <Link
-                  href="/placement"
-                  onClick={() => setOpen(false)}
-                  className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
-                >
-                  تعیین سطح
-                </Link>
-                <Link
-                  href="/review"
-                  onClick={() => setOpen(false)}
-                  className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
-                >
-                  مرور اشتباه‌ها
-                </Link>
-                <Link
-                  href="/achievements"
-                  onClick={() => setOpen(false)}
-                  className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
-                >
-                  دستاوردها
-                </Link>
-                <Link
-                  href="/friends"
-                  onClick={() => setOpen(false)}
-                  className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
-                >
-                  دوستان
-                </Link>
-                <Link
-                  href="/leaderboard"
-                  onClick={() => setOpen(false)}
-                  className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
-                >
-                  لیدربورد هفتگی
-                </Link>
-              </>
-            ) : null}
-            {user.role === "TEACHER" || user.role === "ADMIN" ? (
-              <Link
-                href="/teacher/courses"
-                onClick={() => setOpen(false)}
-                className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
-              >
-                پنل معلم
-              </Link>
-            ) : null}
-            {user.role === "ADMIN" ? (
-              <>
-                <Link
-                  href="/admin/moderation"
-                  onClick={() => setOpen(false)}
-                  className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
-                >
-                  صف بازبینی
-                </Link>
-                <Link
-                  href="/admin/ai-usage"
-                  onClick={() => setOpen(false)}
-                  className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
-                >
-                  مصرف AI
-                </Link>
-                <Link
-                  href="/admin/analytics"
-                  onClick={() => setOpen(false)}
-                  className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
-                >
-                  تحلیل یادگیری
-                </Link>
-              </>
-            ) : null}
             <Link
-              href="/courses"
+              href="/achievements"
               onClick={() => setOpen(false)}
-              className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
+              className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-ink-soft transition hover:bg-surface-2 hover:text-ink"
             >
-              دوره‌های من
+              <AwardIcon className="size-4 text-muted" />
+              دستاوردها
             </Link>
           </div>
 

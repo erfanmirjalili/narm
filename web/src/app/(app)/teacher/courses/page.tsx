@@ -39,27 +39,38 @@ export default async function TeacherCoursesPage() {
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
           {courses.map((course) => (
-            <li key={course.id}>
-              <Link
-                href={`/teacher/courses/${course.slug}/edit`}
-                className="flex h-full flex-col rounded-2xl border border-line bg-surface p-5 shadow-card transition hover:border-brand/40 hover:shadow-pop"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-lg font-bold text-ink">{course.title}</h2>
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${STATUS_TONES[course.status]}`}
-                  >
-                    {STATUS_LABELS[course.status]}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-muted" dir="ltr">
-                  {course.slug}
-                </p>
-                <p className="mt-3 text-xs text-muted">
+            <li
+              key={course.id}
+              className="flex h-full flex-col rounded-2xl border border-line bg-surface p-5 shadow-card transition hover:border-brand/40 hover:shadow-pop"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <Link
+                  href={`/teacher/courses/${course.slug}/edit`}
+                  className="min-w-0 text-lg font-bold text-ink transition hover:text-brand-ink"
+                >
+                  {course.title}
+                </Link>
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${STATUS_TONES[course.status]}`}
+                >
+                  {STATUS_LABELS[course.status]}
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-muted" dir="ltr">
+                {course.slug}
+              </p>
+              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
+                <p className="text-xs text-muted">
                   {course.lessons.length} درس
                   {course.reviewNote ? " · یادداشت بازبینی دارد" : ""}
                 </p>
-              </Link>
+                <Link
+                  href={`/teacher/courses/${course.slug}/health`}
+                  className="rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-[11px] font-semibold text-ink-soft transition hover:border-brand/40 hover:text-brand-ink"
+                >
+                  سلامت دوره
+                </Link>
+              </div>
             </li>
           ))}
         </ul>

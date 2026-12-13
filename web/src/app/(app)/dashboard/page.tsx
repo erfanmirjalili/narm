@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { requireUser } from "@/server/auth/guards";
 import { getDashboardData } from "@/server/db/dashboard";
 import { getDailyStatus } from "@/server/db/daily";
@@ -10,11 +10,10 @@ import { getReviewSummary } from "@/server/db/review";
 import { getBadgeLibrary } from "@/server/db/badges";
 import { getQuestBoard } from "@/server/db/quests";
 import { getAdaptiveSummary } from "@/server/db/adaptive";
-import { getPetView } from "@/server/services/pet";
 import { pickNextStep } from "@/domain/gamification/adaptive";
 import { xpForLevel, xpIntoLevel, xpToNextLevel } from "@/domain/gamification/rules";
 import { ProgressBar } from "@/components/progress-bar";
-import { PetCard } from "@/components/pet-card";
+import { XpAmount } from "@/components/xp-amount";
 import {
   BoltIcon,
   BookIcon,
@@ -38,7 +37,7 @@ function StatCard({
 }: {
   label: string;
   value: string;
-  hint?: string;
+  hint?: ReactNode;
   icon: ComponentType<{ className?: string }>;
 }) {
   return (
@@ -61,7 +60,7 @@ export default async function DashboardPage() {
   // Admins do not have a learner progress view; their home is moderation.
   if (user.role === "ADMIN") redirect("/admin/moderation");
 
-  const [data, daily, placement, review, badges, quests, adaptive, pet] =
+  const [data, daily, placement, review, badges, quests, adaptive] =
     await Promise.all([
       getDashboardData(user.id),
       getDailyStatus(user.id, new Date(), user.timeZone),
@@ -70,11 +69,16 @@ export default async function DashboardPage() {
       getBadgeLibrary(user.id),
       getQuestBoard(user.id, new Date(), user.timeZone),
       getAdaptiveSummary(user.id, new Date(), user.timeZone),
-      getPetView(user.id, new Date(), user.timeZone),
     ]);
   const earnedBadges = badges.filter((badge) => badge.earnedAt !== null);
 
   // Advisory only: nothing is locked and no XP changes because of this link.
+  // The highest-reward unfinished quest is the most concrete daily action, so
+  // it is promoted above the other suggestions once a course is under way.
+  const activeQuest =
+    quests.quests.find(
+      (quest) => quest.status === "PENDING" && quest.progress < quest.target,
+    ) ?? null;
   const nextStep = pickNextStep({
     weakTopics: adaptive.weakTopics,
     reviewReady: review.eligibleCount >= review.minQuestions,
@@ -84,6 +88,14 @@ export default async function DashboardPage() {
           href: `/courses/${data.nextLesson.courseSlug}/lessons/${data.nextLesson.lessonSlug}`,
         }
       : null,
+    activeQuest: activeQuest
+      ? {
+          title: activeQuest.title,
+          href: activeQuest.lessonHref ?? "/courses",
+          progress: activeQuest.progress,
+          target: activeQuest.target,
+        }
+      : null,
   });
   const peakAnswers = Math.max(
     1,
@@ -91,7 +103,6 @@ export default async function DashboardPage() {
   );
   const dayLabel = new Intl.DateTimeFormat("fa-IR", { day: "numeric" });
 
-  const currentLevelXp = xpForLevel(user.level);
   const levelSpan = Math.max(1, xpToNextLevel(user.xp));
   const levelProgress = Math.min(
     100,
@@ -114,10 +125,54 @@ export default async function DashboardPage() {
           {user.name ?? "یادگیرنده"}، اینجا مسیرت را می‌بینی
         </h1>
         <p className="max-w-2xl text-sm leading-7 text-muted">
-          همهٔ اعداد این صفحه از دیتابیس می‌آیند؛ بعد از هر کوییز و هر refresh همان چیزی
-          را می‌بینی که واقعاً ذخیره شده است.
+          از اینجا می‌بینی کجای مسیری، امروز چه کاری بیشتر کمکت می‌کند و با هر
+          کوییز چه چیزی به دست آورده‌ای.
         </p>
       </header>
+
+      <section
+        aria-labelledby="next-step-title"
+        data-testid="next-step"
+        data-kind={nextStep.kind}
+        className="rounded-3xl border border-brand/30 bg-gradient-to-bl from-brand-soft via-surface to-surface p-5 shadow-card sm:p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold tracking-widest text-brand-ink">
+              قدم بعدی
+            </p>
+            <h2
+              id="next-step-title"
+              className="mt-1 text-lg font-bold text-ink sm:text-xl"
+            >
+              {nextStep.title}
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm leading-7 text-muted">
+              {nextStep.description}
+            </p>
+            {nextStep.kind === "quest" && activeQuest ? (
+              <div className="mt-3 max-w-sm">
+                <ProgressBar
+                  value={Math.min(
+                    100,
+                    Math.round(
+                      (activeQuest.progress / Math.max(1, activeQuest.target)) * 100,
+                    ),
+                  )}
+                  label={`پیشرفت کوئست ${activeQuest.title}`}
+                  size="sm"
+                />
+              </div>
+            ) : null}
+          </div>
+          <Link
+            href={nextStep.href}
+            className="shrink-0 rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-on-brand shadow-sm transition hover:bg-brand-strong"
+          >
+            همین حالا شروع کن ←
+          </Link>
+        </div>
+      </section>
 
       {user.role === "TEACHER" ? (
         <section
@@ -155,30 +210,40 @@ export default async function DashboardPage() {
       ) : null}
 
       <section className="grid gap-4 lg:grid-cols-[1.15fr_2fr]">
-        <div className="relative overflow-hidden rounded-3xl bg-slate-950 p-6 text-slate-100 shadow-2xl ring-1 ring-white/10">
-          <div className="pointer-events-none absolute -end-16 -top-20 size-52 rounded-full bg-brand/30 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-20 -start-16 size-52 rounded-full bg-accent/15 blur-3xl" />
+        <div className="relative overflow-hidden rounded-3xl bg-inverse-bg p-6 text-inverse-text shadow-2xl ring-1 ring-inverse-border">
+          <div className="pointer-events-none absolute -end-16 -top-20 size-52 rounded-full bg-inverse-glow-primary blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-20 -start-16 size-52 rounded-full bg-inverse-glow-success blur-3xl" />
 
           <div className="relative flex items-center gap-5">
             <div
               className="grid size-24 shrink-0 place-items-center rounded-full"
               style={{
-                background: `conic-gradient(color-mix(in srgb, var(--brand) 65%, white) ${levelProgress * 3.6}deg, rgba(255,255,255,0.12) 0deg)`,
+                background: `conic-gradient(color-mix(in srgb, var(--brand) 65%, white) ${levelProgress * 3.6}deg, var(--inverse-highlight) 0deg)`,
               }}
               role="img"
               aria-label={`${levelProgress}% پیشرفت تا سطح ${user.level + 1}`}
             >
-              <div className="grid size-[84px] place-items-center rounded-full bg-slate-950">
-                <span className="text-[10px] text-slate-400">سطح</span>
+              <div className="grid size-[84px] place-items-center rounded-full bg-inverse-bg">
+                <span className="text-[10px] text-inverse-muted">سطح</span>
                 <span className="text-3xl font-black leading-none">{user.level}</span>
               </div>
             </div>
 
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-slate-200">{user.xp} XP</p>
-              <p className="mt-1 text-xs leading-6 text-slate-400">
-                از {currentLevelXp} XP شروع سطح {user.level}؛ {levelProgress}% تا سطح{" "}
-                {user.level + 1}
+              <p className="text-[11px] font-medium text-inverse-muted">XP کل</p>
+              <p className="mt-1 text-2xl font-black leading-none text-inverse-text">
+                <XpAmount amount={user.xp} />
+              </p>
+              <p className="mt-1.5 text-[11px] leading-5 text-inverse-muted">
+                {levelProgress}% تا سطح {user.level + 1}
+                {remaining > 0 ? (
+                  <>
+                    {" · "}
+                    <XpAmount amount={remaining} /> مانده
+                  </>
+                ) : (
+                  " · آمادهٔ سطح بعدی"
+                )}
               </p>
               <ProgressBar
                 value={levelProgress}
@@ -187,34 +252,41 @@ export default async function DashboardPage() {
                 size="md"
                 className="mt-2"
               />
-              <p className="mt-1.5 text-[11px] text-slate-400">
-                {remaining > 0 ? `${remaining} XP تا سطح بعد` : "آمادهٔ سطح بعدی"}
-              </p>
             </div>
           </div>
 
-          {data.nextLesson ? (
-            <Link
-              href={`/courses/${data.nextLesson.courseSlug}/lessons/${data.nextLesson.lessonSlug}`}
-              className="relative mt-5 block rounded-xl bg-accent px-4 py-2.5 text-center text-sm font-bold text-on-accent transition hover:bg-accent/90"
-            >
-              ادامهٔ یادگیری: {data.nextLesson.lessonTitle}
-            </Link>
-          ) : data.courses.length > 0 ? (
-            <Link
-              href={`/courses/${data.courses[0].slug}`}
-              className="relative mt-5 block rounded-xl bg-accent px-4 py-2.5 text-center text-sm font-bold text-on-accent transition hover:bg-accent/90"
-            >
-              مرور دورهٔ {data.courses[0].title}
-            </Link>
-          ) : (
-            <Link
-              href="/courses"
-              className="relative mt-5 block rounded-xl bg-accent px-4 py-2.5 text-center text-sm font-bold text-on-accent transition hover:bg-accent/90"
-            >
-              شروع یک دوره
-            </Link>
-          )}
+          <div className="relative mt-5 grid grid-cols-2 gap-3 border-t border-inverse-border pt-4">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span
+                className="grid size-9 shrink-0 place-items-center rounded-lg bg-inverse-surface-strong text-base"
+                aria-hidden="true"
+              >
+                🔥
+              </span>
+              <div className="min-w-0">
+                <p className="text-[10px] text-inverse-muted">استریک</p>
+                <p className="truncate text-sm font-bold text-inverse-text">
+                  {daily.streak} روز
+                </p>
+              </div>
+            </div>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span
+                className="grid size-9 shrink-0 place-items-center rounded-lg bg-inverse-surface-strong text-base"
+                aria-hidden="true"
+              >
+                🎯
+              </span>
+              <div className="min-w-0">
+                <p className="text-[10px] text-inverse-muted">هدف امروز</p>
+                <p className="truncate text-sm font-bold text-inverse-text">
+                  {daily.goalReached
+                    ? "انجام شد ✓"
+                    : `${daily.answersToday} از ${daily.goalAnswers}`}
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-4">
@@ -239,15 +311,19 @@ export default async function DashboardPage() {
           <StatCard
             label="XP کل"
             value={String(user.xp)}
-            hint={`${remaining} XP تا سطح بعد`}
+            hint={
+              <>
+                تا <XpAmount amount={remaining} />
+              </>
+            }
             icon={BoltIcon}
           />
         </div>
       </section>
 
-      <section aria-labelledby="placement" className="space-y-3">
-        <h2 id="placement" className="text-lg font-bold text-ink">
-          قدم بعدی
+      <section aria-labelledby="path-tools" className="space-y-3">
+        <h2 id="path-tools" className="text-lg font-bold text-ink">
+          ابزارهای مسیر
         </h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
@@ -317,7 +393,8 @@ export default async function DashboardPage() {
             عادت روزانه
           </h2>
           <span className="text-xs text-muted">
-            {daily.xpToday} از {daily.dailyCap} XP امروز
+            <XpAmount amount={daily.xpToday} /> از{" "}
+            <XpAmount amount={daily.dailyCap} /> امروز
           </span>
         </div>
 
@@ -363,7 +440,11 @@ export default async function DashboardPage() {
             <p className="mt-1.5 text-[11px] leading-5 text-muted">
               {daily.goalReached
                 ? daily.goalAwarded
-                  ? "پاداش ۲۰ XP پرداخت شد."
+                  ? (
+                      <>
+                        پاداش <XpAmount amount={20} /> پرداخت شد.
+                      </>
+                    )
                   : "هدف انجام شد؛ سقف XP امروز اجازهٔ پرداخت نداد."
                 : "یک درس کامل کن یا ۵ پاسخ بده؛ درست یا غلط."}
             </p>
@@ -384,7 +465,8 @@ export default async function DashboardPage() {
               className="mt-2"
             />
             <p className="mt-1.5 text-[11px] leading-5 text-muted">
-              سقف روزانه {daily.dailyCap} XP؛ فردا از صفر شروع می‌شود.
+              سقف روزانه <XpAmount amount={daily.dailyCap} />؛ فردا از صفر شروع
+              می‌شود.
             </p>
           </div>
         </div>
@@ -425,11 +507,15 @@ export default async function DashboardPage() {
                         : "bg-brand-soft text-brand-ink"
                     }`}
                   >
-                    {done
-                      ? quest.paidXp > 0
-                        ? `+${quest.paidXp} XP`
-                        : "انجام شد"
-                      : `${quest.rewardXp} XP`}
+                    {done ? (
+                      quest.paidXp > 0 ? (
+                        <XpAmount amount={quest.paidXp} signed />
+                      ) : (
+                        "انجام شد"
+                      )
+                    ) : (
+                      <XpAmount amount={quest.rewardXp} />
+                    )}
                   </span>
                 </div>
 
@@ -467,8 +553,6 @@ export default async function DashboardPage() {
         </p>
       </section>
 
-      <PetCard initialView={pet} />
-
       <section aria-labelledby="adaptive-path" className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="adaptive-path" className="text-lg font-bold text-ink">
@@ -479,25 +563,7 @@ export default async function DashboardPage() {
           </span>
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-3">
-          <div
-            data-testid="next-step"
-            data-kind={nextStep.kind}
-            className="flex flex-col rounded-2xl border border-brand/30 bg-brand-soft p-5 shadow-card"
-          >
-            <p className="text-xs font-semibold text-brand-ink">قدم بعدی پیشنهادی</p>
-            <p className="mt-2 text-sm font-bold text-ink">{nextStep.title}</p>
-            <p className="mt-2 flex-1 text-xs leading-6 text-ink-soft">
-              {nextStep.description}
-            </p>
-            <Link
-              href={nextStep.href}
-              className="mt-3 inline-block rounded-xl bg-ink px-4 py-2 text-center text-sm font-semibold text-canvas transition hover:opacity-85"
-            >
-              برو همین‌جا ←
-            </Link>
-          </div>
-
+        <div className="grid gap-4 lg:grid-cols-2">
           <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-bold text-ink">موضوعات ضعیف</p>
@@ -767,7 +833,11 @@ export default async function DashboardPage() {
                         : "bg-surface-2 text-muted"
                     }`}
                   >
-                    {attempt.xpEarned > 0 ? `+${attempt.xpEarned} XP` : "بدون XP"}
+                    {attempt.xpEarned > 0 ? (
+                      <XpAmount amount={attempt.xpEarned} signed />
+                    ) : (
+                      "بدون XP"
+                    )}
                   </span>
                   <Link
                     href={`/courses/${attempt.courseSlug}/lessons/${attempt.lessonSlug}`}

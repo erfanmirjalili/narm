@@ -10,13 +10,21 @@ import { createThrottleStore } from "@/domain/throttle";
  */
 export const loginThrottle = createThrottleStore();
 
-export async function loginThrottleKey(email: string): Promise<string> {
+/**
+ * Best-effort client address. Deployments must ensure the proxy sets
+ * `x-forwarded-for`/`x-real-ip` to a trusted value; see docs/architecture.md.
+ */
+export async function clientAddress(): Promise<string> {
   const requestHeaders = await headers();
   const forwarded = requestHeaders.get("x-forwarded-for");
-  const ip =
+  return (
     forwarded?.split(",")[0]?.trim() ||
     requestHeaders.get("x-real-ip") ||
-    "local";
+    "local"
+  );
+}
 
+export async function loginThrottleKey(email: string): Promise<string> {
+  const ip = await clientAddress();
   return `${email.trim().toLowerCase()}|${ip}`;
 }

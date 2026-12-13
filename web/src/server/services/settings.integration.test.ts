@@ -17,7 +17,7 @@ const ids = { user: "", cleanUser: "" };
 function input(overrides: Partial<SettingsInput> = {}): SettingsInput {
   return {
     name: "نگار تست",
-    avatar: "fox",
+    avatar: "girl",
     timeZone: "America/Los_Angeles",
     soundEnabled: false,
     petMuted: true,
@@ -58,7 +58,7 @@ describe.skipIf(!hasDatabase)("user settings (integration)", () => {
 
     expect(view).toMatchObject({
       name: "",
-      avatar: "owl",
+      avatar: "boy",
       timeZone: "Asia/Tehran",
       soundEnabled: true,
       petMuted: false,
@@ -80,7 +80,7 @@ describe.skipIf(!hasDatabase)("user settings (integration)", () => {
     const view = await getUserSettings(ids.user);
     expect(view).toMatchObject({
       name: "نگار تست",
-      avatar: "fox",
+      avatar: "girl",
       timeZone: "America/Los_Angeles",
       soundEnabled: false,
       petMuted: true,
@@ -94,7 +94,7 @@ describe.skipIf(!hasDatabase)("user settings (integration)", () => {
     });
     expect(user).toEqual({
       name: "نگار تست",
-      avatar: "fox",
+      avatar: "girl",
       timeZone: "America/Los_Angeles",
     });
   });

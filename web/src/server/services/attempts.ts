@@ -6,8 +6,9 @@ import { RULES, XP_REASONS, levelFromXp, quizXp } from "@/domain/gamification/ru
 import { dailyRewardXp } from "@/domain/gamification/daily";
 import { addDays, localDayKey, localDayStart, zonedDayStart } from "@/domain/local-day";
 import { awardEligibleBadges, type BadgeAward } from "@/server/services/badges";
-import { applyAttemptToQuests, type QuestCompletion } from "@/server/services/quests";
+import { applyAttemptToQuests, type QuestCompletion, type QuestProgress } from "@/server/services/quests";
 import { getPetBond } from "@/server/services/pet";
+import { lockUserGamification } from "@/server/db/locks";
 import type { PetSpecies, PetStage } from "@/domain/pet";
 import {
   generateShortAnswerFeedback,
@@ -55,6 +56,8 @@ export type DailyXpView = {
 };
 
 export type AttemptResponse = {
+  /** Stored attempt id; used by opt-in result sharing. */
+  attemptId: string;
   score: number;
   maxScore: number;
   duplicate: boolean;
@@ -91,6 +94,11 @@ export type AttemptResponse = {
   badges: BadgeAward[];
   /** Daily quests this attempt completed (empty when none finished). */
   quests: QuestCompletion[];
+  /**
+   * Every quest that gained progress from this attempt, including the ones it
+   * completed, so the quiz result can show the live counter.
+   */
+  questProgress: QuestProgress[];
 };
 
 type LessonWithKey = {
@@ -247,6 +255,7 @@ async function findExistingAttempt(
   }
 
   return {
+    attemptId: attempt.id,
     score: attempt.score,
     maxScore: attempt.maxScore,
     duplicate: true,
@@ -284,6 +293,7 @@ async function findExistingAttempt(
     // A replayed submit never awards anything new.
     badges: [],
     quests: [],
+    questProgress: [],
     pet: null,
   };
 }
@@ -307,25 +317,39 @@ export async function submitAttempt(input: {
     throw new AttemptError("invalid", "پاسخ برای سؤالی ارسال شده که در این درس نیست.");
   }
 
+  // A lesson is completed only when every question of the served variant was
+  // answered. The input schema permits partial arrays, so this is the server
+  // boundary that prevents "answer one question, finish the lesson".
+  const answeredIds = new Set(payload.answers.map((answer) => answer.questionId));
+  if (
+    answeredIds.size !== lesson.questions.length ||
+    lesson.questions.some((question) => !answeredIds.has(question.id))
+  ) {
+    throw new AttemptError("invalid", "برای تکمیل درس باید به همهٔ سؤال‌ها پاسخ بدهی.");
+  }
+
+  // Every submitted option must belong to the question it answers. Without
+  // this, a foreign option id is stored as a meaningless answer and an unknown
+  // id reaches the foreign key as a 500.
+  const optionOwner = new Map<string, string>();
+  for (const question of lesson.questions) {
+    for (const option of question.options) {
+      optionOwner.set(option.id, question.id);
+    }
+  }
+  for (const answer of payload.answers) {
+    if (!answer.optionId) continue;
+    if (optionOwner.get(answer.optionId) !== answer.questionId) {
+      throw new AttemptError("invalid", "گزینهٔ انتخابی برای این سؤال معتبر نیست.");
+    }
+  }
+
   const existing = await findExistingAttempt(
     userId,
     lessonId,
     payload.idempotencyKey,
   );
   if (existing) return existing;
-
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      xp: true,
-      level: true,
-      currentStreak: true,
-      longestStreak: true,
-      lastActiveDay: true,
-      timeZone: true,
-    },
-  });
-  if (!user) throw new AttemptError("forbidden", "حساب کاربری پیدا نشد.");
 
   // A missing pet means the learner has not activated one yet, so no bond XP is
   // paid. The stage is derived from persisted activity before this attempt.
@@ -341,36 +365,53 @@ export async function submitAttempt(input: {
     })),
   );
 
-  const previousBest = await prisma.lessonAttempt.aggregate({
-    where: { userId, lessonId, completedAt: { not: null } },
-    _max: { score: true },
-  });
-  const previousBestCorrect = previousBest._max.score ?? 0;
-
-  // Streaks, the daily cap and the goal key follow the learner's own zone.
-  const today = localDayStart(now, user.timeZone);
-  const todayKey = localDayKey(now, user.timeZone);
-  const dayStart = zonedDayStart(today, user.timeZone);
-  const dayEnd = zonedDayStart(addDays(today, 1), user.timeZone);
-
-  const dailyXp = await prisma.xpEvent.aggregate({
-    where: { userId, createdAt: { gte: dayStart, lt: dayEnd } },
-    _sum: { amount: true },
-  });
-  const dailyXpBefore = dailyXp._sum.amount ?? 0;
-
-  const xpResult = quizXp({
-    correct: scored.score,
-    total: scored.maxScore,
-    alreadyCompleted: previousBest._max.score !== null,
-    previousBestCorrect,
-    dailyXpSoFar: dailyXpBefore,
-  });
-
   const perAnswerById = new Map(scored.perAnswer.map((answer) => [answer.questionId, answer]));
 
   try {
     const outcome = await prisma.$transaction(async (tx) => {
+      // One transaction per learner at a time: the reads below and the final
+      // XP write must see a stable state.
+      await lockUserGamification(tx, userId);
+
+      const user = await tx.user.findUnique({
+        where: { id: userId },
+        select: {
+          xp: true,
+          level: true,
+          currentStreak: true,
+          longestStreak: true,
+          lastActiveDay: true,
+          timeZone: true,
+        },
+      });
+      if (!user) throw new AttemptError("forbidden", "حساب کاربری پیدا نشد.");
+
+      const previousBest = await tx.lessonAttempt.aggregate({
+        where: { userId, lessonId, completedAt: { not: null } },
+        _max: { score: true },
+      });
+      const previousBestCorrect = previousBest._max.score ?? 0;
+
+      // Streaks, the daily cap and the goal key follow the learner's own zone.
+      const today = localDayStart(now, user.timeZone);
+      const todayKey = localDayKey(now, user.timeZone);
+      const dayStart = zonedDayStart(today, user.timeZone);
+      const dayEnd = zonedDayStart(addDays(today, 1), user.timeZone);
+
+      const dailyXp = await tx.xpEvent.aggregate({
+        where: { userId, createdAt: { gte: dayStart, lt: dayEnd } },
+        _sum: { amount: true },
+      });
+      const dailyXpBefore = dailyXp._sum.amount ?? 0;
+
+      const xpResult = quizXp({
+        correct: scored.score,
+        total: scored.maxScore,
+        alreadyCompleted: previousBest._max.score !== null,
+        previousBestCorrect,
+        dailyXpSoFar: dailyXpBefore,
+      });
+
       const attempt = await tx.lessonAttempt.create({
         data: {
           userId,
@@ -455,19 +496,19 @@ export async function submitAttempt(input: {
         { reason: XP_REASONS.dailyActivity, amount: daily.activityXp },
         { reason: XP_REASONS.streakMilestone, amount: daily.streakBonusXp },
         { reason: XP_REASONS.dailyGoal, amount: daily.goalXp },
-      ];
-      for (const event of dailyEvents) {
-        if (event.amount > 0) {
-          await tx.xpEvent.create({
-            data: {
-              userId,
-              amount: event.amount,
-              reason: event.reason,
-              sourceId: todayKey,
-              createdAt: now,
-            },
-          });
-        }
+      ]
+        .filter((event) => event.amount > 0)
+        .map((event) => ({
+          userId,
+          amount: event.amount,
+          reason: event.reason,
+          sourceId: todayKey,
+          createdAt: now,
+        }));
+      if (dailyEvents.length > 0) {
+        // The unique (user, reason, sourceId) key makes this idempotent even if
+        // an older build already paid one of these events.
+        await tx.xpEvent.createMany({ data: dailyEvents, skipDuplicates: true });
       }
 
       if (daily.goalPaid) {
@@ -539,7 +580,7 @@ export async function submitAttempt(input: {
         await tx.user.update({
           where: { id: userId },
           data: {
-            xp: totalXp,
+            xp: { increment: totalAwarded },
             level,
             ...(firstActivityToday
               ? {
@@ -570,6 +611,9 @@ export async function submitAttempt(input: {
       return {
         totalXp,
         level,
+        previousLevel: user.level,
+        previousBestCorrect,
+        xpResult,
         attemptId: attempt.id,
         daily,
         badges,
@@ -577,10 +621,11 @@ export async function submitAttempt(input: {
         questsRawXp: quests.rawXp,
         questsCapped: quests.capped,
         quests: quests.completed,
+        questProgress: quests.advanced,
         petRaw: petRawReported,
         petPaid,
       };
-    });
+    }, { timeout: 15_000, maxWait: 10_000 });
 
     // Qualitative feedback runs after the attempt, XP and quests are committed.
     // A provider failure is swallowed by the feedback service, so it can never
@@ -631,6 +676,7 @@ export async function submitAttempt(input: {
     );
 
     return {
+      attemptId: outcome.attemptId,
       score: scored.score,
       maxScore: scored.maxScore,
       duplicate: false,
@@ -648,26 +694,26 @@ export async function submitAttempt(input: {
       ),
       xp: {
         awarded:
-          xpResult.awarded +
+          outcome.xpResult.awarded +
           outcome.daily.awarded +
           outcome.questsPaidXp +
           outcome.petPaid,
         raw:
-          xpResult.raw +
+          outcome.xpResult.raw +
           outcome.daily.raw +
           outcome.questsRawXp +
           outcome.petRaw,
         capped:
-          xpResult.capped ||
+          outcome.xpResult.capped ||
           outcome.daily.capped ||
           outcome.questsCapped ||
           outcome.petPaid < outcome.petRaw,
         total: outcome.totalXp,
         level: outcome.level,
-        levelUp: outcome.level > user.level,
-        previousBest: previousBestCorrect,
-        best: Math.max(previousBestCorrect, scored.score),
-        improved: scored.score > previousBestCorrect,
+        levelUp: outcome.level > outcome.previousLevel,
+        previousBest: outcome.previousBestCorrect,
+        best: Math.max(outcome.previousBestCorrect, scored.score),
+        improved: scored.score > outcome.previousBestCorrect,
         daily: {
           awarded: outcome.daily.awarded,
           activity: outcome.daily.activityXp,
@@ -687,6 +733,7 @@ export async function submitAttempt(input: {
         : null,
       badges: outcome.badges,
       quests: outcome.quests,
+      questProgress: outcome.questProgress,
     };
   } catch (error) {
     if (

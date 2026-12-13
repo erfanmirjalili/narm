@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
+import { XpAmount } from "@/components/xp-amount";
 import { requireUser } from "@/server/auth/guards";
 import { getFriendsOverview } from "@/server/services/friends";
 import { displayName } from "@/server/db/friends";
@@ -166,7 +167,8 @@ export default async function FriendsPage({ searchParams }: FriendsPageProps) {
                       {displayName(friend.other)}
                     </p>
                     <p className="mt-0.5 text-[11px] text-muted">
-                      سطح {friend.other.level} · {friend.other.xp} XP
+                      سطح {friend.other.level} ·{" "}
+                      <XpAmount amount={friend.other.xp} />
                     </p>
                   </div>
                 </div>

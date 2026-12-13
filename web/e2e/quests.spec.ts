@@ -50,6 +50,7 @@ test.describe("daily quests", () => {
     // 3. Finish a lesson. Capture the attempt request so it can be replayed.
     await page.goto("/courses");
     await page.getByRole("link", { name: /مبانی طراحی سیستم/ }).click();
+    await expect(page.getByRole("heading", { name: "مبانی طراحی سیستم" })).toBeVisible();
     await page.getByRole("link", { name: /مقیاس‌پذیری/ }).first().click();
     await expect(
       page.getByRole("heading", { name: "مقیاس‌پذیری (Scalability)" }),
@@ -82,6 +83,9 @@ test.describe("daily quests", () => {
 
     // Finishing the quiz completes the "finish a lesson" quest and shows it.
     await expect(page.getByTestId("quest-done-practice")).toContainText("+30 XP");
+    // Every quest this attempt moved is reported in the same result card:
+    // finished ones as celebrations, the rest with their live counter.
+    await expect(page.getByTestId(/quest-(done|progress)-/)).toHaveCount(3);
 
     // 4. The dashboard reflects the attempt: one quest done, the counting
     //    quests moved by exactly the number of correct answers.
@@ -104,7 +108,7 @@ test.describe("daily quests", () => {
     // showed the pre-attempt value, so it is read here instead).
     const headerXpText =
       (await page
-        .locator("header")
+        .getByTestId("header-xp")
         .getByText(/^\d+ XP$/)
         .first()
         .textContent()) ?? "";
@@ -132,7 +136,7 @@ test.describe("daily quests", () => {
 
     await page.reload();
     await expect(
-      page.locator("header").getByText(`${headerXp} XP`, { exact: true }),
+      page.getByTestId("header-xp").getByText(`${headerXp} XP`, { exact: true }),
     ).toBeVisible();
     await expect(practice).toHaveAttribute("data-status", "completed");
     await expect(practice).toContainText("+30 XP");

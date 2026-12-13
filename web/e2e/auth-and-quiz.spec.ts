@@ -68,18 +68,24 @@ test("register, complete a lesson, keep XP and sign out", async ({ page }) => {
   // The XP total survives a full reload (it lives in PostgreSQL, not state).
   await page.reload();
   await expect(
-    page.locator("header").getByText(`${totalXp} XP`, { exact: true }),
+    page.getByTestId("header-xp").getByText(`${totalXp} XP`, { exact: true }),
   ).toBeVisible();
 
-  // The dashboard reads the same persisted rows and shows the completed lesson.
-  await page.getByRole("link", { name: "پیشرفت من" }).click();
+  // Lessons run in focus mode without the rail, so open the dashboard directly.
+  await page.goto("/dashboard");
   await expect(
     page.getByRole("heading", { name: /اینجا مسیرت را می‌بینی/ }),
   ).toBeVisible();
   await expect(page.getByText("درس کامل‌شده", { exact: true })).toBeVisible();
   await expect(page.getByText("مقیاس‌پذیری (Scalability)").first()).toBeVisible();
   await expect(page.getByText("عادت روزانه", { exact: true })).toBeVisible();
-  await expect(page.getByText("1 روز", { exact: true })).toBeVisible();
+  // The level card also summarises the streak, so scope the assertion to the
+  // daily-habits region instead of matching the first "1 روز" on the page.
+  await expect(
+    page
+      .getByRole("region", { name: "عادت روزانه" })
+      .getByText("1 روز", { exact: true }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "منوی حساب کاربری" }).click();
   await page.getByRole("button", { name: "خروج از حساب" }).click();

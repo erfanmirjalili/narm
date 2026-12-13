@@ -6,7 +6,7 @@ import {
   createRateLimitStore,
   type RateLimitStore,
 } from "@/domain/rate-limit";
-import { addDays, localDayStart } from "@/domain/local-day";
+import { addDays, localDayStart, zonedDayStart } from "@/domain/local-day";
 import {
   AI_SETTING_ID,
   estimateCostUsd,
@@ -130,11 +130,16 @@ export async function checkAiQuota(
   }
 
   if (limits.dailyTokenBudget > 0) {
-    const dayStart = localDayStart(now);
+    // `localDayStart` is a UTC-midnight day marker; quota rows use real
+    // instants, so convert the marker to the actual zoned day boundaries.
+    const dayMarker = localDayStart(now);
     const sum = await prisma.aiUsageLog.aggregate({
       where: {
         userId,
-        createdAt: { gte: dayStart, lt: addDays(dayStart, 1) },
+        createdAt: {
+          gte: zonedDayStart(dayMarker),
+          lt: zonedDayStart(addDays(dayMarker, 1)),
+        },
       },
       _sum: { totalTokens: true },
     });

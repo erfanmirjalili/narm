@@ -9,7 +9,7 @@ import {
 
 const IDLE_INTERVAL_MS = 4_600;
 
-function usePrefersReducedMotion(): boolean {
+export function usePrefersReducedMotion(): boolean {
   return useSyncExternalStore(
     (onChange) => {
       const query = window.matchMedia("(prefers-reduced-motion: reduce)");

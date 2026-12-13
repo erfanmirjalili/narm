@@ -7,8 +7,13 @@ import { signIn, signOut } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { loginSchema, registerSchema } from "@/domain/validation/auth";
 import { checkThrottle } from "@/domain/throttle";
+import { consumeRateLimit, createRateLimitStore } from "@/domain/rate-limit";
 import { hashPassword } from "@/server/auth/password";
-import { loginThrottle, loginThrottleKey } from "@/server/auth/login-throttle";
+import {
+  clientAddress,
+  loginThrottle,
+  loginThrottleKey,
+} from "@/server/auth/login-throttle";
 import { safeReturnTo } from "@/server/auth/redirects";
 
 export type AuthFormState = {
@@ -16,6 +21,12 @@ export type AuthFormState = {
 };
 
 const GENERIC_LOGIN_ERROR = "ایمیل یا رمز عبور اشتباه است.";
+
+// Per process; see docs/architecture.md for the multi-instance limitation.
+// 30 per 10 minutes leaves room for the e2e suite (same loopback address)
+// while still stopping automated bulk signup.
+const registerLimiter = createRateLimitStore();
+const REGISTER_LIMIT = { limit: 30, windowMs: 10 * 60 * 1000 };
 
 function firstIssueMessage(error: { issues: { message: string }[] }): string {
   return error.issues[0]?.message ?? "ورودی نامعتبر است.";
@@ -38,6 +49,16 @@ export async function registerAction(
   const confirmPassword = formData.get("confirmPassword");
   if (typeof confirmPassword !== "string" || confirmPassword !== parsed.data.password) {
     return { error: "تکرار رمز عبور با رمز یکسان نیست." };
+  }
+
+  // Hashing is intentionally expensive (bcrypt cost 12), so cap signup
+  // attempts before touching it.
+  const ip = await clientAddress();
+  const limited = consumeRateLimit(registerLimiter, `register:${ip}`, REGISTER_LIMIT);
+  if (!limited.allowed) {
+    return {
+      error: "تعداد ثبت‌نام‌ها از این اتصال زیاد است. کمی بعد دوباره تلاش کن.",
+    };
   }
 
   try {

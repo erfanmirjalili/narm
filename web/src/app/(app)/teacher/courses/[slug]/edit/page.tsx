@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/server/auth/guards";
 import { AiDraftPanel } from "@/components/ai-draft-panel";
+import { XpAmount } from "@/components/xp-amount";
 import {
   addLessonAction,
   addQuestionAction,
@@ -187,7 +188,7 @@ export default async function EditCoursePage({
                     {lesson.order}. {lesson.title}
                   </h3>
                   <span className="text-[11px] text-muted" dir="ltr">
-                    {lesson.slug} · {lesson.xpReward} XP
+                    {lesson.slug} · <XpAmount amount={lesson.xpReward} />
                   </span>
                 </div>
 

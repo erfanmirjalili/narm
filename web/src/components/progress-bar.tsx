@@ -31,7 +31,7 @@ export function ProgressBar({
   return (
     <div
       className={`w-full overflow-hidden rounded-full ${
-        tone === "inverse" ? "bg-white/10" : "bg-surface-3"
+        tone === "inverse" ? "bg-inverse-surface-strong" : "bg-surface-3"
       } ${trackSizes[size]} ${className}`}
       role="progressbar"
       aria-label={label}
@@ -44,7 +44,7 @@ export function ProgressBar({
         className={`relative h-full rounded-full motion-safe:transition-[width] motion-safe:duration-700 motion-safe:ease-out ${fills[tone]}`}
         style={{ width: `${percent}%` }}
       >
-        <span className="pointer-events-none absolute inset-x-0 top-0 h-1/2 rounded-full bg-white/25" />
+        <span className="pointer-events-none absolute inset-x-0 top-0 h-1/2 rounded-full bg-inverse-highlight" />
       </div>
     </div>
   );

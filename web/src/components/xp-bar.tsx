@@ -1,5 +1,6 @@
 import { xpForLevel } from "@/domain/gamification/rules";
 import { ProgressBar } from "@/components/progress-bar";
+import { XpAmount } from "@/components/xp-amount";
 
 type XpBarProps = {
   xp: number;
@@ -19,41 +20,47 @@ export function XpBar({ xp, level, size = "compact", inverse = false }: XpBarPro
   const remaining = Math.max(0, nextLevelXp - xp);
 
   return (
-    <div className={size === "compact" ? "w-44" : "w-full"}>
-      <div className="flex items-center justify-between gap-3">
+    <div className={size === "compact" ? "w-48" : "w-full"}>
+      <div className="flex items-center justify-between gap-2">
         <span
-          className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+          className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-bold ${
             inverse
-              ? "bg-white/10 text-slate-100 ring-1 ring-inset ring-white/15"
+              ? "bg-inverse-surface-strong text-inverse-text ring-1 ring-inset ring-inverse-border"
               : "bg-brand-soft text-brand-ink"
           }`}
         >
           سطح {level}
         </span>
         <span
-          className={`text-xs font-bold tabular-nums ${
-            inverse ? "text-slate-100" : "text-ink"
+          className={`shrink-0 whitespace-nowrap text-xs font-bold tabular-nums ${
+            inverse ? "text-inverse-text" : "text-ink"
           }`}
         >
-          {xp} XP
+          <XpAmount amount={xp} />
         </span>
       </div>
 
       <ProgressBar
         value={percent}
         label={`پیشرفت تا سطح ${level + 1}`}
-        size={size === "compact" ? "sm" : "md"}
+        size={size === "compact" ? "lg" : "md"}
         tone={inverse ? "inverse" : "brand"}
-        className="mt-1.5"
+        className={size === "compact" ? "mt-2" : "mt-1.5"}
       />
 
       {size === "full" ? (
         <p
           className={`mt-1.5 text-xs ${
-            inverse ? "text-slate-400" : "text-muted"
+            inverse ? "text-inverse-muted" : "text-muted"
           }`}
         >
-          {remaining > 0 ? `${remaining} XP تا سطح ${level + 1}` : "آمادهٔ سطح بعدی"}
+          {remaining > 0 ? (
+            <>
+              تا <XpAmount amount={remaining} />
+            </>
+          ) : (
+            "آمادهٔ سطح بعدی"
+          )}
         </p>
       ) : null}
     </div>

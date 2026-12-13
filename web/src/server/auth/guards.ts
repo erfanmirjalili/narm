@@ -19,6 +19,8 @@ export type CurrentUser = {
   streak: number;
   /** IANA zone that defines this user's day boundaries (S4-C). */
   timeZone: string;
+  /** Last counted activity day; used only by the cosmetic corner pet. */
+  lastActiveDay: Date | null;
   /** Avatar allow-list key (S4-C). */
   avatar: string;
 };
@@ -55,7 +57,8 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 
   return {
     ...profile,
-    // Legacy/unknown avatar keys still render as an owl.
+    lastActiveDay,
+    // Legacy/unknown avatar keys still render as the default pixel avatar.
     avatar: avatarFor(profile.avatar).key,
     streak: displayStreak({
       lastActiveDay,

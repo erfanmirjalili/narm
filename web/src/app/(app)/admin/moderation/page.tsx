@@ -129,7 +129,7 @@ export default async function ModerationPage({ searchParams }: ModerationPagePro
                     />
                     <button
                       type="submit"
-                      className="rounded-xl bg-danger-soft px-4 py-2 text-sm font-semibold text-danger-ink transition hover:bg-danger hover:text-white"
+                      className="rounded-xl bg-danger-soft px-4 py-2 text-sm font-semibold text-danger-ink transition hover:bg-danger hover:text-on-danger"
                     >
                       رد با یادداشت
                     </button>

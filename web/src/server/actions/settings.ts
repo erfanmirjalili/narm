@@ -4,12 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { settingsSchema } from "@/domain/validation/settings";
 import { requireUser } from "@/server/auth/guards";
+import { field } from "@/server/actions/shared";
 import { saveUserSettings } from "@/server/services/settings";
-
-function field(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === "string" ? value : "";
-}
 
 export async function updateSettingsAction(formData: FormData): Promise<void> {
   const user = await requireUser("/settings");

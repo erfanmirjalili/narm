@@ -16,6 +16,8 @@ export type QuestCard = {
   title: string;
   description: string;
   lessonTitle: string | null;
+  /** Deep link to the linked lesson, when the quest targets one. */
+  lessonHref: string | null;
   target: number;
   progress: number;
   rewardXp: number;
@@ -43,7 +45,13 @@ async function loadQuestRows(userId: string, day: Date) {
       rewardXp: true,
       paidXp: true,
       status: true,
-      lesson: { select: { title: true } },
+      lesson: {
+        select: {
+          title: true,
+          slug: true,
+          course: { select: { slug: true } },
+        },
+      },
     },
   });
 }
@@ -95,6 +103,9 @@ export async function getQuestBoard(
       title: row.title,
       description: row.description,
       lessonTitle: row.lesson?.title ?? null,
+      lessonHref: row.lesson
+        ? `/courses/${row.lesson.course.slug}/lessons/${row.lesson.slug}`
+        : null,
       target: row.target,
       progress: Math.min(row.progress, row.target),
       rewardXp: row.rewardXp,

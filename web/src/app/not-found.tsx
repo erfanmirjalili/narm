@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 
 export default function RootNotFound() {
   return (
     <main className="relative mx-auto grid min-h-screen w-full max-w-2xl place-items-center px-4 py-16">
       <div className="absolute end-4 top-4">
-        <ThemeToggle />
+        <ThemeSwitcher />
       </div>
       <div className="w-full rounded-3xl border border-line bg-surface p-8 text-center shadow-card">
         <p className="text-6xl" aria-hidden>

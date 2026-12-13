@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { BrandMark } from "@/components/brand-mark";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 import { CheckIcon } from "@/components/icons";
 import type { ReactNode } from "react";
 
@@ -15,16 +16,15 @@ export function AuthShell({
   return (
     <main className="mx-auto grid min-h-screen w-full max-w-5xl grid-rows-[auto_1fr] px-4 py-5">
       <header className="flex items-center justify-between gap-3">
-        <Link href="/" className="flex items-center gap-2.5">
-          <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-sm font-black text-on-brand shadow-sm">
-            ن
+        <Link
+          href="/"
+          aria-label="نارم — صفحهٔ اصلی"
+          className="flex items-center gap-2.5"
+        >
+          <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-on-brand shadow-sm">
+            <BrandMark className="size-5" />
           </span>
-          <span className="flex flex-col leading-none">
-            <span className="text-lg font-black tracking-tight text-ink">نارم</span>
-            <span className="mt-1 hidden text-[10px] font-medium text-muted sm:block">
-              یادگیری بازی‌وار طراحی سیستم
-            </span>
-          </span>
+          <span className="text-lg font-black tracking-tight text-ink">نارم</span>
         </Link>
 
         <div className="flex items-center gap-2">
@@ -34,7 +34,7 @@ export function AuthShell({
           >
             صفحهٔ اصلی
           </Link>
-          <ThemeToggle />
+          <ThemeSwitcher />
         </div>
       </header>
 
@@ -45,34 +45,34 @@ export function AuthShell({
           <div className="mt-6">{children}</div>
         </section>
 
-        <aside className="relative order-1 hidden overflow-hidden rounded-3xl bg-slate-950 p-8 text-slate-100 shadow-2xl ring-1 ring-white/10 lg:order-2 lg:block">
-          <div className="pointer-events-none absolute -end-16 -top-20 size-56 rounded-full bg-indigo-500/40 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 -start-16 size-56 rounded-full bg-emerald-400/20 blur-3xl" />
+        <aside className="relative order-1 hidden overflow-hidden rounded-3xl bg-inverse-bg p-8 text-inverse-text shadow-2xl ring-1 ring-inverse-border lg:order-2 lg:block">
+          <div className="pointer-events-none absolute -end-16 -top-20 size-56 rounded-full bg-inverse-glow-primary blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 -start-16 size-56 rounded-full bg-inverse-glow-success blur-3xl" />
 
           <div className="relative flex h-full flex-col justify-between gap-8">
             <div>
-              <p className="text-xs font-semibold tracking-widest text-indigo-300">
+              <p className="text-xs font-semibold tracking-widest text-inverse-brand">
                 نارم · یادگیری بازی‌وار
               </p>
               <h2 className="mt-4 text-3xl font-black leading-snug">
                 طراحی سیستم را
-                <span className="text-emerald-300"> مثل یک بازی </span>
+                <span className="text-inverse-success"> مثل یک بازی </span>
                 یاد بگیر.
               </h2>
-              <p className="mt-4 text-sm leading-8 text-slate-300">
+              <p className="mt-4 text-sm leading-8 text-inverse-text-soft">
                 درس‌های کوتاه، کوییز، XP و سطح؛ و در اسپرینت‌های بعد مربی هوشمند،
                 کوئست روزانه و یک همراه کوچک که با تو رشد می‌کند.
               </p>
             </div>
 
-            <ul className="space-y-3 text-sm text-slate-300">
+            <ul className="space-y-3 text-sm text-inverse-text-soft">
               {[
                 "پیشرفت واقعی، ذخیره‌شده در دیتابیس",
                 "نمره‌دهی سمت سرور، بدون تقلب",
                 "محتوای طراحی سیستم، از مقیاس‌پذیری تا صف",
               ].map((item) => (
                 <li key={item} className="flex items-center gap-2.5">
-                  <span className="grid size-5 shrink-0 place-items-center rounded-full bg-emerald-400/20 text-emerald-300">
+                  <span className="grid size-5 shrink-0 place-items-center rounded-full bg-inverse-success-soft text-inverse-success">
                     <CheckIcon className="size-3" />
                   </span>
                   {item}

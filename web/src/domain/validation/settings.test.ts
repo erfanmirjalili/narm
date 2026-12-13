@@ -3,7 +3,7 @@ import { settingsSchema } from "./settings";
 
 const valid = {
   name: "  نگار  ",
-  avatar: "fox",
+  avatar: "boy",
   timeZone: "America/Los_Angeles",
   soundEnabled: false,
   petMuted: true,
@@ -17,7 +17,7 @@ describe("settingsSchema", () => {
 
     expect(parsed).toEqual({
       name: "نگار",
-      avatar: "fox",
+      avatar: "boy",
       timeZone: "America/Los_Angeles",
       soundEnabled: false,
       petMuted: true,

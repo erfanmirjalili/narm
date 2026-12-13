@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { BrandMark } from "@/components/brand-mark";
 import { XpBar } from "@/components/xp-bar";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { XpAmount } from "@/components/xp-amount";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 import {
   BoltIcon,
   BookIcon,
@@ -35,11 +37,11 @@ const steps = [
   { title: "پیشرفتت را ببین", text: "XP، سطح و درصد دوره در داشبورد ذخیره و به‌روز می‌شود." },
 ];
 
-function BrandMark() {
+function SiteBrand() {
   return (
-    <Link href="/" className="flex items-center gap-2.5">
-      <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-sm font-black text-on-brand shadow-sm">
-        ن
+    <Link href="/" aria-label="نارم — صفحهٔ اصلی" className="flex items-center gap-2.5">
+      <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-on-brand shadow-sm">
+        <BrandMark className="size-5" />
       </span>
       <span className="flex flex-col leading-none">
         <span className="text-lg font-black tracking-tight text-ink">نارم</span>
@@ -57,10 +59,10 @@ export default async function Home() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-16">
       <header className="flex items-center justify-between gap-3 py-5">
-        <BrandMark />
+        <SiteBrand />
 
         <div className="flex items-center gap-2">
-          <ThemeToggle />
+          <ThemeSwitcher />
           {user ? (
             <Link
               href="/courses"
@@ -163,29 +165,33 @@ export default async function Home() {
             </div>
 
             <div aria-hidden className="mx-auto w-full max-w-sm">
-              <div className="rounded-3xl bg-slate-950 p-5 text-slate-100 shadow-2xl ring-1 ring-white/10">
+              <div className="rounded-3xl bg-inverse-bg p-5 text-inverse-text shadow-2xl ring-1 ring-inverse-border">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-semibold">مسیر یادگیری تو</p>
-                  <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold text-emerald-300">
+                  <span className="rounded-full bg-inverse-surface-strong px-2.5 py-1 text-[10px] font-bold text-inverse-success">
                     فعال
                   </span>
                 </div>
 
-                <div className="mt-5 rounded-2xl bg-white/5 p-4 ring-1 ring-inset ring-white/10">
+                <div className="mt-5 rounded-2xl bg-inverse-surface p-4 ring-1 ring-inset ring-inverse-border">
                   {user ? (
                     <XpBar xp={user.xp} level={user.level} size="full" inverse />
                   ) : (
                     <div>
                       <div className="flex items-center justify-between gap-3">
-                        <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-bold ring-1 ring-inset ring-white/15">
+                        <span className="rounded-md bg-inverse-surface-strong px-1.5 py-0.5 text-[10px] font-bold ring-1 ring-inset ring-inverse-border">
                           سطح ۳
                         </span>
-                        <span className="text-xs font-bold tabular-nums">۱۲۰ XP</span>
+                        <span className="text-xs font-bold tabular-nums">
+                          <XpAmount amount={120} />
+                        </span>
                       </div>
-                      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
-                        <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-indigo-300 via-violet-300 to-fuchsia-300" />
+                      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-inverse-surface-strong">
+                        <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-inverse-brand-strong via-inverse-brand to-inverse-success" />
                       </div>
-                      <p className="mt-1.5 text-xs text-slate-400">۴۰ XP تا سطح ۴</p>
+                      <p className="mt-1.5 text-xs text-inverse-muted">
+                        تا <XpAmount amount={40} />
+                      </p>
                     </div>
                   )}
                 </div>
@@ -199,20 +205,22 @@ export default async function Home() {
                   ].map((lesson) => (
                     <li
                       key={lesson.title}
-                      className="flex items-center gap-2.5 rounded-xl bg-white/5 px-3 py-2"
+                      className="flex items-center gap-2.5 rounded-xl bg-inverse-surface px-3 py-2"
                     >
                       <span
                         className={`grid size-5 shrink-0 place-items-center rounded-full text-[10px] ${
                           lesson.done
-                            ? "bg-emerald-400/20 text-emerald-300"
-                            : "bg-white/10 text-slate-300"
+                            ? "bg-inverse-success-soft text-inverse-success"
+                            : "bg-inverse-surface-strong text-inverse-text-soft"
                         }`}
                       >
                         {lesson.done ? <CheckIcon className="size-3" /> : "•"}
                       </span>
                       <span
                         className={
-                          lesson.done ? "text-slate-400 line-through" : "text-slate-200"
+                          lesson.done
+                            ? "text-inverse-muted line-through"
+                            : "text-inverse-text-soft"
                         }
                       >
                         {lesson.title}
@@ -228,7 +236,9 @@ export default async function Home() {
                 </span>
                 <div>
                   <p className="text-[10px] font-medium text-muted">پاداش کوییز</p>
-                  <p className="text-sm font-black text-accent-ink">+۱۰ XP</p>
+                  <bdi className="text-sm font-black text-accent-ink" dir="ltr">
+                    +۱۰ XP
+                  </bdi>
                 </div>
               </div>
             </div>
@@ -288,16 +298,6 @@ export default async function Home() {
             ))}
           </ol>
         </section>
-
-        <footer className="mt-12 flex flex-col items-center gap-2 border-t border-line pt-8 text-center text-xs text-muted">
-          <p>نارم · یادگیری بازی‌وار طراحی سیستم</p>
-          <p>پارسا عابدی · عرفان میرجعفری</p>
-          {!user ? (
-            <p className="mt-2 rounded-full bg-surface-2 px-3 py-1 text-[11px]">
-              حساب دمو: <span dir="ltr">learner@narm.dev</span> · رمز در README
-            </p>
-          ) : null}
-        </footer>
       </main>
     </div>
   );

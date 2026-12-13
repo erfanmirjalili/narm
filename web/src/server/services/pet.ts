@@ -21,6 +21,11 @@ import {
   type PetStage,
   type PetView,
 } from "@/domain/pet";
+import {
+  petAsleepFor,
+  sceneBucketFor,
+  type SceneBucket,
+} from "@/domain/pet-room";
 
 export class PetError extends Error {
   constructor(
@@ -189,14 +194,46 @@ export async function getPetView(
   };
 }
 
+/** Everything the cosmetic corner panel needs; one small indexed query. */
+export type PetPresence = {
+  species: PetSpecies;
+  streak: number;
+  scene: SceneBucket;
+  asleep: boolean;
+  timeZone: string;
+};
+
+/**
+ * Corner-pet presence for a signed-in learner. A missing `Pet` row means the
+ * learner has not chosen a pet yet, so the panel does not render.
+ */
+export async function getPetPresence(
+  user: {
+    id: string;
+    streak: number;
+    timeZone: string;
+    lastActiveDay: Date | null;
+  },
+  now: Date = new Date(),
+): Promise<PetPresence | null> {
+  const pet = await loadPet(user.id);
+  if (!pet) return null;
+
+  return {
+    species: pet.species,
+    streak: user.streak,
+    scene: sceneBucketFor(user.timeZone, now),
+    asleep: petAsleepFor(user.lastActiveDay, now, user.timeZone),
+    timeZone: user.timeZone,
+  };
+}
+
 export type PetBond = {
   species: PetSpecies;
   stage: PetStage;
   /** Stage-based XP the first completed lesson of the day may pay. */
   bonus: number;
-};
-
-/**
+};/**
  * Lightweight bond state used by the attempt pipeline. A missing `Pet` row
  * means the learner has not activated a pet yet, so no bond XP is paid.
  */

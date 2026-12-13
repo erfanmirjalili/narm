@@ -245,7 +245,7 @@ export function PetStudio({ initialView }: { initialView: PetView }) {
                   {note}
                 </p>
               ) : view.bubbleSuppressed ? (
-                <p className="text-xs text-muted">
+                <p data-testid="pet-studio-note" className="text-xs text-muted">
                   {view.muted
                     ? "پت در تنظیمات بی‌صدا شده است؛ حباب‌ها نمایش داده نمی‌شوند."
                     : "ساعات آرام است؛ پت استراحت می‌کند و حبابی نشان نمی‌دهد."}
@@ -339,9 +339,13 @@ export function PetStudio({ initialView }: { initialView: PetView }) {
                   >
                     <span>{PET_STAGE_META[item].label}</span>
                     <span className="tabular-nums">
-                      {PET_BOND_XP[item] > 0
-                        ? `+${PET_BOND_XP[item].toLocaleString("fa-IR")} XP`
-                        : "بدون پاداش"}
+                      {PET_BOND_XP[item] > 0 ? (
+                        <bdi dir="ltr">
+                          +{PET_BOND_XP[item].toLocaleString("fa-IR")} XP
+                        </bdi>
+                      ) : (
+                        "بدون پاداش"
+                      )}
                     </span>
                   </li>
                 );
@@ -351,7 +355,13 @@ export function PetStudio({ initialView }: { initialView: PetView }) {
               {!view.active
                 ? "پاداش هنوز فعال نیست؛ با اولین نوازش، غذا یا بازی فعال می‌شود."
                 : view.bondXp > 0
-                  ? `پت فعال است و امروز می‌تواند +${view.bondXp} XP به اولین درس اضافه کند.`
+                  ? (
+                      <>
+                        پت فعال است و امروز می‌تواند{" "}
+                        <bdi dir="ltr">+{view.bondXp.toLocaleString("fa-IR")} XP</bdi>{" "}
+                        به اولین درس اضافه کند.
+                      </>
+                    )
                   : "پت فعال است؛ با رشدش پاداش هم بیشتر می‌شود."}
             </p>
           </div>

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { placementActionSchema } from "@/domain/validation/placement";
 import { consumeRateLimit, createRateLimitStore } from "@/domain/rate-limit";
+import { readJsonBody } from "@/server/http/json-body";
 import {
   answerPlacementQuestion,
   completePlacement,
@@ -43,25 +44,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const rawBody = await request.text();
-  if (rawBody.length > MAX_BODY_BYTES) {
-    return NextResponse.json(
-      { error: "حجم درخواست بیش از حد مجاز است." },
-      { status: 413 },
-    );
+  const body = await readJsonBody(request, MAX_BODY_BYTES);
+  if (!body.ok) {
+    return NextResponse.json({ error: body.error }, { status: body.status });
   }
 
-  let json: unknown;
-  try {
-    json = JSON.parse(rawBody);
-  } catch {
-    return NextResponse.json(
-      { error: "بدنهٔ درخواست معتبر نیست." },
-      { status: 400 },
-    );
-  }
-
-  const parsed = placementActionSchema.safeParse(json);
+  const parsed = placementActionSchema.safeParse(body.value);
   if (!parsed.success) {
     return NextResponse.json(
       {

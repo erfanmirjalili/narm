@@ -123,11 +123,54 @@ describe("pickNextStep", () => {
     expect(step.href).toBe("/courses");
   });
 
+  it("promotes today's unfinished quest once a course is under way", () => {
+    const step = pickNextStep({
+      ...reviewInput,
+      weakTopics: [weakTopic()],
+      activeQuest: {
+        title: "تمرین هدفمند: دیتابیس",
+        href: "/courses/system-design-basics/lessons/databases-indexing",
+        progress: 2,
+        target: 5,
+      },
+    });
+
+    expect(step.kind).toBe("quest");
+    expect(step.href).toBe("/courses/system-design-basics/lessons/databases-indexing");
+    expect(step.title).toContain("تمرین هدفمند");
+    expect(step.description).toContain("2 از 5");
+  });
+
+  it("does not promote a quest before the first course exists", () => {
+    const step = pickNextStep({
+      weakTopics: [],
+      reviewReady: false,
+      nextLesson: null,
+      activeQuest: {
+        title: "پنج پاسخ درست",
+        href: "/courses",
+        progress: 0,
+        target: 5,
+      },
+    });
+
+    expect(step.kind).toBe("start");
+  });
+
   it("never suggests a lesson without a link to open", () => {
     const inputs = [
       reviewInput,
       { ...reviewInput, weakTopics: [weakTopic()] },
       { ...reviewInput, reviewReady: false },
+      {
+        ...reviewInput,
+        activeQuest: {
+          title: "کوئست",
+          href: "/courses",
+          progress: 1,
+          target: 3,
+        },
+      },
       { weakTopics: [], reviewReady: false, nextLesson: null },
     ];
 

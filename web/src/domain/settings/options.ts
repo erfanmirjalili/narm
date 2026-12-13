@@ -2,26 +2,22 @@
  * Fixed presentation options for profile settings (S4-C).
  *
  * Both lists are allow-lists: a user cannot send a free-form timezone or an
- * uploaded avatar. Keeping the values here means the form, the Zod schema, the
- * header and the tests all agree on the same identifiers.
+ * uploaded avatar. The two pixel-art avatars live in `components/avatar-art.tsx`;
+ * keeping the keys here means the form, the Zod schema, the header and the tests
+ * all agree on the same identifiers.
  */
 
-export const AVATAR_KEYS = ["owl", "fox", "panda", "turtle", "cat", "crab"] as const;
+export const AVATAR_KEYS = ["boy", "girl"] as const;
 export type AvatarKey = (typeof AVATAR_KEYS)[number];
 
 export type AvatarOption = {
   key: AvatarKey;
-  glyph: string;
   label: string;
 };
 
 export const AVATARS: readonly AvatarOption[] = [
-  { key: "owl", glyph: "🦉", label: "جغد" },
-  { key: "fox", glyph: "🦊", label: "روباه" },
-  { key: "panda", glyph: "🐼", label: "پاندا" },
-  { key: "turtle", glyph: "🐢", label: "لاک‌پشت" },
-  { key: "cat", glyph: "🐱", label: "گربه" },
-  { key: "crab", glyph: "🦀", label: "خرچنگ" },
+  { key: "boy", label: "پسر" },
+  { key: "girl", label: "دختر" },
 ];
 
 export function isAvatarKey(value: string): value is AvatarKey {

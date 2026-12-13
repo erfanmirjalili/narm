@@ -38,6 +38,7 @@ test.describe("adaptive path", () => {
     // 2. Finish one quiz.
     await page.goto("/courses");
     await page.getByRole("link", { name: /مبانی طراحی سیستم/ }).click();
+    await expect(page.getByRole("heading", { name: "مبانی طراحی سیستم" })).toBeVisible();
     await page.getByRole("link", { name: /مقیاس‌پذیری/ }).first().click();
     await expect(
       page.getByRole("heading", { name: "مقیاس‌پذیری (Scalability)" }),
@@ -52,11 +53,12 @@ test.describe("adaptive path", () => {
     await page.getByRole("button", { name: "ارسال پاسخ‌ها" }).click();
     await expect(page.getByText(/نمرهٔ تو:/)).toBeVisible();
 
-    // 3. The chart now has real data and the suggestion points at the course
-    //    the learner just started. Two answers are still below the weak-topic
+    // 3. The chart now has real data and the top suggestion becomes the
+    //    unfinished daily quest (or the lesson the learner just started when
+    //    no quest is pending). Two answers are still below the weak-topic
     //    threshold, so that card keeps its empty state.
     await page.goto("/dashboard");
-    await expect(nextStep).toHaveAttribute("data-kind", "continue");
+    await expect(nextStep).toHaveAttribute("data-kind", /^(quest|continue)$/);
 
     await expect(page.getByRole("img", { name: /فعالیت هفت روز/ })).toBeVisible();
     await expect(page.getByText(/پاسخ در \d+ کوییز/)).toBeVisible();

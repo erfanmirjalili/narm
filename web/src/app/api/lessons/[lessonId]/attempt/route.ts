@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { attemptPayloadSchema } from "@/domain/validation/attempt";
 import { consumeRateLimit, createRateLimitStore } from "@/domain/rate-limit";
+import { readJsonBody } from "@/server/http/json-body";
 import { AttemptError, submitAttempt } from "@/server/services/attempts";
 
 export const dynamic = "force-dynamic";
@@ -43,25 +44,12 @@ export async function POST(request: Request, context: RouteContext) {
     );
   }
 
-  const rawBody = await request.text();
-  if (rawBody.length > MAX_BODY_BYTES) {
-    return NextResponse.json(
-      { error: "حجم درخواست بیش از حد مجاز است." },
-      { status: 413 },
-    );
+  const body = await readJsonBody(request, MAX_BODY_BYTES);
+  if (!body.ok) {
+    return NextResponse.json({ error: body.error }, { status: body.status });
   }
 
-  let json: unknown;
-  try {
-    json = JSON.parse(rawBody);
-  } catch {
-    return NextResponse.json(
-      { error: "بدنهٔ درخواست معتبر نیست." },
-      { status: 400 },
-    );
-  }
-
-  const parsed = attemptPayloadSchema.safeParse(json);
+  const parsed = attemptPayloadSchema.safeParse(body.value);
   if (!parsed.success) {
     return NextResponse.json(
       {

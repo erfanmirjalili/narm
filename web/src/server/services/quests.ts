@@ -10,6 +10,16 @@ export type QuestCompletion = {
   paidXp: number;
 };
 
+export type QuestProgress = {
+  code: string;
+  title: string;
+  /** Progress after this attempt, clamped to `target`. */
+  progress: number;
+  target: number;
+  /** True when this attempt pushed the quest over its target. */
+  completed: boolean;
+};
+
 export type QuestAward = {
   /** XP actually paid, clamped by the remaining daily cap. */
   paidXp: number;
@@ -18,6 +28,8 @@ export type QuestAward = {
   /** True when the daily cap reduced at least one quest payout. */
   capped: boolean;
   completed: QuestCompletion[];
+  /** Quests that gained progress from this attempt, finished or not. */
+  advanced: QuestProgress[];
 };
 
 /**
@@ -60,13 +72,16 @@ export async function applyAttemptToQuests(
     },
   });
 
-  if (quests.length === 0) return { paidXp: 0, rawXp: 0, capped: false, completed: [] };
+  if (quests.length === 0) {
+    return { paidXp: 0, rawXp: 0, capped: false, completed: [], advanced: [] };
+  }
 
   let capRemaining = Math.max(0, Math.trunc(input.capRemaining));
   let paidXp = 0;
   let rawXp = 0;
   let capped = false;
   const completed: QuestCompletion[] = [];
+  const advanced: QuestProgress[] = [];
 
   for (const quest of quests) {
     const gain = questProgressGain(quest, {
@@ -76,15 +91,23 @@ export async function applyAttemptToQuests(
     });
     if (gain <= 0) continue;
 
-    const advanced = await tx.quest.updateMany({
+    const advancedRow = await tx.quest.updateMany({
       where: { id: quest.id, status: "PENDING", expiresAt: { gt: input.now } },
       data: { progress: { increment: gain } },
     });
-    if (advanced.count === 0) continue;
+    if (advancedRow.count === 0) continue;
 
     const current = await tx.quest.findUniqueOrThrow({
       where: { id: quest.id },
       select: { progress: true, target: true },
+    });
+    const progress = Math.min(current.progress, current.target);
+    advanced.push({
+      code: quest.code,
+      title: quest.title,
+      progress,
+      target: current.target,
+      completed: current.progress >= current.target,
     });
     if (current.progress < current.target) continue;
 
@@ -115,5 +138,5 @@ export async function applyAttemptToQuests(
     completed.push({ code: quest.code, title: quest.title, paidXp: paid });
   }
 
-  return { paidXp, rawXp, capped, completed };
+  return { paidXp, rawXp, capped, completed, advanced };
 }

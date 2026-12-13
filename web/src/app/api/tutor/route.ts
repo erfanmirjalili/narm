@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { consumeRateLimit, createRateLimitStore } from "@/domain/rate-limit";
+import { readJsonBody } from "@/server/http/json-body";
 import { askTutor, TutorError } from "@/server/services/tutor";
 
 export const dynamic = "force-dynamic";
@@ -35,23 +36,13 @@ export async function POST(request: Request) {
     );
   }
 
-  const rawBody = await request.text();
-  if (rawBody.length > MAX_BODY_BYTES) {
-    return NextResponse.json(
-      { error: "حجم درخواست بیش از حد مجاز است." },
-      { status: 413 },
-    );
-  }
-
-  let json: unknown;
-  try {
-    json = JSON.parse(rawBody);
-  } catch {
-    return NextResponse.json({ error: "بدنهٔ درخواست معتبر نیست." }, { status: 400 });
+  const body = await readJsonBody(request, MAX_BODY_BYTES);
+  if (!body.ok) {
+    return NextResponse.json({ error: body.error }, { status: body.status });
   }
 
   try {
-    const result = await askTutor(json, { userId });
+    const result = await askTutor(body.value, { userId });
 
     return NextResponse.json(result, {
       status: 200,

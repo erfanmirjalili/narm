@@ -50,7 +50,7 @@ test("saves profile, avatar, timezone and pet preferences", async ({ page }) => 
   await expect(page.locator("#timeZone")).toHaveValue("Asia/Tehran");
 
   await nameInput.fill(displayName);
-  await page.locator('label:has(input[name="avatar"][value="fox"])').click();
+  await page.locator('label:has(input[name="avatar"][value="girl"])').click();
   await page.locator("#timeZone").selectOption("America/Los_Angeles");
   await page.getByRole("checkbox", { name: /صدای پت/ }).uncheck();
   await page.getByRole("checkbox", { name: /بی‌صدا کردن پت/ }).check();
@@ -63,12 +63,12 @@ test("saves profile, avatar, timezone and pet preferences", async ({ page }) => 
 
   const accountButton = page.getByRole("button", { name: "منوی حساب کاربری" });
   await expect(accountButton).toContainText(displayName);
-  await expect(accountButton).toContainText("🦊");
+  await expect(accountButton.locator('svg[data-avatar="girl"]')).toBeVisible();
 
   await page.reload();
   await expect(page.locator("#name")).toHaveValue(displayName);
   await expect(page.locator("#timeZone")).toHaveValue("America/Los_Angeles");
-  await expect(page.getByRole("radio", { name: /روباه/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /دختر/ })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: /صدای پت/ })).not.toBeChecked();
   await expect(page.getByRole("checkbox", { name: /بی‌صدا کردن پت/ })).toBeChecked();
   await expect(page.locator("#quietHoursStart")).toHaveValue("21");
@@ -83,7 +83,7 @@ test("saves profile, avatar, timezone and pet preferences", async ({ page }) => 
   ]);
   expect(user).toEqual({
     name: displayName,
-    avatar: "fox",
+    avatar: "girl",
     timeZone: "America/Los_Angeles",
   });
   expect(settings).toMatchObject({

@@ -22,6 +22,7 @@ const ids = {
   streakUserId: "",
   milestoneUserId: "",
   petUserId: "",
+  concurrentUserId: "",
   courseId: "",
   lessonId: "",
   secondLessonId: "",
@@ -98,6 +99,13 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
       },
       select: { id: true },
     });
+    const concurrentUser = await prisma.user.create({
+      data: {
+        email: `attempt-concurrent-${suffix}@narm.test`,
+        name: "Concurrent Learner",
+      },
+      select: { id: true },
+    });
     ids.userId = user.id;
     ids.cappedUserId = cappedUser.id;
     ids.improvementUserId = improvementUser.id;
@@ -105,6 +113,7 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
     ids.streakUserId = streakUser.id;
     ids.milestoneUserId = milestoneUser.id;
     ids.petUserId = petUser.id;
+    ids.concurrentUserId = concurrentUser.id;
 
     // An activated SMALL-stage pet: 40 care points from the capped care bonus.
     // Only the first completed lesson of the day may add its +1 XP bond.
@@ -274,6 +283,7 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
             `attempt-streak-${suffix}@narm.test`,
             `attempt-milestone-${suffix}@narm.test`,
             `attempt-pet-${suffix}@narm.test`,
+            `attempt-concurrent-${suffix}@narm.test`,
           ],
         },
       },
@@ -640,6 +650,74 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
     });
     expect(user.currentStreak).toBe(1);
     expect(user.longestStreak).toBe(7);
+  });
+
+  it("rejects a partial answer set so one answer cannot complete a lesson", async () => {
+    await expect(
+      submitAttempt({
+        userId: ids.concurrentUserId,
+        lessonId: ids.lessonId,
+        payload: {
+          idempotencyKey: `partial-${suffix}`,
+          answers: [
+            { questionId: ids.firstQuestionId, optionId: ids.firstCorrectOptionId },
+          ],
+        },
+      }),
+    ).rejects.toMatchObject({ code: "invalid" });
+  });
+
+  it("rejects an option that belongs to another question", async () => {
+    await expect(
+      submitAttempt({
+        userId: ids.concurrentUserId,
+        lessonId: ids.lessonId,
+        payload: {
+          idempotencyKey: `foreign-option-${suffix}`,
+          answers: [
+            { questionId: ids.firstQuestionId, optionId: ids.secondCorrectOptionId },
+            { questionId: ids.secondQuestionId, optionId: ids.secondCorrectOptionId },
+          ],
+        },
+      }),
+    ).rejects.toMatchObject({ code: "invalid" });
+  });
+
+  it("keeps User.xp equal to the ledger under concurrent submissions", async () => {
+    await Promise.all([
+      submitAttempt({
+        userId: ids.concurrentUserId,
+        lessonId: ids.lessonId,
+        payload: {
+          idempotencyKey: `concurrent-a-${suffix}`,
+          answers: answersForBothQuestions(),
+        },
+      }),
+      submitAttempt({
+        userId: ids.concurrentUserId,
+        lessonId: ids.lessonId,
+        payload: {
+          idempotencyKey: `concurrent-b-${suffix}`,
+          answers: answersForBothQuestions(),
+        },
+      }),
+    ]);
+
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { id: ids.concurrentUserId },
+      select: { xp: true },
+    });
+    const sum = await prisma.xpEvent.aggregate({
+      where: { userId: ids.concurrentUserId },
+      _sum: { amount: true },
+    });
+    const lessonEvents = await prisma.xpEvent.findMany({
+      where: { userId: ids.concurrentUserId, reason: "lesson_completed" },
+    });
+
+    expect(sum._sum.amount).toBe(60);
+    expect(user.xp).toBe(sum._sum.amount);
+    expect(lessonEvents).toHaveLength(1);
   });
 
   it("rejects an answer for a question that is not in the lesson", async () => {

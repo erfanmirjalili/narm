@@ -5,6 +5,8 @@
  * instance and for the course demo, documented as a Redis candidate later.
  */
 
+import { enforceEntryCap } from "./expiring-store";
+
 export type RateLimitEntry = {
   count: number;
   resetAt: number;
@@ -35,6 +37,8 @@ export function consumeRateLimit(
   options: RateLimitOptions,
   now: number = Date.now(),
 ): RateLimitResult {
+  enforceEntryCap(store, now);
+
   const entry = store.get(key);
 
   if (!entry || now >= entry.resetAt) {

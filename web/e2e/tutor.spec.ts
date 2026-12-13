@@ -24,6 +24,7 @@ test.describe("AI tutor", () => {
     await expect(page).toHaveURL(/\/courses/);
 
     await page.getByRole("link", { name: /مبانی طراحی سیستم/ }).click();
+    await expect(page.getByRole("heading", { name: "مبانی طراحی سیستم" })).toBeVisible();
     await page.getByRole("link", { name: /مقیاس‌پذیری/ }).first().click();
     await expect(
       page.getByRole("heading", { name: "مقیاس‌پذیری (Scalability)" }),
@@ -67,6 +68,7 @@ test.describe("AI tutor", () => {
     await expect(page).toHaveURL(/\/courses/);
 
     await page.getByRole("link", { name: /مبانی طراحی سیستم/ }).click();
+    await expect(page.getByRole("heading", { name: "مبانی طراحی سیستم" })).toBeVisible();
     await page.getByRole("link", { name: /کش \(Caching\)/ }).first().click();
     await expect(
       page.getByRole("heading", { name: "کش (Caching)" }),

@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
+  DEFAULT_THEME_PREFERENCE,
   isThemePreference,
   resolveTheme,
   THEME_OPTIONS,
   THEME_STORAGE_KEY,
+  type ResolvedTheme,
   type ThemePreference,
 } from "@/domain/theme";
-import { CheckIcon, MonitorIcon, MoonIcon, SunIcon } from "@/components/icons";
+import { CheckIcon, PaletteIcon } from "@/components/icons";
 
 const listeners = new Set<() => void>();
 
@@ -44,42 +46,39 @@ function getSnapshot(): string {
   try {
     stored = window.localStorage.getItem(THEME_STORAGE_KEY);
   } catch {
-    // Storage can be unavailable (private mode); fall back to system.
+    // Storage can be unavailable (private mode); fall back to the default.
   }
 
-  const preference = isThemePreference(stored) ? stored : "system";
-  const dark =
-    resolveTheme(
-      preference,
-      window.matchMedia("(prefers-color-scheme: dark)").matches,
-    ) === "dark";
+  const preference = isThemePreference(stored) ? stored : DEFAULT_THEME_PREFERENCE;
+  const resolved = resolveTheme(
+    preference,
+    window.matchMedia("(prefers-color-scheme: dark)").matches,
+  );
 
-  return `${preference}|${dark ? "dark" : "light"}`;
+  return `${preference}|${resolved}`;
 }
 
 function getServerSnapshot(): string {
-  return "system|light";
+  return `${DEFAULT_THEME_PREFERENCE}|${DEFAULT_THEME_PREFERENCE}`;
 }
 
-function paintTheme(dark: boolean) {
+function paintTheme(theme: ResolvedTheme) {
   const root = document.documentElement;
-  root.classList.toggle("dark", dark);
-  root.style.colorScheme = dark ? "dark" : "light";
+  root.setAttribute("data-theme", theme);
+  // `dark` is kept on <html> for backwards compatibility with older tests and
+  // any consumer that keys styling off it; the palette itself follows
+  // `data-theme`.
+  root.classList.toggle("dark", theme !== "light");
+  root.style.colorScheme = theme === "light" ? "light" : "dark";
 }
 
-const optionIcons = {
-  light: SunIcon,
-  dark: MoonIcon,
-  system: MonitorIcon,
-} as const;
-
-export function ThemeToggle({ className = "" }: { className?: string }) {
+export function ThemeSwitcher({ className = "" }: { className?: string }) {
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [snapshotPreference, snapshotTheme] = snapshot.split("|");
   const preference: ThemePreference = isThemePreference(snapshotPreference)
     ? snapshotPreference
-    : "system";
-  const isDark = snapshotTheme === "dark";
+    : DEFAULT_THEME_PREFERENCE;
+  const resolved = snapshotTheme as ResolvedTheme;
 
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -87,8 +86,8 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
   // Mirror the resolved theme onto <html>. The pre-paint script already did
   // this for the first render; this keeps OS/system changes in sync.
   useEffect(() => {
-    paintTheme(isDark);
-  }, [isDark]);
+    paintTheme(resolved);
+  }, [resolved]);
 
   // Close the popover on outside click or Escape.
   useEffect(() => {
@@ -111,26 +110,19 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
 
   function choose(next: ThemePreference) {
     try {
-      if (next === "system") {
-        localStorage.removeItem(THEME_STORAGE_KEY);
-      } else {
-        localStorage.setItem(THEME_STORAGE_KEY, next);
-      }
+      // Store "system" explicitly: removing the key would mean "never chose",
+      // which falls back to the dark default on the next read.
+      localStorage.setItem(THEME_STORAGE_KEY, next);
     } catch {
       // Ignore storage failures; the DOM is still updated below.
     }
 
     paintTheme(
-      resolveTheme(
-        next,
-        window.matchMedia("(prefers-color-scheme: dark)").matches,
-      ) === "dark",
+      resolveTheme(next, window.matchMedia("(prefers-color-scheme: dark)").matches),
     );
     notifyThemeChange();
     setOpen(false);
   }
-
-  const ToggleIcon = isDark ? MoonIcon : SunIcon;
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>
@@ -143,18 +135,17 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
         title="انتخاب تم"
         className="flex size-9 items-center justify-center rounded-full border border-line bg-surface text-ink-soft transition hover:border-line-strong hover:bg-surface-2 hover:text-ink"
       >
-        <ToggleIcon className="size-4" />
+        <PaletteIcon className="size-4" />
       </button>
 
       {open ? (
         <div
           role="group"
           aria-label="انتخاب تم"
-          className="absolute end-0 top-full z-40 mt-2 w-52 overflow-hidden rounded-2xl border border-line bg-surface p-1.5 shadow-pop"
+          className="absolute end-0 top-full z-40 mt-2 w-60 overflow-hidden rounded-2xl border border-line bg-surface p-1.5 shadow-pop"
         >
-          <p className="px-3 pb-1 pt-2 text-[11px] font-semibold text-muted">تم نمایش</p>
+          <p className="px-3 pb-1 pt-2 text-xs font-semibold text-muted">ظاهر نارم</p>
           {THEME_OPTIONS.map((option) => {
-            const Icon = optionIcons[option.value];
             const selected = preference === option.value;
 
             return (
@@ -163,13 +154,17 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
                 type="button"
                 onClick={() => choose(option.value)}
                 aria-pressed={selected}
-                className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition ${
+                className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-sm transition ${
                   selected
                     ? "bg-brand-soft font-semibold text-brand-ink"
                     : "text-ink-soft hover:bg-surface-2 hover:text-ink"
                 }`}
               >
-                <Icon className="size-4" />
+                <span
+                  aria-hidden="true"
+                  className="size-5 shrink-0 rounded-full border border-line-strong shadow-sm ring-1 ring-black/10"
+                  style={{ backgroundImage: option.swatch }}
+                />
                 <span className="flex-1 text-start">{option.label}</span>
                 {selected ? <CheckIcon className="size-4" /> : null}
               </button>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
+import { XpAmount } from "@/components/xp-amount";
 import { requireUser } from "@/server/auth/guards";
 import { getFriendLeaderboard } from "@/server/services/friends";
 
@@ -144,7 +145,7 @@ export default async function LeaderboardPage() {
               data-testid="viewer-rank"
               className="text-sm font-bold tabular-nums text-accent-ink"
             >
-              {board.viewer.xp} XP
+              <XpAmount amount={board.viewer.xp} />
             </span>
           </div>
         ) : null}

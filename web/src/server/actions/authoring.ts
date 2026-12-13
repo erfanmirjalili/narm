@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { requireRole } from "@/server/auth/guards";
+import { field, redirectActionError } from "@/server/actions/shared";
 import {
   addLesson,
   addQuestion,
@@ -13,19 +14,6 @@ import {
   unpublishCourse,
   updateCourse,
 } from "@/server/services/authoring";
-
-function errorRedirect(path: string, error: unknown): never {
-  const message =
-    error instanceof AuthoringError
-      ? error.message
-      : "عملیات انجام نشد. دوباره تلاش کن.";
-  redirect(`${path}?error=${encodeURIComponent(message)}`);
-}
-
-function field(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === "string" ? value : "";
-}
 
 function questionOptions(formData: FormData) {
   const type = field(formData, "type");
@@ -54,7 +42,7 @@ export async function createCourseAction(formData: FormData): Promise<void> {
       { title, slug, description },
     );
   } catch (error) {
-    errorRedirect("/teacher/courses/new", error);
+    redirectActionError("/teacher/courses/new", AuthoringError, error);
   }
 
   redirect(`/teacher/courses/${created.slug}/edit?created=1`);
@@ -71,7 +59,7 @@ export async function updateCourseAction(formData: FormData): Promise<void> {
       description: field(formData, "description"),
     });
   } catch (error) {
-    errorRedirect(`/teacher/courses/${slug}/edit`, error);
+    redirectActionError(`/teacher/courses/${slug}/edit`, AuthoringError, error);
   }
 
   redirect(`/teacher/courses/${slug}/edit?ok=metadata`);
@@ -90,7 +78,7 @@ export async function addLessonAction(formData: FormData): Promise<void> {
       xpReward: field(formData, "xpReward") || "10",
     });
   } catch (error) {
-    errorRedirect(`/teacher/courses/${slug}/edit`, error);
+    redirectActionError(`/teacher/courses/${slug}/edit`, AuthoringError, error);
   }
 
   redirect(`/teacher/courses/${slug}/edit?ok=lesson`);
@@ -116,7 +104,7 @@ export async function addQuestionAction(formData: FormData): Promise<void> {
       acceptedAnswers,
     });
   } catch (error) {
-    errorRedirect(`/teacher/courses/${slug}/edit`, error);
+    redirectActionError(`/teacher/courses/${slug}/edit`, AuthoringError, error);
   }
 
   redirect(`/teacher/courses/${slug}/edit?ok=question`);
@@ -130,7 +118,7 @@ export async function submitCourseAction(formData: FormData): Promise<void> {
   try {
     await submitForReview({ id: user.id, role: user.role }, courseId);
   } catch (error) {
-    errorRedirect(`/teacher/courses/${slug}/edit`, error);
+    redirectActionError(`/teacher/courses/${slug}/edit`, AuthoringError, error);
   }
 
   redirect(`/teacher/courses/${slug}/edit?ok=submitted`);
@@ -143,7 +131,7 @@ export async function approveCourseAction(formData: FormData): Promise<void> {
   try {
     await approveCourse({ id: user.id, role: user.role }, courseId);
   } catch (error) {
-    errorRedirect("/admin/moderation", error);
+    redirectActionError("/admin/moderation", AuthoringError, error);
   }
 
   redirect("/admin/moderation?ok=approved");
@@ -159,7 +147,7 @@ export async function rejectCourseAction(formData: FormData): Promise<void> {
       note: field(formData, "note"),
     });
   } catch (error) {
-    errorRedirect("/admin/moderation", error);
+    redirectActionError("/admin/moderation", AuthoringError, error);
   }
 
   redirect("/admin/moderation?ok=rejected");
@@ -172,7 +160,7 @@ export async function unpublishCourseAction(formData: FormData): Promise<void> {
   try {
     await unpublishCourse({ id: user.id, role: user.role }, courseId);
   } catch (error) {
-    errorRedirect("/admin/moderation", error);
+    redirectActionError("/admin/moderation", AuthoringError, error);
   }
 
   redirect("/admin/moderation?ok=unpublished");

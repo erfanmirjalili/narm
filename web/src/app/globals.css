@@ -3,36 +3,55 @@
 /*
  * Semantic design tokens.
  *
- * Every surface, border and text colour in the app maps to one of these
- * variables. `.dark` (set on <html> by the theme toggle) only swaps the
- * values, so components never need `dark:` variants and cannot drift.
+ * Canonical names (`--bg`, `--text`, `--primary`, …) are the source of truth.
+ * The older `--canvas`/`--ink`/`--brand` names stay as aliases so existing
+ * utilities keep working while every theme only has to override one palette.
+ *
+ * `data-theme` on <html> selects the palette. "system" is resolved to
+ * light/dark before paint by the script in `domain/theme.ts`.
  */
 @theme inline {
-  --color-canvas: var(--canvas);
+  --color-canvas: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
-  --color-ink: var(--ink);
-  --color-ink-soft: var(--ink-soft);
-  --color-muted: var(--muted);
-  --color-line: var(--line);
-  --color-line-strong: var(--line-strong);
-  --color-brand: var(--brand);
-  --color-brand-strong: var(--brand-strong);
-  --color-brand-soft: var(--brand-soft);
-  --color-brand-ink: var(--brand-ink);
-  --color-on-brand: var(--on-brand);
-  --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
-  --color-accent-ink: var(--accent-ink);
-  --color-on-accent: var(--on-accent);
-  --color-warn: var(--warn);
-  --color-warn-soft: var(--warn-soft);
-  --color-warn-ink: var(--warn-ink);
+  --color-ink: var(--text);
+  --color-ink-soft: var(--text-soft);
+  --color-muted: var(--text-muted);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-brand: var(--primary);
+  --color-brand-strong: var(--primary-strong);
+  --color-brand-soft: var(--primary-soft);
+  --color-brand-ink: var(--primary-ink);
+  --color-on-brand: var(--on-primary);
+  --color-accent: var(--success);
+  --color-accent-soft: var(--success-soft);
+  --color-accent-ink: var(--success-ink);
+  --color-on-accent: var(--on-success);
+  --color-warn: var(--warning);
+  --color-warn-soft: var(--warning-soft);
+  --color-warn-ink: var(--warning-ink);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-danger-ink: var(--danger-ink);
   --color-on-danger: var(--on-danger);
+
+  --color-inverse-bg: var(--inverse-bg);
+  --color-inverse-surface: var(--inverse-surface);
+  --color-inverse-surface-strong: var(--inverse-surface-strong);
+  --color-inverse-border: var(--inverse-border);
+  --color-inverse-text: var(--inverse-text);
+  --color-inverse-text-soft: var(--inverse-text-soft);
+  --color-inverse-muted: var(--inverse-muted);
+  --color-inverse-brand: var(--inverse-brand);
+  --color-inverse-brand-strong: var(--inverse-brand-strong);
+  --color-inverse-success: var(--inverse-success);
+  --color-inverse-success-soft: var(--inverse-success-soft);
+  --color-inverse-highlight: var(--inverse-highlight);
+  --color-inverse-glow-primary: var(--inverse-glow-primary);
+  --color-inverse-glow-success: var(--inverse-glow-success);
+  --color-overlay: var(--overlay);
 
   --font-sans: "Vazirmatn", "Segoe UI", Tahoma, system-ui, sans-serif;
 
@@ -40,35 +59,75 @@
   --shadow-pop: 0 18px 50px -16px rgb(15 23 42 / 0.35);
 }
 
-:root {
+/* Dark is the default theme, even before the pre-paint script runs. */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #070d1a;
+  --surface: #0e1729;
+  --surface-2: #172138;
+  --surface-3: #1f2b46;
+
+  --text: #e9eefb;
+  --text-soft: #cbd5e1;
+  --text-muted: #a8b6cb;
+
+  --border: #23304a;
+  --border-strong: #35435f;
+
+  --primary: #818cf8;
+  --primary-strong: #a5b4fc;
+  --primary-soft: #1e1b4b;
+  --primary-ink: #c7d2fe;
+  --on-primary: #0b1020;
+
+  --success: #34d399;
+  --success-soft: #052e2b;
+  --success-ink: #6ee7b7;
+  --on-success: #052e16;
+
+  --warning: #fbbf24;
+  --warning-soft: #2a2109;
+  --warning-ink: #fcd34d;
+  --on-warning: #0b1020;
+
+  --danger: #fb7185;
+  --danger-soft: #2b0d17;
+  --danger-ink: #fda4af;
+  --on-danger: #2b0d17;
+}
+
+[data-theme="light"] {
   color-scheme: light;
 
-  --canvas: #f4f6fb;
+  --bg: #f4f6fb;
   --surface: #ffffff;
   --surface-2: #eef1f8;
   --surface-3: #e3e8f3;
 
-  --ink: #0f172a;
-  --ink-soft: #334155;
-  --muted: #5b6b84;
+  --text: #0f172a;
+  --text-soft: #334155;
+  --text-muted: #506079;
 
-  --line: #e2e8f0;
-  --line-strong: #c8d2e2;
+  --border: #e2e8f0;
+  --border-strong: #c8d2e2;
 
-  --brand: #4f46e5;
-  --brand-strong: #4338ca;
-  --brand-soft: #eef2ff;
-  --brand-ink: #3730a3;
-  --on-brand: #ffffff;
+  --primary: #4f46e5;
+  --primary-strong: #4338ca;
+  --primary-soft: #eef2ff;
+  --primary-ink: #3730a3;
+  --on-primary: #ffffff;
 
-  --accent: #10b981;
-  --accent-soft: #ecfdf5;
-  --accent-ink: #047857;
-  --on-accent: #052e16;
+  --success: #0f9f6e;
+  --success-soft: #ecfdf5;
+  --success-ink: #047857;
+  --on-success: #04150d;
 
-  --warn: #f59e0b;
-  --warn-soft: #fffbeb;
-  --warn-ink: #b45309;
+  --warning: #d97706;
+  --warning-soft: #fffbeb;
+  --warning-ink: #92400e;
+  --on-warning: #2a1400;
 
   --danger: #e11d48;
   --danger-soft: #fff1f2;
@@ -76,40 +135,129 @@
   --on-danger: #ffffff;
 }
 
-.dark {
+[data-theme="forest"] {
   color-scheme: dark;
 
-  --canvas: #070d1a;
-  --surface: #0e1729;
-  --surface-2: #172138;
-  --surface-3: #1f2b46;
+  --bg: #07140f;
+  --surface: #0c1f18;
+  --surface-2: #123027;
+  --surface-3: #183c31;
 
-  --ink: #e9eefb;
-  --ink-soft: #cbd5e1;
-  --muted: #93a2b8;
+  --text: #e8f5ef;
+  --text-soft: #c6e2d5;
+  --text-muted: #a6cbb9;
 
-  --line: #23304a;
-  --line-strong: #35435f;
+  --border: #1d4638;
+  --border-strong: #2d5e4c;
 
-  --brand: #818cf8;
-  --brand-strong: #a5b4fc;
-  --brand-soft: #1e1b4b;
-  --brand-ink: #c7d2fe;
-  --on-brand: #0b1020;
+  --primary: #4ade80;
+  --primary-strong: #86efac;
+  --primary-soft: #0d3325;
+  --primary-ink: #bbf7d0;
+  --on-primary: #04150d;
 
-  --accent: #34d399;
-  --accent-soft: #052e2b;
-  --accent-ink: #6ee7b7;
-  --on-accent: #052e16;
+  --success: #2dd4bf;
+  --success-soft: #042f2e;
+  --success-ink: #99f6e4;
+  --on-success: #04211d;
 
-  --warn: #fbbf24;
-  --warn-soft: #2a2109;
-  --warn-ink: #fcd34d;
+  --warning: #fbbf24;
+  --warning-soft: #2a2109;
+  --warning-ink: #fcd34d;
+  --on-warning: #0b1020;
 
   --danger: #fb7185;
   --danger-soft: #2b0d17;
   --danger-ink: #fda4af;
   --on-danger: #2b0d17;
+}
+
+[data-theme="violet"] {
+  color-scheme: dark;
+
+  --bg: #0d0819;
+  --surface: #171028;
+  --surface-2: #211638;
+  --surface-3: #2c1e49;
+
+  --text: #f1e9ff;
+  --text-soft: #d8c8f5;
+  --text-muted: #bfaee0;
+
+  --border: #362a52;
+  --border-strong: #4c3d6e;
+
+  --primary: #c084fc;
+  --primary-strong: #d8b4fe;
+  --primary-soft: #2a1745;
+  --primary-ink: #e9d5ff;
+  --on-primary: #1a0b2e;
+
+  --success: #34d399;
+  --success-soft: #052e2b;
+  --success-ink: #6ee7b7;
+  --on-success: #052e16;
+
+  --warning: #fbbf24;
+  --warning-soft: #2a2109;
+  --warning-ink: #fcd34d;
+  --on-warning: #0b1020;
+
+  --danger: #fb7185;
+  --danger-soft: #2b0d17;
+  --danger-ink: #fda4af;
+  --on-danger: #2b0d17;
+}
+
+/*
+ * Deliberately dark "branded" surfaces (marketing hero, course header, share
+ * card). They keep the same look in every theme, so only the text/border
+ * variants are exposed as tokens.
+ */
+:root {
+  --inverse-bg: #0b1020;
+  --inverse-surface: rgb(255 255 255 / 0.06);
+  --inverse-surface-strong: rgb(255 255 255 / 0.1);
+  --inverse-border: rgb(255 255 255 / 0.12);
+  --inverse-text: #e9eefb;
+  --inverse-text-soft: #cbd5e1;
+  --inverse-muted: #a7b4c9;
+  --inverse-brand: #a5b4fc;
+  --inverse-brand-strong: #c7d2fe;
+  --inverse-success: #6ee7b7;
+  --inverse-success-soft: rgb(52 211 153 / 0.2);
+  --inverse-highlight: rgb(255 255 255 / 0.28);
+  --inverse-glow-primary: rgb(99 102 241 / 0.4);
+  --inverse-glow-success: rgb(52 211 153 / 0.2);
+  --overlay: rgb(2 6 23 / 0.55);
+}
+
+/*
+ * Backwards-compatible aliases for the pre-`data-theme` token names. They
+ * resolve through the canonical variables, so raw CSS such as
+ * `background: var(--canvas)` follows every palette without touching
+ * component markup.
+ */
+:root {
+  --canvas: var(--bg);
+  --ink: var(--text);
+  --ink-soft: var(--text-soft);
+  --muted: var(--text-muted);
+  --line: var(--border);
+  --line-strong: var(--border-strong);
+  --brand: var(--primary);
+  --brand-strong: var(--primary-strong);
+  --brand-soft: var(--primary-soft);
+  --brand-ink: var(--primary-ink);
+  --on-brand: var(--on-primary);
+  --accent: var(--success);
+  --accent-soft: var(--success-soft);
+  --accent-ink: var(--success-ink);
+  --on-accent: var(--on-success);
+  --warn: var(--warning);
+  --warn-soft: var(--warning-soft);
+  --warn-ink: var(--warning-ink);
+  --on-warn: var(--on-warning);
 }
 
 html {
@@ -119,17 +267,17 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--canvas);
-  color: var(--ink);
+  background: var(--bg);
+  color: var(--text);
   font-family: var(--font-sans), sans-serif;
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--brand) 25%, transparent);
+  background: color-mix(in srgb, var(--primary) 25%, transparent);
 }
 
 :focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
@@ -514,3 +662,279 @@ body {
 .lesson-content th {
   background: var(--surface-2);
 }
+
+/* ---------------------------------------------------------------------------
+ * Corner pixel pet (S5)
+ *
+ * A small decorative panel fixed to the lower-left of learner pages. The
+ * palette follows the learner's local day part (day/evening/night); the pet,
+ * hearts and grass stay the same. `--app-rail` lets a future sidebar push the
+ * panel away from the viewport edge without hardcoded offsets.
+ * ------------------------------------------------------------------------- */
+:root {
+  --app-rail: 0px;
+}
+
+.corner-pet-anchor {
+  position: fixed;
+  z-index: 30;
+  left: calc(var(--app-rail, 0px) + 0.75rem);
+  bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+@keyframes pet-bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.corner-pet-bubble {
+  animation: pet-bubble-in 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .corner-pet-bubble {
+    animation: none;
+  }
+}
+
+@media (min-width: 640px) {
+  .corner-pet-anchor {
+    left: calc(var(--app-rail, 0px) + 1rem);
+    bottom: 1rem;
+  }
+}
+
+.pixel-panel {
+  --px-sky: #263c3f;
+  --px-far: #2f4b47;
+  --px-mid: #1d3432;
+  --px-ground: #14241e;
+  --px-grass: #3d7a50;
+  --px-grass-dark: #22513a;
+  --px-star: #e8fff3;
+  --px-sun: #ffe08a;
+  --px-ray: #9ef0b6;
+  --px-firefly: #fde68a;
+  background-color: var(--px-sky);
+  image-rendering: pixelated;
+  transition: background-color 700ms ease;
+}
+
+.pixel-panel[data-scene="evening"] {
+  --px-sky: #2f2537;
+  --px-far: #3b3048;
+  --px-mid: #251e32;
+  --px-ground: #191322;
+  --px-grass: #55603f;
+  --px-grass-dark: #343b27;
+  --px-star: #ffe9c7;
+  --px-sun: #ffb86b;
+  --px-ray: #f0b27a;
+  --px-firefly: #fcd34d;
+}
+
+.pixel-panel[data-scene="night"] {
+  --px-sky: #0b1424;
+  --px-far: #152338;
+  --px-mid: #0a1526;
+  --px-ground: #080f1c;
+  --px-grass: #1f4a3a;
+  --px-grass-dark: #123026;
+  --px-star: #d9ffe8;
+  --px-sun: #ffffff;
+  --px-ray: #7dd3fc;
+  --px-firefly: #fde68a;
+}
+
+.pixel-stars,
+.pixel-fireflies,
+.pixel-rays,
+.pixel-sun {
+  transition: opacity 700ms ease;
+}
+
+.pixel-stars {
+  opacity: 0;
+}
+
+.pixel-panel[data-scene="evening"] .pixel-stars {
+  opacity: 0.4;
+}
+
+.pixel-panel[data-scene="night"] .pixel-stars {
+  opacity: 1;
+}
+
+.pixel-fireflies {
+  opacity: 0;
+}
+
+.pixel-panel[data-scene="night"] .pixel-fireflies {
+  opacity: 1;
+}
+
+.pixel-sun {
+  opacity: 0.85;
+}
+
+.pixel-panel[data-scene="evening"] .pixel-sun {
+  opacity: 0.5;
+}
+
+.pixel-panel[data-scene="night"] .pixel-sun {
+  opacity: 0;
+}
+
+.pixel-rays {
+  opacity: 0.12;
+}
+
+.pixel-panel[data-scene="evening"] .pixel-rays {
+  opacity: 0.16;
+}
+
+.pixel-panel[data-scene="night"] .pixel-rays {
+  opacity: 0;
+}
+
+@keyframes pixel-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes pixel-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  35% {
+    transform: translateY(-6px);
+  }
+  60% {
+    transform: translateY(0);
+  }
+  80% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes pixel-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-2px);
+  }
+  75% {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes pixel-zzz {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  35%,
+  65% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes pixel-twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pixel-pet-idle {
+    animation: pixel-bob 3.2s ease-in-out infinite;
+    transform-origin: center bottom;
+  }
+
+  .pixel-pet-happy {
+    animation: pixel-hop 0.75s ease-in-out 2;
+    transform-origin: center bottom;
+  }
+
+  .pixel-pet-fail {
+    animation: pixel-shake 0.5s ease-in-out 3;
+  }
+
+  .pixel-pet-sleep {
+    animation: pixel-bob 5.2s ease-in-out infinite;
+    transform-origin: center bottom;
+  }
+
+  .pixel-zzz {
+    animation: pixel-zzz 2.8s ease-in-out infinite;
+  }
+
+  .pixel-star {
+    animation: pixel-twinkle 2.6s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pixel-panel,
+  .pixel-stars,
+  .pixel-fireflies,
+  .pixel-rays,
+  .pixel-sun {
+    transition: none;
+  }
+}
+
+/* Pixel profile avatars: a short blink every few seconds. The keyframes hold
+   their value between steps so the eyes close and reopen without tweening. */
+@keyframes avatar-blink {
+  0%,
+  91%,
+  100% {
+    transform: scaleY(1);
+  }
+  93%,
+  96% {
+    transform: scaleY(0.12);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .avatar-blink {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: avatar-blink 5.6s linear infinite;
+  }
+}
+
+/* Mobile navigation drawer: the panel is on the inline-start (right) edge in
+   RTL, so it enters from the right. The `motion-safe` utility drops it when
+   the user prefers reduced motion. */
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+

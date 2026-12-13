@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { CheckIcon } from "@/components/icons";
+import { XpAmount } from "@/components/xp-amount";
 
 export type ReviewQuestion = {
   id: string;
@@ -192,11 +193,16 @@ export function ReviewRunner({
                 <strong className="text-ink">{result.maxScore}</strong> درست
               </p>
               <p className="mt-1 text-sm text-ink-soft">
-                {result.xpAwarded > 0
-                  ? `+${result.xpAwarded} XP گرفتی (مجموع: ${result.xp.total} XP)`
-                  : result.xp.capped
-                    ? "به سقف XP روزانه رسیدی؛ پاداش این مرور ذخیره نشد."
-                    : "این سؤال‌ها قبلاً XP مرور گرفته‌اند؛ تمرین خوبی بود و XP تازه‌ای ندارد."}
+                {result.xpAwarded > 0 ? (
+                  <>
+                    <XpAmount amount={result.xpAwarded} signed /> گرفتی (مجموع:{" "}
+                    <XpAmount amount={result.xp.total} />)
+                  </>
+                ) : result.xp.capped ? (
+                  "به سقف XP روزانه رسیدی؛ پاداش این مرور ذخیره نشد."
+                ) : (
+                  "این سؤال‌ها قبلاً XP مرور گرفته‌اند؛ تمرین خوبی بود و XP تازه‌ای ندارد."
+                )}
               </p>
             </div>
             <div className="text-end">

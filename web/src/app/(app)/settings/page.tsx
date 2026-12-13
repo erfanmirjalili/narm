@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/server/auth/guards";
 import { AVATARS, TIME_ZONE_OPTIONS, isSupportedTimeZone } from "@/domain/settings/options";
+import { AvatarArt } from "@/components/avatar-art";
 import { APP_TIME_ZONE } from "@/domain/local-day";
 import { getUserSettings } from "@/server/services/settings";
 import { updateSettingsAction } from "@/server/actions/settings";
@@ -104,7 +105,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
 
           <fieldset>
             <legend className="mb-2 text-sm font-medium text-ink">آواتار</legend>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            <div className="grid max-w-sm grid-cols-2 gap-3">
               {AVATARS.map((avatar) => (
                 <label key={avatar.key} className="cursor-pointer">
                   <input
@@ -114,9 +115,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                     defaultChecked={settings.avatar === avatar.key}
                     className="peer sr-only"
                   />
-                  <span className="flex flex-col items-center gap-1 rounded-xl border border-line bg-surface px-2 py-3 text-xs text-muted transition peer-checked:border-brand peer-checked:bg-brand-soft peer-checked:text-brand-ink peer-focus-visible:ring-2 peer-focus-visible:ring-brand/40">
-                    <span className="text-2xl" aria-hidden="true">
-                      {avatar.glyph}
+                  <span className="flex flex-col items-center gap-2 rounded-xl border border-line bg-surface px-2 py-4 text-xs text-muted transition peer-checked:border-brand peer-checked:bg-brand-soft peer-checked:text-brand-ink peer-focus-visible:ring-2 peer-focus-visible:ring-brand/40">
+                    <span className="grid size-16 place-items-center overflow-hidden rounded-2xl bg-gradient-to-br from-brand via-brand-strong to-brand-ink">
+                      <AvatarArt avatar={avatar.key} className="size-14" />
                     </span>
                     {avatar.label}
                   </span>

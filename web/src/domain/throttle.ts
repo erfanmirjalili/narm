@@ -6,6 +6,8 @@
  * documented in the README (and out of scope for this course).
  */
 
+import { enforceEntryCap } from "./expiring-store";
+
 export const LOGIN_MAX_ATTEMPTS = 5;
 export const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
@@ -44,6 +46,8 @@ export function recordFailure(
   key: string,
   now: number = Date.now(),
 ): void {
+  enforceEntryCap(store, now);
+
   const entry = store.get(key);
 
   if (!entry || now >= entry.resetAt) {

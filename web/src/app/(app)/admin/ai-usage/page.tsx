@@ -199,7 +199,7 @@ export default async function AiUsagePage({ searchParams }: AiUsagePageProps) {
           <div className="flex flex-wrap items-center gap-3 md:col-span-2">
             <button
               type="submit"
-              className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90"
+              className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-on-brand transition hover:opacity-90"
             >
               ذخیرهٔ تنظیمات
             </button>
@@ -348,7 +348,7 @@ export default async function AiUsagePage({ searchParams }: AiUsagePageProps) {
                       />
                       <button
                         type="submit"
-                        className="rounded-xl bg-danger-soft px-4 py-2 text-xs font-semibold text-danger-ink transition hover:bg-danger hover:text-white"
+                        className="rounded-xl bg-danger-soft px-4 py-2 text-xs font-semibold text-danger-ink transition hover:bg-danger hover:text-on-danger"
                       >
                         محدودکردن AI
                       </button>

@@ -39,6 +39,7 @@ test.describe("achievements", () => {
     // Complete the first lesson to make a badge eligible.
     await page.goto("/courses");
     await page.getByRole("link", { name: /مبانی طراحی سیستم/ }).click();
+    await expect(page.getByRole("heading", { name: "مبانی طراحی سیستم" })).toBeVisible();
     await page.getByRole("link", { name: /مقیاس‌پذیری/ }).first().click();
     await expect(page.getByRole("heading", { name: "مقیاس‌پذیری (Scalability)" })).toBeVisible();
 
@@ -50,6 +51,9 @@ test.describe("achievements", () => {
     }
     await page.getByRole("button", { name: "ارسال پاسخ‌ها" }).click();
     await expect(page.getByText(/نمرهٔ تو:/)).toBeVisible();
+    // The result card is the feedback loop: the new badge is announced right
+    // where the learner finished, not only later in the library.
+    await expect(page.getByTestId("quiz-new-badges")).toContainText("اولین قدم");
 
     // Reach the library through the account menu entry.
     await page.getByRole("button", { name: "منوی حساب کاربری" }).click();

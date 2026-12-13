@@ -35,7 +35,7 @@ erDiagram
     int longestStreak
     datetime lastActiveDay "nullable, @db.Date"
     string timeZone "IANA, default Asia/Tehran"
-    string avatar "allow-list key, default owl"
+    string avatar "allow-list key, default boy"
     datetime createdAt
     datetime updatedAt
   }
