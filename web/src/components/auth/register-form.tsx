@@ -7,7 +7,7 @@ import { registerAction, type AuthFormState } from "@/server/actions/auth";
 const initialState: AuthFormState = {};
 
 const inputClass =
-  "mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none transition placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:bg-surface-2 disabled:text-muted";
+  "mt-1.5 w-full rounded-2xl border border-line bg-surface-2/50 px-4 py-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-4 focus:ring-brand/15 disabled:bg-surface-2 disabled:text-muted";
 
 export function RegisterForm({ next }: { next: string }) {
   const [state, formAction, isPending] = useActionState(registerAction, initialState);
@@ -15,7 +15,7 @@ export function RegisterForm({ next }: { next: string }) {
   return (
     <form action={formAction} className="space-y-4" noValidate>
       {state.error ? (
-        <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger-ink">
+        <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger-ink ring-1 ring-inset ring-danger/25">
           {state.error}
         </p>
       ) : null}
@@ -23,7 +23,7 @@ export function RegisterForm({ next }: { next: string }) {
       <input type="hidden" name="next" value={next} />
 
       <div>
-        <label htmlFor="name" className="text-sm font-medium text-ink-soft">
+        <label htmlFor="name" className="text-xs font-bold text-ink-soft">
           نام نمایشی
         </label>
         <input
@@ -41,7 +41,7 @@ export function RegisterForm({ next }: { next: string }) {
       </div>
 
       <div>
-        <label htmlFor="email" className="text-sm font-medium text-ink-soft">
+        <label htmlFor="email" className="text-xs font-bold text-ink-soft">
           ایمیل
         </label>
         <input
@@ -58,7 +58,7 @@ export function RegisterForm({ next }: { next: string }) {
       </div>
 
       <div>
-        <label htmlFor="password" className="text-sm font-medium text-ink-soft">
+        <label htmlFor="password" className="text-xs font-bold text-ink-soft">
           رمز عبور
         </label>
         <input
@@ -76,7 +76,7 @@ export function RegisterForm({ next }: { next: string }) {
       </div>
 
       <div>
-        <label htmlFor="confirmPassword" className="text-sm font-medium text-ink-soft">
+        <label htmlFor="confirmPassword" className="text-xs font-bold text-ink-soft">
           تکرار رمز عبور
         </label>
         <input
@@ -95,7 +95,7 @@ export function RegisterForm({ next }: { next: string }) {
       <button
         type="submit"
         disabled={isPending}
-        className="w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-on-brand shadow-sm transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
+        className="w-full rounded-2xl bg-brand px-4 py-3 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
       >
         {isPending ? "در حال ساخت حساب…" : "ساخت حساب"}
       </button>

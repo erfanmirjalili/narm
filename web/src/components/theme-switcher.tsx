@@ -133,7 +133,11 @@ export function ThemeSwitcher({ className = "" }: { className?: string }) {
         aria-haspopup="true"
         aria-expanded={open}
         title="انتخاب تم"
-        className="flex size-9 items-center justify-center rounded-full border border-line bg-surface text-ink-soft transition hover:border-line-strong hover:bg-surface-2 hover:text-ink"
+        className={`flex size-9 items-center justify-center rounded-full border bg-surface transition ${
+          open
+            ? "border-brand/50 text-brand-ink ring-2 ring-brand/20"
+            : "border-line text-ink-soft hover:border-line-strong hover:bg-surface-2 hover:text-ink"
+        }`}
       >
         <PaletteIcon className="size-4" />
       </button>
@@ -142,9 +146,11 @@ export function ThemeSwitcher({ className = "" }: { className?: string }) {
         <div
           role="group"
           aria-label="انتخاب تم"
-          className="absolute end-0 top-full z-40 mt-2 w-60 overflow-hidden rounded-2xl border border-line bg-surface p-1.5 shadow-pop"
+          className="absolute end-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-3xl border border-line bg-surface p-2 shadow-pop"
         >
-          <p className="px-3 pb-1 pt-2 text-xs font-semibold text-muted">ظاهر نارم</p>
+          <p className="px-3 pb-1.5 pt-2 text-[11px] font-bold tracking-widest text-muted">
+            ظاهر نارم
+          </p>
           {THEME_OPTIONS.map((option) => {
             const selected = preference === option.value;
 
@@ -154,15 +160,17 @@ export function ThemeSwitcher({ className = "" }: { className?: string }) {
                 type="button"
                 onClick={() => choose(option.value)}
                 aria-pressed={selected}
-                className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-sm transition ${
+                className={`flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 py-2 text-sm transition ${
                   selected
-                    ? "bg-brand-soft font-semibold text-brand-ink"
+                    ? "bg-brand-soft font-bold text-brand-ink"
                     : "text-ink-soft hover:bg-surface-2 hover:text-ink"
                 }`}
               >
                 <span
                   aria-hidden="true"
-                  className="size-5 shrink-0 rounded-full border border-line-strong shadow-sm ring-1 ring-black/10"
+                  className={`size-6 shrink-0 rounded-full border shadow-sm ring-2 ${
+                    selected ? "border-surface ring-brand/50" : "border-line-strong ring-transparent"
+                  }`}
                   style={{ backgroundImage: option.swatch }}
                 />
                 <span className="flex-1 text-start">{option.label}</span>

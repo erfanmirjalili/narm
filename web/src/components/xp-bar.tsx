@@ -23,16 +23,20 @@ export function XpBar({ xp, level, size = "compact", inverse = false }: XpBarPro
     <div className={size === "compact" ? "w-48" : "w-full"}>
       <div className="flex items-center justify-between gap-2">
         <span
-          className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-bold ${
+          className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${
             inverse
               ? "bg-inverse-surface-strong text-inverse-text ring-1 ring-inset ring-inverse-border"
-              : "bg-brand-soft text-brand-ink"
+              : "bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand/20"
           }`}
         >
+          <span
+            aria-hidden="true"
+            className={`size-1.5 rounded-full ${inverse ? "bg-inverse-success" : "bg-brand"}`}
+          />
           سطح {level}
         </span>
         <span
-          className={`shrink-0 whitespace-nowrap text-xs font-bold tabular-nums ${
+          className={`shrink-0 whitespace-nowrap text-xs font-black tabular-nums ${
             inverse ? "text-inverse-text" : "text-ink"
           }`}
         >

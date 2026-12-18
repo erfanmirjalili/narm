@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { TargetIcon } from "@/components/icons";
+import { PageHeader } from "@/components/ui";
 import { requireUser } from "@/server/auth/guards";
 import { getPlacementView } from "@/server/db/placement";
 import {
@@ -29,23 +31,22 @@ export default async function PlacementPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-2">
-        <p className="text-xs font-semibold tracking-widest text-brand">تعیین سطح</p>
-        <h1 className="text-2xl font-bold text-ink sm:text-3xl">
-          نقطهٔ شروع مناسب را پیدا کن
-        </h1>
-        <p className="max-w-2xl text-sm leading-7 text-muted">
-          این آزمون اختیاری است. هر وقت بخواهی می‌توانی رد کنی، نیمه‌کاره رها کنی و بعداً
-          ادامه بدهی. پیشنهاد نهایی هیچ درسی را قفل نمی‌کند.
-        </p>
-        <Link
-          href="/dashboard"
-          className="inline-block text-sm font-medium text-brand-ink transition hover:text-brand"
-        >
-          بازگشت به پیشرفت من ←
-        </Link>
-      </header>
+    <div className="space-y-7">
+      <PageHeader
+        eyebrow="تعیین سطح"
+        icon={TargetIcon}
+        title="نقطهٔ شروع مناسب را پیدا کن"
+        description="این آزمون اختیاری است. هر وقت بخواهی می‌توانی رد کنی، نیمه‌کاره رها کنی و بعداً ادامه بدهی. پیشنهاد نهایی هیچ درسی را قفل نمی‌کند."
+        actions={
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center gap-1.5 rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm font-bold text-ink-soft shadow-sm transition hover:border-brand/40 hover:bg-brand-soft hover:text-brand-ink"
+          >
+            بازگشت به پیشرفت من
+            <span aria-hidden="true">←</span>
+          </Link>
+        }
+      />
 
       <PlacementRunner initial={initial} />
     </div>

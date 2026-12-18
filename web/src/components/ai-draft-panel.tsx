@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { CheckIcon, SparklesIcon } from "@/components/icons";
 import type { AiDraftQuestion } from "@/domain/authoring/validation";
 
 /**
@@ -63,53 +64,73 @@ export function AiDraftPanel({ lessonId }: { lessonId: string }) {
   }
 
   return (
-    <div className="mt-4 rounded-xl border border-dashed border-brand/40 bg-brand-soft/40 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="text-sm font-semibold text-ink">پیش‌نویس سؤال با AI</p>
-          <p className="mt-1 text-[11px] text-muted">
-            پیشنهاد است؛ تا وقتی خودت ذخیره نکنی چیزی نوشته نمی‌شود و دوره منتشر
-            نمی‌شود.
-          </p>
+    <div className="relative mt-4 overflow-hidden rounded-2xl border border-dashed border-brand/40 bg-gradient-to-bl from-brand-soft/60 via-surface-2/40 to-surface-2/40 p-4">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -end-10 -top-12 size-32 rounded-full bg-brand/10 blur-2xl"
+      />
+      <div className="relative flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand/25">
+            <SparklesIcon className="size-4" />
+          </span>
+          <div>
+            <p className="text-sm font-black text-ink">پیش‌نویس سؤال با AI</p>
+            <p className="mt-1 text-[11px] leading-5 text-muted">
+              پیشنهاد است؛ تا وقتی خودت ذخیره نکنی چیزی نوشته نمی‌شود و دوره
+              منتشر نمی‌شود.
+            </p>
+          </div>
         </div>
         <button
           type="button"
           data-testid={`ai-draft-generate-${lessonId}`}
           onClick={() => void generate()}
           disabled={pending !== null}
-          className="rounded-xl border border-brand/40 bg-surface px-3 py-2 text-xs font-semibold text-brand-ink transition hover:bg-brand hover:text-on-brand disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-brand/40 bg-surface px-3.5 py-2 text-xs font-bold text-brand-ink shadow-sm transition hover:bg-brand hover:text-on-brand disabled:cursor-not-allowed disabled:opacity-60"
         >
+          <SparklesIcon className="size-3.5" />
           {pending === "generate" ? "در حال ساخت…" : "ساخت پیش‌نویس"}
         </button>
       </div>
 
       {error ? (
-        <p role="alert" className="mt-3 text-xs text-danger-ink">
+        <p
+          role="alert"
+          className="relative mt-3 rounded-xl border border-danger/25 bg-danger-soft px-3 py-2 text-xs font-medium text-danger-ink"
+        >
           {error}
         </p>
       ) : null}
 
       {saved !== null ? (
-        <p className="mt-3 text-xs font-semibold text-accent-ink">
-          {saved} سؤال به‌عنوان پیش‌نویس ذخیره شد؛ برای انتشار باید به بازبینی برود.
+        <p
+          role="status"
+          className="relative mt-3 rounded-xl border border-accent/25 bg-accent-soft px-3 py-2 text-xs font-semibold text-accent-ink"
+        >
+          {saved} سؤال به‌عنوان پیش‌نویس ذخیره شد؛ برای انتشار باید به بازبینی
+          برود.
         </p>
       ) : null}
 
       {proposal ? (
-        <div data-testid={`ai-draft-output-${lessonId}`} className="mt-4 space-y-3">
+        <div
+          data-testid={`ai-draft-output-${lessonId}`}
+          className="relative mt-4 space-y-3"
+        >
           {proposal.map((question, index) => (
             <div
               key={`${question.prompt}-${index}`}
-              className="rounded-xl border border-line bg-surface p-3"
+              className="rounded-2xl border border-line bg-surface p-3.5 shadow-sm"
             >
-              <p className="text-sm font-semibold text-ink">
+              <p className="text-sm font-bold leading-6 text-ink">
                 {index + 1}. {question.prompt}
               </p>
-              <ul className="mt-2 space-y-1 text-xs text-ink-soft">
+              <ul className="mt-2 space-y-1 text-xs leading-6 text-ink-soft">
                 {question.options.map((option) => (
                   <li
                     key={option.text}
-                    className={option.isCorrect ? "font-semibold text-accent-ink" : ""}
+                    className={option.isCorrect ? "font-bold text-accent-ink" : ""}
                   >
                     {option.isCorrect ? "✓ " : "• "}
                     {option.text}
@@ -123,8 +144,9 @@ export function AiDraftPanel({ lessonId }: { lessonId: string }) {
             data-testid={`ai-draft-save-${lessonId}`}
             onClick={() => void save()}
             disabled={pending !== null}
-            className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-on-brand transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-xs font-black text-on-brand shadow-sm transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
           >
+            <CheckIcon className="size-3.5" />
             {pending === "save" ? "در حال ذخیره…" : "ذخیرهٔ پیش‌نویس"}
           </button>
         </div>

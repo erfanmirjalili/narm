@@ -9,14 +9,14 @@ type ProgressBarProps = {
 
 const trackSizes = {
   sm: "h-1.5",
-  md: "h-2",
-  lg: "h-2.5",
+  md: "h-2.5",
+  lg: "h-3",
 } as const;
 
 const fills = {
-  brand: "bg-gradient-to-r from-brand via-brand-strong to-brand-ink",
-  accent: "bg-gradient-to-r from-accent to-accent-ink",
-  inverse: "bg-gradient-to-r from-brand via-brand-strong to-brand-ink",
+  brand: "bg-gradient-to-l from-brand via-brand-strong to-accent",
+  accent: "bg-gradient-to-l from-accent via-accent to-accent-ink",
+  inverse: "bg-gradient-to-l from-inverse-brand-strong via-inverse-brand to-inverse-success",
 } as const;
 
 export function ProgressBar({
@@ -31,7 +31,9 @@ export function ProgressBar({
   return (
     <div
       className={`w-full overflow-hidden rounded-full ${
-        tone === "inverse" ? "bg-inverse-surface-strong" : "bg-surface-3"
+        tone === "inverse"
+          ? "bg-inverse-surface-strong"
+          : "bg-surface-3 shadow-[inset_0_1px_2px_rgb(2_6_23/0.18)]"
       } ${trackSizes[size]} ${className}`}
       role="progressbar"
       aria-label={label}

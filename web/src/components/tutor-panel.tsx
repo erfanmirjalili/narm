@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SparklesIcon } from "@/components/icons";
 import {
   TUTOR_MODES,
   TUTOR_MODE_LABELS,
@@ -66,9 +67,12 @@ export function TutorPanel({
   }
 
   return (
-    <div className="mt-3 border-t border-line/70 pt-3">
+    <div className="mt-4 border-t border-line/70 pt-4">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[11px] font-semibold text-muted">از Tutor بپرس:</span>
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-ink-soft">
+          <SparklesIcon className="size-3.5 text-brand" />
+          از Tutor بپرس:
+        </span>
         {TUTOR_MODES.map((mode) => (
           <button
             key={mode}
@@ -76,7 +80,7 @@ export function TutorPanel({
             data-testid={`tutor-${mode}-${questionId}`}
             onClick={() => void ask(mode)}
             disabled={pendingMode !== null}
-            className="rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-medium text-ink-soft transition hover:border-brand/50 hover:bg-brand-soft hover:text-brand-ink disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-bold text-ink-soft shadow-sm transition hover:-translate-y-0.5 hover:border-brand/50 hover:bg-brand-soft hover:text-brand-ink disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
           >
             {pendingMode === mode ? "در حال پاسخ…" : TUTOR_MODE_LABELS[mode]}
           </button>
@@ -84,7 +88,7 @@ export function TutorPanel({
       </div>
 
       {error ? (
-        <p role="alert" className="mt-2 text-xs text-danger-ink">
+        <p role="alert" className="mt-2 text-xs font-medium text-danger-ink">
           {error}
         </p>
       ) : null}
@@ -95,19 +99,23 @@ export function TutorPanel({
           data-testid={`tutor-output-${questionId}`}
           data-mode={answer.output.mode}
           data-fallback={answer.fallback ? "true" : "false"}
-          className="mt-3 space-y-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm"
+          className="relative mt-3 space-y-2.5 overflow-hidden rounded-2xl border border-brand/25 bg-brand-soft/50 px-4 py-3.5 text-sm"
         >
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-0 start-0 w-1 bg-gradient-to-b from-brand to-accent"
+          />
           <p className="leading-7 text-ink-soft">{answer.output.explanation}</p>
-          <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs leading-6 text-ink-soft">
-            <span className="font-semibold text-ink">مثال: </span>
+          <p className="rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs leading-6 text-ink-soft">
+            <span className="font-bold text-brand-ink">مثال: </span>
             {answer.output.example}
           </p>
           <p className="text-xs leading-6 text-muted">
-            <span className="font-semibold text-ink-soft">قدم بعدی: </span>
+            <span className="font-bold text-ink-soft">قدم بعدی: </span>
             {answer.output.nextStep}
           </p>
           {answer.fallback ? (
-            <p className="text-[11px] text-warn-ink">
+            <p className="rounded-lg bg-warn-soft px-2.5 py-1.5 text-[11px] text-warn-ink">
               پاسخ مدل در دسترس نبود؛ این توضیح امن از محتوای درس ساخته شد.
             </p>
           ) : null}

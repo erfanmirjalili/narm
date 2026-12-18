@@ -10,15 +10,23 @@ import {
   completionPercent,
   type CourseHealthLevel,
 } from "@/domain/authoring/course-health";
+import {
+  BoltIcon,
+  ChartIcon,
+  ClockIcon,
+  TargetIcon,
+  UsersIcon,
+} from "@/components/icons";
+import { PageHeader, SectionHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "سلامت دوره" };
 
 type HealthPageProps = { params: Promise<{ slug: string }> };
 
 const HEALTH_TONES: Record<CourseHealthLevel, string> = {
-  good: "bg-accent-soft text-accent-ink",
-  medium: "bg-brand-soft text-brand-ink",
-  attention: "bg-warn-soft text-warn-ink",
+  good: "bg-accent-soft text-accent-ink ring-accent/30",
+  medium: "bg-brand-soft text-brand-ink ring-brand/30",
+  attention: "bg-warn-soft text-warn-ink ring-warn/30",
 };
 
 function fa(value: number): string {
@@ -69,41 +77,39 @@ export default async function CourseHealthPage({ params }: HealthPageProps) {
 
   return (
     <div className="space-y-8">
-      <nav aria-label="مسیر صفحه" className="text-sm text-muted">
+      <nav
+        aria-label="مسیر صفحه"
+        className="flex flex-wrap items-center gap-2 text-xs text-muted"
+      >
         <Link href="/teacher/courses" className="transition hover:text-brand-ink">
           دوره‌های من
         </Link>
-        <span className="mx-2 text-line-strong">/</span>
+        <span className="text-line-strong">/</span>
         <Link
           href={`/teacher/courses/${view.course.slug}/edit`}
           className="transition hover:text-brand-ink"
         >
           {view.course.title}
         </Link>
-        <span className="mx-2 text-line-strong">/</span>
+        <span className="text-line-strong">/</span>
         <span className="text-ink-soft">سلامت دوره</span>
       </nav>
 
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold tracking-widest text-brand">
-            پنل معلم
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-ink">
-            سلامت دورهٔ {view.course.title}
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-7 text-muted">
-            این صفحه فقط دادهٔ موجود را می‌خواند و هیچ نمره، XP یا پیشرفتی را
-            تغییر نمی‌دهد. همهٔ اعداد به همین دوره محدودند.
-          </p>
-        </div>
-        <Link
-          href={`/teacher/courses/${view.course.slug}/edit`}
-          className="rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-soft transition hover:border-line-strong hover:text-ink"
-        >
-          ویرایش دوره
-        </Link>
-      </header>
+      <PageHeader
+        eyebrow="پنل معلم · گزارش"
+        icon={ChartIcon}
+        title={`سلامت دورهٔ ${view.course.title}`}
+        description="این صفحه فقط دادهٔ موجود را می‌خواند و هیچ نمره، XP یا پیشرفتی را تغییر نمی‌دهد. همهٔ اعداد به همین دوره محدودند."
+        actions={
+          <Link
+            href={`/teacher/courses/${view.course.slug}/edit`}
+            className="inline-flex items-center gap-1.5 rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm font-bold text-ink-soft shadow-sm transition hover:border-brand/40 hover:bg-brand-soft hover:text-brand-ink"
+          >
+            <span aria-hidden="true">✎</span>
+            ویرایش دوره
+          </Link>
+        }
+      />
 
       <section aria-labelledby="summary-heading" className="space-y-4">
         <h2 id="summary-heading" className="sr-only">
@@ -113,40 +119,66 @@ export default async function CourseHealthPage({ params }: HealthPageProps) {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <div
             data-testid="health-enrolled"
-            className="rounded-2xl border border-line bg-surface p-4 shadow-card"
+            className="relative overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-card"
           >
-            <p className="text-xs text-muted">دانشجوی ثبت‌نام‌شده</p>
-            <p className="mt-2 text-2xl font-bold text-ink" dir="ltr">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-muted">
+                دانشجوی ثبت‌نام‌شده
+              </p>
+              <span className="grid size-9 place-items-center rounded-xl bg-brand-soft text-brand-ink">
+                <UsersIcon className="size-4" />
+              </span>
+            </div>
+            <p className="mt-3 text-2xl font-black text-ink" dir="ltr">
               {fa(view.enrolled)}
             </p>
           </div>
           <div
             data-testid="health-active"
-            className="rounded-2xl border border-line bg-surface p-4 shadow-card"
+            className="relative overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-card"
           >
-            <p className="text-xs text-muted">فعال در ۷ روز گذشته</p>
-            <p className="mt-2 text-2xl font-bold text-ink" dir="ltr">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-muted">
+                فعال در ۷ روز گذشته
+              </p>
+              <span className="grid size-9 place-items-center rounded-xl bg-accent-soft text-accent-ink">
+                <BoltIcon className="size-4" />
+              </span>
+            </div>
+            <p className="mt-3 text-2xl font-black text-ink" dir="ltr">
               {fa(view.activeLast7Days)}
             </p>
           </div>
           <div
             data-testid="health-average"
-            className="rounded-2xl border border-line bg-surface p-4 shadow-card"
+            className="relative overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-card"
           >
-            <p className="text-xs text-muted">میانگین نمرهٔ کوییز</p>
-            <p className="mt-2 text-2xl font-bold text-ink" dir="ltr">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-muted">
+                میانگین نمرهٔ کوییز
+              </p>
+              <span className="grid size-9 place-items-center rounded-xl bg-warn-soft text-warn-ink">
+                <TargetIcon className="size-4" />
+              </span>
+            </div>
+            <p className="mt-3 text-2xl font-black text-ink" dir="ltr">
               {percentLabel(view.averageScorePercent)}
             </p>
           </div>
           <div
             data-testid="health-word"
             data-level={health.level}
-            className="rounded-2xl border border-line bg-surface p-4 shadow-card"
+            className="relative overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-card"
           >
-            <p className="text-xs text-muted">وضعیت دوره</p>
-            <p className="mt-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-muted">وضعیت دوره</p>
+              <span className="grid size-9 place-items-center rounded-xl bg-surface-2 text-ink-soft">
+                <ClockIcon className="size-4" />
+              </span>
+            </div>
+            <p className="mt-3">
               <span
-                className={`inline-block rounded-full px-3 py-1 text-sm font-bold ${HEALTH_TONES[health.level]}`}
+                className={`inline-block rounded-full px-3 py-1 text-sm font-black ring-1 ring-inset ${HEALTH_TONES[health.level]}`}
               >
                 {health.label}
               </span>
@@ -154,40 +186,46 @@ export default async function CourseHealthPage({ params }: HealthPageProps) {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
-          <p className="text-sm leading-7 text-ink-soft">{health.reason}</p>
-          <p className="mt-2 text-xs leading-6 text-muted">
+        <div className="relative overflow-hidden rounded-3xl border border-line bg-gradient-to-bl from-brand-soft/60 via-surface to-surface p-5 shadow-card sm:p-6">
+          <div
+            aria-hidden="true"
+            className="dot-grid pointer-events-none absolute inset-y-0 end-0 w-1/2 opacity-25 [mask-image:linear-gradient(to_left,black,transparent)]"
+          />
+          <p className="relative text-sm font-semibold leading-7 text-ink-soft">
+            {health.reason}
+          </p>
+          <p className="relative mt-2 flex items-start gap-1.5 text-xs leading-6 text-muted">
+            <span aria-hidden="true" className="mt-0.5 text-brand">
+              ←
+            </span>
             قدم بعدی: {health.advice}
           </p>
         </div>
       </section>
 
       <section aria-labelledby="lessons-heading" className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="lessons-heading" className="text-lg font-bold text-ink">
-            درس‌ها
-          </h2>
-          <span className="text-xs text-muted">
-            بدترین نرخ تکمیل اول نمایش داده می‌شود
-          </span>
-        </div>
+        <SectionHeader
+          id="lessons-heading"
+          title="درس‌ها"
+          meta="بدترین نرخ تکمیل اول نمایش داده می‌شود"
+        />
 
         {lessons.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-line-strong bg-surface p-6 text-sm text-muted">
+          <p className="rounded-3xl border border-dashed border-line-strong bg-surface p-6 text-sm text-muted shadow-card">
             این دوره هنوز درسی ندارد.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
+          <div className="overflow-x-auto rounded-[2rem] border border-line bg-surface shadow-card">
             <table className="w-full min-w-[38rem] text-sm">
-              <thead className="bg-surface-2 text-xs text-muted">
+              <thead className="bg-surface-2/70 text-[11px] text-muted">
                 <tr>
-                  <th className="px-4 py-2 text-right font-medium">درس</th>
-                  <th className="px-4 py-2 text-right font-medium">باز کرده‌اند</th>
-                  <th className="px-4 py-2 text-right font-medium">
+                  <th className="px-4 py-3 text-start font-bold">درس</th>
+                  <th className="px-4 py-3 text-start font-bold">باز کرده‌اند</th>
+                  <th className="px-4 py-3 text-start font-bold">
                     کامل کرده‌اند
                   </th>
-                  <th className="px-4 py-2 text-right font-medium">نرخ تکمیل</th>
-                  <th className="px-4 py-2 text-right font-medium">
+                  <th className="px-4 py-3 text-start font-bold">نرخ تکمیل</th>
+                  <th className="px-4 py-3 text-start font-bold">
                     میانگین نمره
                   </th>
                 </tr>
@@ -199,17 +237,18 @@ export default async function CourseHealthPage({ params }: HealthPageProps) {
                     <tr
                       key={lesson.lessonId}
                       data-testid={`health-lesson-${lesson.lessonId}`}
+                      className="transition hover:bg-surface-2/40"
                     >
-                      <td className="px-4 py-3">
-                        <span className="font-medium text-ink">{lesson.title}</span>
+                      <td className="px-4 py-3.5">
+                        <span className="font-bold text-ink">{lesson.title}</span>
                       </td>
-                      <td className="px-4 py-3 text-ink-soft" dir="ltr">
+                      <td className="px-4 py-3.5 text-ink-soft" dir="ltr">
                         {fa(lesson.opened)}
                       </td>
-                      <td className="px-4 py-3 text-ink-soft" dir="ltr">
+                      <td className="px-4 py-3.5 text-ink-soft" dir="ltr">
                         {fa(lesson.finished)}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3.5">
                         <div className="flex items-center gap-2">
                           <div className="h-2 w-20 overflow-hidden rounded-full bg-surface-2">
                             <div
@@ -220,12 +259,15 @@ export default async function CourseHealthPage({ params }: HealthPageProps) {
                               role="presentation"
                             />
                           </div>
-                          <span className="text-xs font-semibold text-ink-soft" dir="ltr">
+                          <span
+                            className="text-xs font-bold text-ink-soft"
+                            dir="ltr"
+                          >
                             {percentLabel(rate)}
                           </span>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-ink-soft" dir="ltr">
+                      <td className="px-4 py-3.5 text-ink-soft" dir="ltr">
                         {percentLabel(lesson.averageScorePercent)}
                       </td>
                     </tr>
@@ -236,7 +278,7 @@ export default async function CourseHealthPage({ params }: HealthPageProps) {
           </div>
         )}
 
-        <p className="text-xs leading-6 text-muted">
+        <p className="rounded-2xl border border-line bg-surface/70 px-4 py-3 text-xs leading-6 text-muted">
           {worstLesson
             ? `درس «${worstLesson.title}» را اول اصلاح کن؛ کمترین نرخ تکمیل را دارد.`
             : "وقتی دانشجوها اولین کوییز را بدهند، ضعیف‌ترین درس همین‌جا مشخص می‌شود."}
@@ -244,20 +286,17 @@ export default async function CourseHealthPage({ params }: HealthPageProps) {
       </section>
 
       <section aria-labelledby="trend-heading" className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="trend-heading" className="text-lg font-bold text-ink">
-            درس‌های کامل‌شده در ۱۴ روز
-          </h2>
-          <span className="text-xs text-muted">
-            {fa(trendTotal)} تکمیل در این بازه
-          </span>
-        </div>
+        <SectionHeader
+          id="trend-heading"
+          title="درس‌های کامل‌شده در ۱۴ روز"
+          meta={`${fa(trendTotal)} تکمیل در این بازه`}
+        />
 
-        <figure className="rounded-2xl border border-line bg-surface p-4">
+        <figure className="rounded-[2rem] border border-line bg-surface p-5 shadow-card">
           <div
             role="group"
             aria-label="نمودار درس‌های کامل‌شدهٔ روزانه"
-            className="flex h-32 items-end gap-1 overflow-x-auto"
+            className="flex h-36 items-end gap-1.5 overflow-x-auto"
           >
             {trend.map((day) => (
               <div
@@ -268,7 +307,7 @@ export default async function CourseHealthPage({ params }: HealthPageProps) {
                 className="flex h-full min-w-2 flex-1 items-end"
               >
                 <div
-                  className={`w-full rounded-t bg-brand ${
+                  className={`w-full rounded-t-md bg-gradient-to-t from-brand to-accent ${
                     day.completed === 0 ? "opacity-20" : ""
                   }`}
                   style={{
@@ -278,7 +317,7 @@ export default async function CourseHealthPage({ params }: HealthPageProps) {
               </div>
             ))}
           </div>
-          <figcaption className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted">
+          <figcaption className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3 text-[11px] font-semibold text-muted">
             <span>{trend[0] ? dayLabel(trend[0].day) : ""}</span>
             <span>۱۴ روز گذشته</span>
             <span>{trend[13] ? dayLabel(trend[13].day) : ""}</span>
@@ -289,31 +328,31 @@ export default async function CourseHealthPage({ params }: HealthPageProps) {
       </section>
 
       <section aria-labelledby="risk-heading" className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="risk-heading" className="text-lg font-bold text-ink">
-            دانشجوهای در خطر
-          </h2>
-          <span className="text-xs text-muted">
-            بی‌فعالیت ۷ روز یا بیشتر
-          </span>
-        </div>
+        <SectionHeader
+          id="risk-heading"
+          title="دانشجوهای در خطر"
+          meta="بی‌فعالیت ۷ روز یا بیشتر"
+        />
 
         {view.atRisk.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-line-strong bg-surface p-6 text-sm text-muted">
+          <p className="rounded-3xl border border-dashed border-line-strong bg-surface p-6 text-sm text-muted shadow-card">
             هیچ دانشجوی ثبت‌نام‌شده‌ای ۷ روز یا بیشتر بی‌فعالیت نبوده است.
           </p>
         ) : (
-          <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+          <ul className="divide-y divide-line overflow-hidden rounded-[2rem] border border-line bg-surface shadow-card">
             {view.atRisk.map((student) => (
               <li
                 key={student.userId}
                 data-testid={`health-risk-${student.userId}`}
-                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 transition hover:bg-surface-2/40"
               >
-                <span className="text-sm font-medium text-ink">
+                <span className="flex items-center gap-2.5 text-sm font-bold text-ink">
+                  <span className="grid size-8 place-items-center rounded-xl bg-warn-soft text-warn-ink">
+                    <ClockIcon className="size-4" />
+                  </span>
                   {student.name ?? "دانشجوی بدون نام"}
                 </span>
-                <span className="rounded-full bg-warn-soft px-2.5 py-1 text-[11px] font-semibold text-warn-ink">
+                <span className="rounded-full border border-warn/25 bg-warn-soft px-2.5 py-1 text-[11px] font-bold text-warn-ink">
                   {fa(student.daysInactive)} روز بی‌فعالیت
                 </span>
               </li>
@@ -327,7 +366,7 @@ export default async function CourseHealthPage({ params }: HealthPageProps) {
           </p>
         ) : null}
 
-        <p className="text-xs leading-6 text-muted">
+        <p className="rounded-2xl border border-line bg-surface/70 px-4 py-3 text-xs leading-6 text-muted">
           {view.atRiskTotal > 0
             ? `به ${fa(view.atRiskTotal)} دانشجوی بی‌فعالیت پیام بده و یک درس کوتاه برای برگشتشان پیشنهاد بده.`
             : "هیچ دانشجویی نیاز به پیگیری ندارد؛ همین ارتباط را با دانشجوها نگه دار."}

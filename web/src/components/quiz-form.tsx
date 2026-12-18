@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
-import { CheckIcon, XIcon } from "@/components/icons";
+import { CheckIcon, SparklesIcon, TargetIcon, XIcon } from "@/components/icons";
+import { ProgressBar } from "@/components/progress-bar";
 import { XpAmount } from "@/components/xp-amount";
 import { TutorPanel } from "@/components/tutor-panel";
 import { emitQuizOutcome } from "@/components/pet-events";
@@ -91,6 +92,10 @@ function isAnswered(question: QuizQuestion, draft: Draft): boolean {
   return Boolean(draft.optionId);
 }
 
+function fa(value: number): string {
+  return value.toLocaleString("fa-IR");
+}
+
 export function QuizForm({
   courseSlug,
   lessonId,
@@ -130,7 +135,7 @@ export function QuizForm({
 
   if (questions.length === 0) {
     return (
-      <section className="rounded-2xl border border-dashed border-line-strong bg-surface p-6 text-sm text-muted">
+      <section className="rounded-3xl border border-dashed border-line-strong bg-surface p-8 text-sm text-muted">
         برای این درس هنوز کوییز ساخته نشده است. محتوا را بخوان و بعداً برگرد.
       </section>
     );
@@ -234,25 +239,51 @@ export function QuizForm({
   const answeredCount = questions.filter((question) =>
     isAnswered(question, drafts[question.id] ?? emptyDraft),
   ).length;
+  const answeredPercent = Math.round((answeredCount / questions.length) * 100);
+  const scorePercent = result
+    ? Math.round((result.score / Math.max(1, result.maxScore)) * 100)
+    : 0;
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-bold text-ink">کوییز درس</h2>
-          {variantCount > 1 ? (
-            <p className="mt-1 text-xs text-muted">
-              نسخهٔ {variant} از {variantCount} · سؤال‌های هر دور عوض می‌شوند
-            </p>
-          ) : null}
+    <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-line bg-surface/85 p-4 shadow-card backdrop-blur sm:p-5">
+        <div className="flex items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-on-brand shadow-sm">
+            <TargetIcon className="size-5" />
+          </span>
+          <div>
+            <h2 className="text-lg font-black text-ink">کوییز درس</h2>
+            {variantCount > 1 ? (
+              <p className="mt-0.5 text-xs text-muted">
+                نسخهٔ {fa(variant)} از {fa(variantCount)} · سؤال‌های هر دور عوض می‌شوند
+              </p>
+            ) : (
+              <p className="mt-0.5 text-xs text-muted">بعد از هر پاسخ، بازخورد کامل می‌گیری</p>
+            )}
+          </div>
         </div>
-        <span className="rounded-full border border-line bg-surface px-3 py-1 text-xs text-muted">
-          {answeredCount} از {questions.length} پاسخ داده شده
-        </span>
+
+        <div className="min-w-44 flex-1 sm:max-w-56">
+          <div className="mb-1.5 flex items-center justify-between text-[11px]">
+            <span className="text-muted">پیشرفت پاسخ‌ها</span>
+            <span className="rounded-full bg-surface-2 px-2.5 py-0.5 font-bold tabular-nums text-ink-soft ring-1 ring-inset ring-line">
+              {fa(answeredCount)} از {fa(questions.length)} پاسخ داده شده
+            </span>
+          </div>
+          <ProgressBar
+            value={answeredPercent}
+            label="پیشرفت پاسخ‌دهی به کوییز"
+            size="sm"
+            tone={answeredPercent === 100 ? "accent" : "brand"}
+          />
+        </div>
       </div>
 
       {error ? (
-        <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger-ink">
+        <p
+          role="alert"
+          className="rounded-2xl bg-danger-soft px-4 py-3 text-sm font-medium text-danger-ink ring-1 ring-inset ring-danger/25"
+        >
           {error}
         </p>
       ) : null}
@@ -260,67 +291,97 @@ export function QuizForm({
       {result ? (
         <section
           aria-live="polite"
-          className={`rounded-2xl border p-5 ${
+          className={`relative overflow-hidden rounded-[2rem] border p-5 shadow-card sm:p-6 ${
             result.xp.levelUp
-              ? "border-accent/40 bg-accent-soft"
-              : "border-brand/30 bg-brand-soft"
+              ? "border-accent/45 bg-gradient-to-bl from-accent-soft via-surface to-surface"
+              : "border-brand/35 bg-gradient-to-bl from-brand-soft via-surface to-surface"
           }`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-sm text-muted">
-                نمرهٔ تو: <strong className="text-ink">{result.score}</strong> از{" "}
-                <strong className="text-ink">{result.maxScore}</strong>
-              </p>
-              {result.xp.previousBest > 0 ? (
-                <p className="mt-1 text-xs text-muted">
-                  بهترین نمرهٔ قبلی‌ات: {result.xp.previousBest} از {result.maxScore}
+          <div
+            aria-hidden="true"
+            className="arcade-grid pointer-events-none absolute inset-y-0 end-0 w-1/2 opacity-20 [mask-image:linear-gradient(to_left,black,transparent)]"
+          />
+          <div className="relative flex flex-wrap items-center justify-between gap-5">
+            <div className="flex min-w-0 items-center gap-4">
+              <div
+                className="grid size-20 shrink-0 place-items-center rounded-full p-1.5"
+                style={{
+                  background: `conic-gradient(var(--success) ${scorePercent * 3.6}deg, color-mix(in srgb, var(--success) 12%, transparent) 0deg)`,
+                }}
+                role="img"
+                aria-label={`${fa(scorePercent)}٪ پاسخ درست`}
+              >
+                <div className="grid size-full place-items-center rounded-full bg-surface text-center leading-none shadow-[inset_0_0_0_1px_var(--border)]">
+                  <span className="text-2xl font-black text-ink">{fa(result.score)}</span>
+                  <span className="mt-1 text-[10px] font-semibold text-muted">
+                    از {fa(result.maxScore)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="min-w-0">
+                <p className="inline-flex items-center gap-1.5 rounded-full bg-surface/80 px-2.5 py-1 text-[10px] font-bold text-brand-ink ring-1 ring-inset ring-brand/25">
+                  <SparklesIcon className="size-3" />
+                  {result.xp.levelUp ? "سطح جدید!" : scorePercent === 100 ? "بی‌نقص!" : "نتیجهٔ کوییز"}
                 </p>
-              ) : null}
-              <p className="mt-1 text-sm text-ink-soft">
-                {result.xp.awarded > 0 ? (
-                  <>
-                    <XpAmount amount={result.xp.awarded} signed /> گرفتی (مجموع:{" "}
-                    <XpAmount amount={result.xp.total} />)
-                  </>
-                ) : result.xp.capped ? (
-                  "به سقف XP روزانه رسیدی؛ پاداش این تلاش ذخیره نشد."
-                ) : result.xp.best >= result.maxScore ? (
-                  "این درس را قبلاً بی‌نقص کامل کرده‌ای؛ تکرار برای تمرین است و XP ندارد. یک درس دیگر را امتحان کن."
-                ) : (
-                  `این تلاش XP نداشت؛ برای XP باید از بهترین نمره‌ات (${result.xp.previousBest} از ${result.maxScore}) بهتر شوی.`
-                )}
-              </p>
+                <p className="mt-1.5 text-sm text-muted">
+                  نمرهٔ تو: <strong className="text-base font-black text-ink">{result.score}</strong> از{" "}
+                  <strong className="text-base font-black text-ink">{result.maxScore}</strong>
+                </p>
+                {result.xp.previousBest > 0 ? (
+                  <p className="mt-1 text-xs text-muted">
+                    بهترین نمرهٔ قبلی‌ات: {result.xp.previousBest} از {result.maxScore}
+                  </p>
+                ) : null}
+                <p className="mt-1 text-sm leading-7 text-ink-soft">
+                  {result.xp.awarded > 0 ? (
+                    <>
+                      <XpAmount amount={result.xp.awarded} signed /> گرفتی (مجموع:{" "}
+                      <XpAmount amount={result.xp.total} />)
+                    </>
+                  ) : result.xp.capped ? (
+                    "به سقف XP روزانه رسیدی؛ پاداش این تلاش ذخیره نشد."
+                  ) : result.xp.best >= result.maxScore ? (
+                    "این درس را قبلاً بی‌نقص کامل کرده‌ای؛ تکرار برای تمرین است و XP ندارد. یک درس دیگر را امتحان کن."
+                  ) : (
+                    `این تلاش XP نداشت؛ برای XP باید از بهترین نمره‌ات (${result.xp.previousBest} از ${result.maxScore}) بهتر شوی.`
+                  )}
+                </p>
+              </div>
             </div>
-            <div className="text-end">
-              <p className="text-sm font-bold text-ink">سطح {result.xp.level}</p>
+
+            <div className="shrink-0 rounded-2xl border border-line bg-surface/85 px-4 py-3 text-center shadow-sm">
+              <p className="text-[10px] font-semibold text-muted">سطح تو</p>
+              <p className="mt-0.5 text-2xl font-black leading-none text-ink">{fa(result.xp.level)}</p>
               {result.xp.levelUp ? (
-                <p className="mt-1 rounded-full bg-accent px-3 py-1 text-xs font-bold text-on-accent">
+                <p className="mt-2 rounded-full bg-accent px-3 py-1 text-[11px] font-black text-on-accent">
                   سطح جدید! 🎉
                 </p>
-              ) : null}
+              ) : (
+                <p className="mt-2 text-[11px] text-muted">در مسیر رشد</p>
+              )}
             </div>
           </div>
 
           {result.xp.daily.awarded > 0 || result.xp.daily.streak > 0 ? (
-            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
+            <div className="relative mt-4 flex flex-wrap items-center gap-1.5 border-t border-line/70 pt-4 text-[11px]">
               {result.xp.daily.activity > 0 ? (
-                <span className="rounded-full bg-surface-2 px-2.5 py-1 font-semibold text-ink-soft">
+                <span className="rounded-full bg-surface px-2.5 py-1 font-semibold text-ink-soft ring-1 ring-inset ring-line">
                   شروع فعالیت روز <XpAmount amount={result.xp.daily.activity} signed />
                 </span>
               ) : null}
               {result.xp.daily.streakBonus > 0 ? (
-                <span className="rounded-full bg-warn-soft px-2.5 py-1 font-semibold text-warn-ink">
+                <span className="rounded-full bg-warn-soft px-2.5 py-1 font-bold text-warn-ink ring-1 ring-inset ring-warn/25">
                   ۷ روز پیوسته! <XpAmount amount={result.xp.daily.streakBonus} signed />
                 </span>
               ) : null}
               {result.xp.daily.goal > 0 ? (
-                <span className="rounded-full bg-accent-soft px-2.5 py-1 font-semibold text-accent-ink">
+                <span className="rounded-full bg-accent-soft px-2.5 py-1 font-bold text-accent-ink ring-1 ring-inset ring-accent/25">
                   هدف روزانه <XpAmount amount={result.xp.daily.goal} signed />
                 </span>
               ) : null}
               {result.xp.daily.streak > 0 ? (
-                <span className="rounded-full border border-line bg-surface px-2.5 py-1 font-semibold text-warn-ink">
+                <span className="rounded-full border border-warn/25 bg-surface px-2.5 py-1 font-bold text-warn-ink">
                   🔥 {result.xp.daily.streak} روز پیاپی
                 </span>
               ) : null}
@@ -330,7 +391,7 @@ export function QuizForm({
           {result.pet && result.pet.paid > 0 ? (
             <p
               data-testid="pet-bond-xp"
-              className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand-ink"
+              className="relative mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand-ink ring-1 ring-inset ring-brand/20"
             >
               <span aria-hidden="true">
                 {PET_SPECIES_META[result.pet.species].glyph}
@@ -338,21 +399,24 @@ export function QuizForm({
               پاداش همراهی پت <XpAmount amount={result.pet.paid} signed />
             </p>
           ) : result.pet && result.pet.bonus > 0 && result.pet.paid === 0 ? (
-            <p className="mt-3 text-[11px] text-muted">
+            <p className="relative mt-3 text-[11px] text-muted">
               پاداش همراهی پت فقط با اولین درس هر روز پرداخت می‌شود.
             </p>
           ) : null}
 
-          <ShareResult attemptId={result.attemptId} />
+          <div className="relative">
+            <ShareResult attemptId={result.attemptId} />
+          </div>
 
           {result.quests && result.quests.length > 0 ? (
-            <ul className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
+            <ul className="relative mt-3 flex flex-wrap gap-1.5 text-[11px]">
               {result.quests.map((quest) => (
                 <li
                   key={quest.code}
                   data-testid={`quest-done-${quest.code}`}
-                  className="rounded-full bg-accent px-2.5 py-1 font-semibold text-on-accent"
+                  className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 font-bold text-on-accent"
                 >
+                  <CheckIcon className="size-3" />
                   کوئست تکمیل شد: {quest.title}
                   {quest.paidXp > 0 ? (
                     <>
@@ -366,7 +430,7 @@ export function QuizForm({
           ) : null}
 
           {pendingQuests.length > 0 ? (
-            <ul className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
+            <ul className="relative mt-3 flex flex-wrap gap-1.5 text-[11px]">
               {pendingQuests.map((quest) => (
                 <li
                   key={quest.code}
@@ -382,13 +446,13 @@ export function QuizForm({
           {result.badges && result.badges.length > 0 ? (
             <div
               data-testid="quiz-new-badges"
-              className="mt-3 rounded-xl border border-accent/40 bg-surface/70 px-3 py-2.5"
+              className="relative mt-3 rounded-2xl border border-accent/40 bg-surface/80 px-4 py-3"
             >
-              <p className="text-xs font-bold text-accent-ink">نشان تازه! 🏅</p>
+              <p className="text-xs font-black text-accent-ink">نشان تازه! 🏅</p>
               <ul className="mt-1 space-y-0.5">
                 {result.badges.map((badge) => (
-                  <li key={badge.code} className="text-[11px] leading-5 text-ink-soft">
-                    <span className="font-semibold text-ink">{badge.title}</span>
+                  <li key={badge.code} className="text-[11px] leading-6 text-ink-soft">
+                    <span className="font-bold text-ink">{badge.title}</span>
                     {" — "}
                     {badge.description}
                   </li>
@@ -398,13 +462,13 @@ export function QuizForm({
           ) : null}
 
           {result.xp.capped && result.xp.awarded > 0 ? (
-            <p className="mt-3 text-xs text-warn-ink">
+            <p className="relative mt-3 text-xs text-warn-ink">
               به سقف XP روزانه رسیدی؛ بخشی از پاداش امروز ذخیره نشد.
             </p>
           ) : null}
 
           {result.duplicate ? (
-            <p className="mt-3 text-xs text-muted">
+            <p className="relative mt-3 text-xs text-muted">
               این ارسال قبلاً ثبت شده بود؛ نتیجهٔ همان تلاش نمایش داده می‌شود.
             </p>
           ) : null}
@@ -420,14 +484,40 @@ export function QuizForm({
           return (
             <li
               key={question.id}
-              className={`rounded-2xl border bg-surface p-5 shadow-card transition ${
-                missing ? "border-danger/60" : "border-line"
+              className={`relative overflow-hidden rounded-3xl border bg-surface p-5 shadow-card transition sm:p-6 ${
+                missing
+                  ? "border-danger/60 ring-2 ring-danger/15"
+                  : answer
+                    ? answer.isCorrect
+                      ? "border-accent/45"
+                      : "border-danger/40"
+                    : "border-line hover:border-line-strong"
               }`}
             >
+              <span
+                aria-hidden="true"
+                className={`absolute inset-y-0 start-0 w-1 ${
+                  missing
+                    ? "bg-danger"
+                    : answer
+                      ? answer.isCorrect
+                        ? "bg-accent"
+                        : "bg-danger"
+                      : "bg-gradient-to-b from-brand to-accent"
+                }`}
+              />
               <fieldset disabled={pending || Boolean(result)}>
-                <legend className="w-full text-sm font-semibold leading-7 text-ink">
-                  <span className="me-2.5 inline-grid size-6 place-items-center rounded-lg bg-surface-2 text-xs font-bold text-ink-soft">
-                    {index + 1}
+                <legend className="w-full pe-1 text-sm font-bold leading-7 text-ink sm:text-base">
+                  <span
+                    className={`me-2.5 inline-grid size-7 place-items-center rounded-xl text-xs font-black ${
+                      answer
+                        ? answer.isCorrect
+                          ? "bg-accent-soft text-accent-ink"
+                          : "bg-danger-soft text-danger-ink"
+                        : "bg-brand-soft text-brand-ink"
+                    }`}
+                  >
+                    {fa(index + 1)}
                   </span>
                   {question.prompt}
                 </legend>
@@ -441,21 +531,21 @@ export function QuizForm({
                     }
                     placeholder="پاسخ کوتاه…"
                     aria-label="پاسخ کوتاه"
-                    className="mt-3 min-h-12 w-full rounded-xl border border-line bg-surface px-4 py-3 text-base text-ink outline-none transition placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:bg-surface-2 disabled:text-muted"
+                    className="mt-4 min-h-12 w-full rounded-2xl border border-line bg-surface-2/50 px-4 py-3 text-base text-ink outline-none transition placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-4 focus:ring-brand/15 disabled:bg-surface-2 disabled:text-muted"
                   />
                 ) : (
-                  <div className="mt-3 space-y-2">
+                  <div className="mt-4 grid gap-2.5">
                     {question.options.map((option) => (
                       <label
                         key={option.id}
-                        className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-base transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/30 ${
+                        className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-sm transition sm:text-base has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-brand/20 ${
                           answer
                             ? option.id === answer.correctOptionId
-                              ? "border-accent bg-accent-soft font-semibold text-accent-ink"
+                              ? "border-accent/60 bg-accent-soft font-bold text-accent-ink"
                               : option.id === answer.givenOptionId
-                                ? "border-danger bg-danger-soft text-danger-ink"
-                                : "border-line bg-surface text-ink-soft opacity-70"
-                            : "border-line bg-surface text-ink-soft hover:border-brand/50 hover:bg-brand-soft/40 has-[:checked]:border-brand has-[:checked]:bg-brand-soft has-[:checked]:font-semibold has-[:checked]:text-brand-ink has-[:checked]:ring-1 has-[:checked]:ring-brand/40"
+                                ? "border-danger/60 bg-danger-soft text-danger-ink"
+                                : "border-line bg-surface text-ink-soft opacity-60"
+                            : "border-line bg-surface-2/40 text-ink-soft hover:border-brand/45 hover:bg-brand-soft/40 has-[:checked]:border-brand has-[:checked]:bg-brand-soft has-[:checked]:font-bold has-[:checked]:text-brand-ink has-[:checked]:ring-1 has-[:checked]:ring-brand/40"
                         }`}
                       >
                         <input
@@ -468,7 +558,12 @@ export function QuizForm({
                           }
                           className="size-5 shrink-0 accent-brand"
                         />
-                        {option.text}
+                        <span className="flex-1">{option.text}</span>
+                        {answer && option.id === answer.correctOptionId ? (
+                          <CheckIcon className="size-4 shrink-0" />
+                        ) : answer && option.id === answer.givenOptionId ? (
+                          <XIcon className="size-4 shrink-0" />
+                        ) : null}
                       </label>
                     ))}
                   </div>
@@ -477,29 +572,33 @@ export function QuizForm({
 
               {answer ? (
                 <div
-                  className={`mt-4 rounded-xl border px-4 py-3 text-sm ${
+                  className={`mt-5 rounded-2xl border px-4 py-4 text-sm ${
                     answer.isCorrect
                       ? "border-accent/40 bg-accent-soft text-accent-ink"
                       : "border-danger/40 bg-danger-soft text-danger-ink"
                   }`}
                 >
-                  <p className="flex items-center gap-1.5 font-semibold">
+                  <p className="flex items-center gap-1.5 font-black">
                     {answer.isCorrect ? (
                       <>
-                        <CheckIcon className="size-4" />
+                        <span className="grid size-6 place-items-center rounded-full bg-accent text-on-accent">
+                          <CheckIcon className="size-3.5" />
+                        </span>
                         درست بود
                       </>
                     ) : (
                       <>
-                        <XIcon className="size-4" />
+                        <span className="grid size-6 place-items-center rounded-full bg-danger text-on-danger">
+                          <XIcon className="size-3.5" />
+                        </span>
                         درست نبود
                       </>
                     )}
                   </p>
                   {!answer.isCorrect ? (
-                    <p className="mt-1">
+                    <p className="mt-2 leading-7">
                       پاسخ درست:{" "}
-                      <strong>
+                      <strong className="rounded-lg bg-surface/70 px-2 py-0.5 text-ink">
                         {answer.correctText ??
                           question.options.find(
                             (option) => option.id === answer.correctOptionId,
@@ -514,9 +613,10 @@ export function QuizForm({
                   {answer.feedback ? (
                     <div
                       data-testid="short-answer-feedback"
-                      className="mt-3 rounded-xl border border-line bg-surface px-3.5 py-3 text-ink-soft"
+                      className="mt-3 rounded-2xl border border-line bg-surface px-4 py-3 text-ink-soft"
                     >
-                      <p className="text-xs font-bold text-brand-ink">
+                      <p className="flex items-center gap-1.5 text-xs font-black text-brand-ink">
+                        <SparklesIcon className="size-3.5" />
                         بازخورد نوشتاری
                       </p>
                       <p className="mt-1 leading-7">{answer.feedback.comment}</p>
@@ -543,22 +643,24 @@ export function QuizForm({
             {nextLesson ? (
               <Link
                 href={`/courses/${courseSlug}/lessons/${nextLesson.slug}`}
-                className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-on-brand shadow-sm transition hover:bg-brand-strong"
+                className="inline-flex items-center gap-2 rounded-2xl bg-brand px-5 py-3 text-sm font-black text-on-brand shadow-sm transition hover:bg-brand-strong"
               >
                 درس بعدی: {nextLesson.title}
+                <span aria-hidden="true">←</span>
               </Link>
             ) : (
               <Link
                 href={`/courses/${courseSlug}`}
-                className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-on-brand shadow-sm transition hover:bg-brand-strong"
+                className="inline-flex items-center gap-2 rounded-2xl bg-brand px-5 py-3 text-sm font-black text-on-brand shadow-sm transition hover:bg-brand-strong"
               >
                 بازگشت به دوره
+                <span aria-hidden="true">←</span>
               </Link>
             )}
             <button
               type="button"
               onClick={retry}
-              className="rounded-xl border border-line px-4 py-2 text-sm font-medium text-ink-soft transition hover:bg-surface-2 hover:text-ink"
+              className="rounded-2xl border border-line bg-surface px-5 py-3 text-sm font-semibold text-ink-soft transition hover:border-line-strong hover:bg-surface-2 hover:text-ink"
             >
               تمرین دوباره
             </button>
@@ -567,8 +669,9 @@ export function QuizForm({
           <button
             type="submit"
             disabled={pending}
-            className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-on-brand shadow-sm transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-black text-on-brand shadow-[0_16px_34px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
           >
+            <CheckIcon className="size-4" />
             {pending ? "در حال ثبت…" : "ارسال پاسخ‌ها"}
           </button>
         )}

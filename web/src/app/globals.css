@@ -29,6 +29,7 @@
   --color-accent-soft: var(--success-soft);
   --color-accent-ink: var(--success-ink);
   --color-on-accent: var(--on-success);
+  --color-on-warning: var(--on-warning);
   --color-warn: var(--warning);
   --color-warn-soft: var(--warning-soft);
   --color-warn-ink: var(--warning-ink);
@@ -55,8 +56,11 @@
 
   --font-sans: "Vazirmatn", "Segoe UI", Tahoma, system-ui, sans-serif;
 
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 16px 40px -20px rgb(15 23 42 / 0.25);
-  --shadow-pop: 0 18px 50px -16px rgb(15 23 42 / 0.35);
+  --shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.05) inset, 0 1px 2px rgb(2 6 23 / 0.12),
+    0 18px 42px -26px rgb(2 6 23 / 0.45);
+  --shadow-pop: 0 24px 64px -20px rgb(2 6 23 / 0.55), 0 1px 0 0 rgb(255 255 255 / 0.05) inset;
+  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--primary) 35%, transparent),
+    0 18px 44px -18px color-mix(in srgb, var(--primary) 55%, transparent);
 }
 
 /* Dark is the default theme, even before the pre-paint script runs. */
@@ -64,73 +68,73 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #070d1a;
-  --surface: #0e1729;
-  --surface-2: #172138;
-  --surface-3: #1f2b46;
+  --bg: #070b18;
+  --surface: #0d1428;
+  --surface-2: #141d38;
+  --surface-3: #1d2a4f;
 
-  --text: #e9eefb;
-  --text-soft: #cbd5e1;
-  --text-muted: #a8b6cb;
+  --text: #f1f4ff;
+  --text-soft: #cbd3ea;
+  --text-muted: #93a0c2;
 
-  --border: #23304a;
-  --border-strong: #35435f;
+  --border: #222d4f;
+  --border-strong: #34426d;
 
-  --primary: #818cf8;
-  --primary-strong: #a5b4fc;
-  --primary-soft: #1e1b4b;
-  --primary-ink: #c7d2fe;
-  --on-primary: #0b1020;
+  --primary: #8b9cff;
+  --primary-strong: #aab6ff;
+  --primary-soft: #1a2250;
+  --primary-ink: #c7d0ff;
+  --on-primary: #0a0f24;
 
-  --success: #34d399;
-  --success-soft: #052e2b;
-  --success-ink: #6ee7b7;
-  --on-success: #052e16;
+  --success: #3ee0a1;
+  --success-soft: #07291f;
+  --success-ink: #86f0c6;
+  --on-success: #052018;
 
-  --warning: #fbbf24;
-  --warning-soft: #2a2109;
-  --warning-ink: #fcd34d;
-  --on-warning: #0b1020;
+  --warning: #ffc857;
+  --warning-soft: #2c2108;
+  --warning-ink: #ffd98a;
+  --on-warning: #231704;
 
-  --danger: #fb7185;
-  --danger-soft: #2b0d17;
-  --danger-ink: #fda4af;
-  --on-danger: #2b0d17;
+  --danger: #ff7a90;
+  --danger-soft: #2e0d18;
+  --danger-ink: #ffadb9;
+  --on-danger: #2b0c15;
 }
 
 [data-theme="light"] {
   color-scheme: light;
 
-  --bg: #f4f6fb;
+  --bg: #f4f2ec;
   --surface: #ffffff;
-  --surface-2: #eef1f8;
-  --surface-3: #e3e8f3;
+  --surface-2: #efece3;
+  --surface-3: #e3dfd2;
 
-  --text: #0f172a;
-  --text-soft: #334155;
-  --text-muted: #506079;
+  --text: #121829;
+  --text-soft: #344057;
+  --text-muted: #5b677f;
 
-  --border: #e2e8f0;
-  --border-strong: #c8d2e2;
+  --border: #e3dfd3;
+  --border-strong: #c9c3b3;
 
   --primary: #4f46e5;
   --primary-strong: #4338ca;
-  --primary-soft: #eef2ff;
+  --primary-soft: #ecebff;
   --primary-ink: #3730a3;
   --on-primary: #ffffff;
 
-  --success: #0f9f6e;
-  --success-soft: #ecfdf5;
-  --success-ink: #047857;
-  --on-success: #04150d;
+  --success: #0e9f6e;
+  --success-soft: #e4f8ef;
+  --success-ink: #05694a;
+  --on-success: #ffffff;
 
   --warning: #d97706;
-  --warning-soft: #fffbeb;
+  --warning-soft: #fff4dd;
   --warning-ink: #92400e;
   --on-warning: #2a1400;
 
   --danger: #e11d48;
-  --danger-soft: #fff1f2;
+  --danger-soft: #fff0f3;
   --danger-ink: #be123c;
   --on-danger: #ffffff;
 }
@@ -138,75 +142,75 @@
 [data-theme="forest"] {
   color-scheme: dark;
 
-  --bg: #07140f;
-  --surface: #0c1f18;
-  --surface-2: #123027;
-  --surface-3: #183c31;
+  --bg: #05130d;
+  --surface: #0a1f16;
+  --surface-2: #102c20;
+  --surface-3: #173a2b;
 
-  --text: #e8f5ef;
-  --text-soft: #c6e2d5;
-  --text-muted: #a6cbb9;
+  --text: #edf9f2;
+  --text-soft: #c6e6d6;
+  --text-muted: #96c3ab;
 
-  --border: #1d4638;
-  --border-strong: #2d5e4c;
+  --border: #1b4533;
+  --border-strong: #2c6049;
 
-  --primary: #4ade80;
-  --primary-strong: #86efac;
-  --primary-soft: #0d3325;
-  --primary-ink: #bbf7d0;
-  --on-primary: #04150d;
+  --primary: #7ce7a5;
+  --primary-strong: #a5f0c0;
+  --primary-soft: #0e3a27;
+  --primary-ink: #c5f7d8;
+  --on-primary: #041a10;
 
   --success: #2dd4bf;
-  --success-soft: #042f2e;
+  --success-soft: #052e2b;
   --success-ink: #99f6e4;
   --on-success: #04211d;
 
-  --warning: #fbbf24;
-  --warning-soft: #2a2109;
-  --warning-ink: #fcd34d;
-  --on-warning: #0b1020;
+  --warning: #f7c95c;
+  --warning-soft: #2a2009;
+  --warning-ink: #fde293;
+  --on-warning: #1b1203;
 
-  --danger: #fb7185;
-  --danger-soft: #2b0d17;
-  --danger-ink: #fda4af;
-  --on-danger: #2b0d17;
+  --danger: #ff8095;
+  --danger-soft: #32101a;
+  --danger-ink: #ffb3bf;
+  --on-danger: #2b0d14;
 }
 
 [data-theme="violet"] {
   color-scheme: dark;
 
-  --bg: #0d0819;
-  --surface: #171028;
-  --surface-2: #211638;
-  --surface-3: #2c1e49;
+  --bg: #0c0718;
+  --surface: #150e29;
+  --surface-2: #1f163c;
+  --surface-3: #2b1f52;
 
-  --text: #f1e9ff;
-  --text-soft: #d8c8f5;
-  --text-muted: #bfaee0;
+  --text: #f5efff;
+  --text-soft: #d9cbf6;
+  --text-muted: #b4a1dc;
 
-  --border: #362a52;
-  --border-strong: #4c3d6e;
+  --border: #35285d;
+  --border-strong: #4b3a7d;
 
-  --primary: #c084fc;
-  --primary-strong: #d8b4fe;
-  --primary-soft: #2a1745;
-  --primary-ink: #e9d5ff;
-  --on-primary: #1a0b2e;
+  --primary: #c792ff;
+  --primary-strong: #dcb8ff;
+  --primary-soft: #2a1a4d;
+  --primary-ink: #ead9ff;
+  --on-primary: #1b0c33;
 
-  --success: #34d399;
-  --success-soft: #052e2b;
-  --success-ink: #6ee7b7;
-  --on-success: #052e16;
+  --success: #3ee0a1;
+  --success-soft: #07291f;
+  --success-ink: #86f0c6;
+  --on-success: #052018;
 
-  --warning: #fbbf24;
-  --warning-soft: #2a2109;
-  --warning-ink: #fcd34d;
-  --on-warning: #0b1020;
+  --warning: #ffc857;
+  --warning-soft: #2c2108;
+  --warning-ink: #ffd98a;
+  --on-warning: #231704;
 
-  --danger: #fb7185;
-  --danger-soft: #2b0d17;
-  --danger-ink: #fda4af;
-  --on-danger: #2b0d17;
+  --danger: #ff8aa1;
+  --danger-soft: #300f1c;
+  --danger-ink: #ffb6c4;
+  --on-danger: #2b0c15;
 }
 
 /*
@@ -215,21 +219,21 @@
  * variants are exposed as tokens.
  */
 :root {
-  --inverse-bg: #0b1020;
+  --inverse-bg: #0a1024;
   --inverse-surface: rgb(255 255 255 / 0.06);
   --inverse-surface-strong: rgb(255 255 255 / 0.1);
-  --inverse-border: rgb(255 255 255 / 0.12);
-  --inverse-text: #e9eefb;
-  --inverse-text-soft: #cbd5e1;
-  --inverse-muted: #a7b4c9;
-  --inverse-brand: #a5b4fc;
-  --inverse-brand-strong: #c7d2fe;
-  --inverse-success: #6ee7b7;
-  --inverse-success-soft: rgb(52 211 153 / 0.2);
-  --inverse-highlight: rgb(255 255 255 / 0.28);
-  --inverse-glow-primary: rgb(99 102 241 / 0.4);
-  --inverse-glow-success: rgb(52 211 153 / 0.2);
-  --overlay: rgb(2 6 23 / 0.55);
+  --inverse-border: rgb(255 255 255 / 0.13);
+  --inverse-text: #eef2ff;
+  --inverse-text-soft: #cbd5f5;
+  --inverse-muted: #9aa8cf;
+  --inverse-brand: #b9c3ff;
+  --inverse-brand-strong: #d6dcff;
+  --inverse-success: #7df0c4;
+  --inverse-success-soft: rgb(62 224 161 / 0.2);
+  --inverse-highlight: rgb(255 255 255 / 0.26);
+  --inverse-glow-primary: rgb(109 94 252 / 0.45);
+  --inverse-glow-success: rgb(62 224 161 / 0.22);
+  --overlay: rgb(2 6 23 / 0.62);
 }
 
 /*
@@ -267,9 +271,70 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--bg);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 620px at 100% -8%, color-mix(in srgb, var(--primary) 13%, transparent), transparent 62%),
+    radial-gradient(900px 540px at 0% 0%, color-mix(in srgb, var(--success) 8%, transparent), transparent 58%);
+  background-attachment: fixed;
   color: var(--text);
   font-family: var(--font-sans), sans-serif;
+}
+
+/* ---------------------------------------------------------------------------
+ * Redesign utilities (Dreams LMS structure + ContraQuest / Capi arcade accents)
+ * ------------------------------------------------------------------------- */
+.arcade-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--inverse-text) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--inverse-text) 7%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.dot-grid {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--text) 14%, transparent) 1px,
+    transparent 1.3px
+  );
+  background-size: 16px 16px;
+}
+
+.text-gradient-brand {
+  background-image: linear-gradient(105deg, var(--primary-strong), var(--primary) 48%, var(--success));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* A soft floating loop for decorative hero art only. The reduced-motion rule
+   below collapses it for users who ask the OS to reduce motion. */
+@keyframes float-soft {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 12px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .float-soft {
+    animation: float-soft 5.5s ease-in-out infinite;
+  }
+
+  .pulse-ring {
+    animation: pulse-ring 2.4s ease-out infinite;
+  }
 }
 
 ::selection {

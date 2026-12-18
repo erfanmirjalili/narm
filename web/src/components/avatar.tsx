@@ -6,7 +6,7 @@ export function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md"
   return (
     <span
       aria-hidden
-      className={`grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand via-brand-strong to-brand-ink font-black text-on-brand ${className}`}
+      className={`grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand via-brand-strong to-brand-ink font-black text-on-brand ring-2 ring-surface ${className}`}
     >
       {initial}
     </span>

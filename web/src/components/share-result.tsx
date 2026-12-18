@@ -22,14 +22,14 @@ export function ShareResult({ attemptId }: { attemptId: string }) {
   }
 
   return (
-    <div className="mt-4 rounded-xl border border-dashed border-line-strong bg-surface p-4">
-      <p className="text-sm font-bold text-ink">نتیجه‌ات را به اشتراک بگذار</p>
+    <div className="mt-5 rounded-2xl border border-dashed border-line-strong bg-surface/75 p-4">
+      <p className="text-sm font-black text-ink">نتیجه‌ات را به اشتراک بگذار</p>
       <p className="mt-1.5 text-xs leading-6 text-muted">
         این صفحهٔ نتیجه عمومی است و هر کسی با لینک آن را می‌بیند. به‌طور پیش‌فرض
         فقط نام کوچک تو نشان داده می‌شود و لینک بعد از ۳۰ روز خودش بسته می‌شود.
       </p>
 
-      <label className="mt-3 flex w-fit cursor-pointer items-center gap-2 text-xs font-medium text-ink-soft">
+      <label className="mt-3 flex w-fit cursor-pointer items-center gap-2 rounded-full bg-surface-2 px-3 py-1.5 text-xs font-semibold text-ink-soft ring-1 ring-inset ring-line">
         <input
           type="checkbox"
           checked={hideName}
@@ -40,7 +40,7 @@ export function ShareResult({ attemptId }: { attemptId: string }) {
       </label>
 
       {error ? (
-        <p role="alert" className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger-ink">
+        <p role="alert" className="mt-3 rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger-ink">
           {error}
         </p>
       ) : null}
@@ -50,7 +50,7 @@ export function ShareResult({ attemptId }: { attemptId: string }) {
         onClick={handleShare}
         disabled={pending}
         data-testid="share-result-button"
-        className="mt-3 rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-on-brand shadow-sm transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
+        className="mt-3 rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
       >
         {pending ? "در حال ساخت لینک…" : "اشتراک‌گذاری نتیجه"}
       </button>

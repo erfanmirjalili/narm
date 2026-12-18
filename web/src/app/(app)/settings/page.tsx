@@ -6,6 +6,8 @@ import { AvatarArt } from "@/components/avatar-art";
 import { APP_TIME_ZONE } from "@/domain/local-day";
 import { getUserSettings } from "@/server/services/settings";
 import { updateSettingsAction } from "@/server/actions/settings";
+import { PageHeader } from "@/components/ui";
+import { ClockIcon, PaletteIcon, PawIcon, SettingsIcon, UserIcon } from "@/components/icons";
 
 export const metadata: Metadata = { title: "تنظیمات" };
 
@@ -21,6 +23,57 @@ function hourLabel(hour: number): string {
   return hour.toLocaleString("fa-IR", { minimumIntegerDigits: 2 });
 }
 
+const inputClass =
+  "w-full rounded-2xl border border-line bg-surface-2/50 px-4 py-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-4 focus:ring-brand/15";
+
+const selectClass = `${inputClass} appearance-none`;
+
+function SectionCard({
+  id,
+  icon: Icon,
+  title,
+  description,
+  children,
+  tone = "brand",
+}: {
+  id: string;
+  icon: typeof UserIcon;
+  title: string;
+  description: string;
+  children: React.ReactNode;
+  tone?: "brand" | "accent" | "warn";
+}) {
+  const tones = {
+    brand: "bg-brand-soft text-brand-ink ring-brand/25",
+    accent: "bg-accent-soft text-accent-ink ring-accent/25",
+    warn: "bg-warn-soft text-warn-ink ring-warn/25",
+  } as const;
+
+  return (
+    <section
+      aria-labelledby={id}
+      className="relative overflow-hidden rounded-[2rem] border border-line bg-surface p-5 shadow-card sm:p-6"
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -end-12 -top-16 size-40 rounded-full bg-brand/5 blur-2xl"
+      />
+      <div className="relative flex items-start gap-3.5">
+        <span className={`grid size-11 shrink-0 place-items-center rounded-2xl ring-1 ring-inset ${tones[tone]}`}>
+          <Icon className="size-5" />
+        </span>
+        <div>
+          <h2 id={id} className="text-lg font-black text-ink">
+            {title}
+          </h2>
+          <p className="mt-1 text-xs leading-6 text-muted">{description}</p>
+        </div>
+      </div>
+      <div className="relative mt-5">{children}</div>
+    </section>
+  );
+}
+
 export default async function SettingsPage({ searchParams }: SettingsPageProps) {
   const user = await requireUser("/settings");
   const settings = await getUserSettings(user.id);
@@ -33,24 +86,27 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
   const hours = Array.from({ length: 24 }, (_, hour) => hour);
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-8">
-      <header className="space-y-2">
-        <p className="text-xs font-semibold tracking-widest text-brand">حساب من</p>
-        <h1 className="text-2xl font-bold text-ink sm:text-3xl">تنظیمات</h1>
-        <p className="max-w-2xl text-sm leading-7 text-muted">
-          نام، آواتار و منطقهٔ زمانی روی ناوبری و مرز روز اثر می‌گذارند؛ صدا و
-          ساعات آرام فقط رفتار پت را کنترل می‌کنند و هیچ تأثیری روی درس، کوییز،
-          XP یا نمره ندارند.
-        </p>
-      </header>
+    <div className="mx-auto w-full max-w-3xl space-y-7">
+      <PageHeader
+        eyebrow="حساب من"
+        icon={SettingsIcon}
+        title="تنظیمات"
+        description="نام، آواتار و منطقهٔ زمانی روی ناوبری و مرز روز اثر می‌گذارند؛ صدا و ساعات آرام فقط رفتار پت را کنترل می‌کنند و هیچ تأثیری روی درس، کوییز، XP یا نمره ندارند."
+      />
 
       {saved ? (
-        <p role="status" className="rounded-xl bg-accent-soft px-4 py-3 text-sm text-accent-ink">
+        <p
+          role="status"
+          className="rounded-2xl bg-accent-soft px-4 py-3 text-sm font-semibold text-accent-ink ring-1 ring-inset ring-accent/25"
+        >
           تنظیمات ذخیره شد.
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger-ink">
+        <p
+          role="alert"
+          className="rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger-ink ring-1 ring-inset ring-danger/25"
+        >
           {error}
         </p>
       ) : null}
@@ -58,24 +114,17 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
       <form
         action={updateSettingsAction}
         data-testid="settings-form"
-        className="space-y-8"
+        className="space-y-5"
       >
-        <section
-          aria-labelledby="profile-title"
-          className="space-y-5 rounded-2xl border border-line bg-surface p-5 shadow-card"
+        <SectionCard
+          id="profile-title"
+          icon={UserIcon}
+          title="پروفایل"
+          description="ایمیل حساب قابل تغییر نیست؛ برای تغییر آن با پشتیبانی تماس بگیر."
         >
-          <div>
-            <h2 id="profile-title" className="text-lg font-bold text-ink">
-              پروفایل
-            </h2>
-            <p className="mt-1 text-xs leading-6 text-muted">
-              ایمیل حساب قابل تغییر نیست؛ برای تغییر آن با پشتیبانی تماس بگیر.
-            </p>
-          </div>
-
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-ink">
+              <label htmlFor="name" className="mb-1.5 block text-xs font-bold text-ink-soft">
                 نام نمایشی
               </label>
               <input
@@ -86,11 +135,11 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                 maxLength={40}
                 defaultValue={settings.name}
                 autoComplete="nickname"
-                className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                className={inputClass}
               />
             </div>
             <div>
-              <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-ink">
+              <label htmlFor="email" className="mb-1.5 block text-xs font-bold text-ink-soft">
                 ایمیل
               </label>
               <input
@@ -98,14 +147,14 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                 value={settings.email}
                 readOnly
                 dir="ltr"
-                className="w-full cursor-not-allowed rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm text-muted outline-none"
+                className="w-full cursor-not-allowed rounded-2xl border border-line bg-surface-2 px-4 py-3 text-sm text-muted outline-none"
               />
             </div>
           </div>
 
-          <fieldset>
-            <legend className="mb-2 text-sm font-medium text-ink">آواتار</legend>
-            <div className="grid max-w-sm grid-cols-2 gap-3">
+          <fieldset className="mt-5">
+            <legend className="mb-2.5 text-xs font-bold text-ink-soft">آواتار</legend>
+            <div className="grid max-w-md grid-cols-2 gap-3">
               {AVATARS.map((avatar) => (
                 <label key={avatar.key} className="cursor-pointer">
                   <input
@@ -115,36 +164,30 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                     defaultChecked={settings.avatar === avatar.key}
                     className="peer sr-only"
                   />
-                  <span className="flex flex-col items-center gap-2 rounded-xl border border-line bg-surface px-2 py-4 text-xs text-muted transition peer-checked:border-brand peer-checked:bg-brand-soft peer-checked:text-brand-ink peer-focus-visible:ring-2 peer-focus-visible:ring-brand/40">
-                    <span className="grid size-16 place-items-center overflow-hidden rounded-2xl bg-gradient-to-br from-brand via-brand-strong to-brand-ink">
-                      <AvatarArt avatar={avatar.key} className="size-14" />
+                  <span className="relative flex flex-col items-center gap-2.5 overflow-hidden rounded-3xl border border-line bg-surface-2/50 px-3 py-5 text-xs font-bold text-muted transition hover:border-line-strong peer-checked:border-brand peer-checked:bg-brand-soft peer-checked:text-brand-ink peer-checked:shadow-[0_0_0_3px_color-mix(in_srgb,var(--primary)_15%,transparent)] peer-focus-visible:ring-4 peer-focus-visible:ring-brand/25">
+                    <span className="absolute -end-6 -top-8 size-20 rounded-full bg-brand/10 blur-xl" />
+                    <span className="relative grid size-20 place-items-center overflow-hidden rounded-2xl bg-gradient-to-br from-brand via-brand-strong to-brand-ink shadow-sm ring-4 ring-surface">
+                      <AvatarArt avatar={avatar.key} className="size-[4.5rem]" />
                     </span>
-                    {avatar.label}
+                    <span className="relative">{avatar.label}</span>
                   </span>
                 </label>
               ))}
             </div>
           </fieldset>
-        </section>
+        </SectionCard>
 
-        <section
-          aria-labelledby="timezone-title"
-          className="space-y-3 rounded-2xl border border-line bg-surface p-5 shadow-card"
+        <SectionCard
+          id="timezone-title"
+          icon={ClockIcon}
+          tone="accent"
+          title="منطقهٔ زمانی"
+          description="مرز روز استریک، کوئست، XP روزانه و لیدربورد هفتگی از این منطقه محاسبه می‌شود. تغییر آن داده‌های قبلی را جابه‌جا نمی‌کند؛ فقط محاسبات بعدی با منطقهٔ جدید انجام می‌شوند."
         >
-          <div>
-            <h2 id="timezone-title" className="text-lg font-bold text-ink">
-              منطقهٔ زمانی
-            </h2>
-            <p className="mt-1 text-xs leading-7 text-muted">
-              مرز روز استریک، کوئست، XP روزانه و لیدربورد هفتگی از این منطقه
-              محاسبه می‌شود. تغییر آن داده‌های قبلی را جابه‌جا نمی‌کند؛ فقط
-              محاسبات بعدی با منطقهٔ جدید انجام می‌شوند.
-            </p>
-          </div>
           <div>
             <label
               htmlFor="timeZone"
-              className="mb-1.5 block text-sm font-medium text-ink"
+              className="mb-1.5 block text-xs font-bold text-ink-soft"
             >
               منطقهٔ زمانی
             </label>
@@ -152,7 +195,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
               id="timeZone"
               name="timeZone"
               defaultValue={currentTimeZone}
-              className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+              className={selectClass}
             >
               {TIME_ZONE_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -161,59 +204,52 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
               ))}
             </select>
           </div>
-        </section>
+        </SectionCard>
 
-        <section
-          aria-labelledby="pet-title"
-          className="space-y-4 rounded-2xl border border-line bg-surface p-5 shadow-card"
+        <SectionCard
+          id="pet-title"
+          icon={PawIcon}
+          tone="warn"
+          title="پت و صدا"
+          description="این گزینه‌ها فقط نمایش پت را کنترل می‌کنند. هیچ XP، محدودیت یا نمره‌ای به آن‌ها وابسته نیست."
         >
-          <div>
-            <h2 id="pet-title" className="text-lg font-bold text-ink">
-              پت و صدا
-            </h2>
-            <p className="mt-1 text-xs leading-6 text-muted">
-              این گزینه‌ها فقط نمایش پت را کنترل می‌کنند. هیچ XP، محدودیت یا
-              نمره‌ای به آن‌ها وابسته نیست.
-            </p>
-          </div>
-
-          <div className="space-y-3">
-            <label className="flex items-start gap-3 text-sm text-ink">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-surface-2/50 p-4 text-sm text-ink transition hover:border-line-strong has-[:checked]:border-brand/40 has-[:checked]:bg-brand-soft/50">
               <input
                 type="checkbox"
                 name="soundEnabled"
                 defaultChecked={settings.soundEnabled}
-                className="mt-0.5 size-4 accent-brand"
+                className="mt-0.5 size-4 shrink-0 accent-brand"
               />
               <span>
-                صدای پت
-                <span className="mt-0.5 block text-xs text-muted">
+                <span className="block font-bold">صدای پت</span>
+                <span className="mt-0.5 block text-xs leading-6 text-muted">
                   افکت‌های صوتی واکنش‌های پت پخش شوند.
                 </span>
               </span>
             </label>
 
-            <label className="flex items-start gap-3 text-sm text-ink">
+            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-surface-2/50 p-4 text-sm text-ink transition hover:border-line-strong has-[:checked]:border-brand/40 has-[:checked]:bg-brand-soft/50">
               <input
                 type="checkbox"
                 name="petMuted"
                 defaultChecked={settings.petMuted}
-                className="mt-0.5 size-4 accent-brand"
+                className="mt-0.5 size-4 shrink-0 accent-brand"
               />
               <span>
-                بی‌صدا کردن پت
-                <span className="mt-0.5 block text-xs text-muted">
+                <span className="block font-bold">بی‌صدا کردن پت</span>
+                <span className="mt-0.5 block text-xs leading-6 text-muted">
                   حباب و واکنش‌ها پنهان می‌شوند، خود پت دیده می‌شود.
                 </span>
               </span>
             </label>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="quietHoursStart"
-                className="mb-1.5 block text-sm font-medium text-ink"
+                className="mb-1.5 block text-xs font-bold text-ink-soft"
               >
                 شروع ساعات آرام
               </label>
@@ -221,7 +257,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                 id="quietHoursStart"
                 name="quietHoursStart"
                 defaultValue={settings.quietHoursStart}
-                className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                className={selectClass}
               >
                 {hours.map((hour) => (
                   <option key={hour} value={hour}>
@@ -233,7 +269,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
             <div>
               <label
                 htmlFor="quietHoursEnd"
-                className="mb-1.5 block text-sm font-medium text-ink"
+                className="mb-1.5 block text-xs font-bold text-ink-soft"
               >
                 پایان ساعات آرام
               </label>
@@ -241,7 +277,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                 id="quietHoursEnd"
                 name="quietHoursEnd"
                 defaultValue={settings.quietHoursEnd}
-                className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                className={selectClass}
               >
                 {hours.map((hour) => (
                   <option key={hour} value={hour}>
@@ -251,21 +287,22 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
               </select>
             </div>
           </div>
-          <p className="text-xs leading-6 text-muted">
+          <p className="mt-3 flex items-center gap-1.5 text-xs leading-6 text-muted">
+            <PaletteIcon className="size-3.5 shrink-0 text-brand" />
             بازهٔ پیش‌فرض {fa(22)} تا {fa(8)} است و می‌تواند از نیمه‌شب عبور کند.
           </p>
-        </section>
+        </SectionCard>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface/90 p-3 shadow-pop backdrop-blur">
+          <span className="px-1 text-xs text-muted">
+            تغییرات بلافاصله در هدر و داشبورد دیده می‌شوند.
+          </span>
           <button
             type="submit"
-            className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-on-brand transition hover:bg-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+            className="rounded-2xl bg-brand px-6 py-2.5 text-sm font-black text-on-brand shadow-sm transition hover:bg-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25"
           >
             ذخیرهٔ تنظیمات
           </button>
-          <span className="text-xs text-muted">
-            تغییرات بلافاصله در هدر و داشبورد دیده می‌شوند.
-          </span>
         </div>
       </form>
     </div>

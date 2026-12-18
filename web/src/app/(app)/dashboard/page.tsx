@@ -14,10 +14,14 @@ import { pickNextStep } from "@/domain/gamification/adaptive";
 import { xpForLevel, xpIntoLevel, xpToNextLevel } from "@/domain/gamification/rules";
 import { ProgressBar } from "@/components/progress-bar";
 import { XpAmount } from "@/components/xp-amount";
+import { PageHeader, SectionHeader } from "@/components/ui";
 import {
+  AwardIcon,
   BoltIcon,
   BookIcon,
+  CheckIcon,
   LayersIcon,
+  SparklesIcon,
   TargetIcon,
 } from "@/components/icons";
 
@@ -34,22 +38,34 @@ function StatCard({
   value,
   hint,
   icon: Icon,
+  tone = "brand",
 }: {
   label: string;
   value: string;
   hint?: ReactNode;
   icon: ComponentType<{ className?: string }>;
+  tone?: "brand" | "accent" | "warn";
 }) {
+  const tones = {
+    brand: "bg-brand-soft text-brand-ink ring-brand/20",
+    accent: "bg-accent-soft text-accent-ink ring-accent/20",
+    warn: "bg-warn-soft text-warn-ink ring-warn/20",
+  } as const;
+
   return (
-    <div className="group rounded-2xl border border-line bg-surface p-5 shadow-card transition motion-safe:hover:-translate-y-0.5 hover:border-line-strong hover:shadow-pop">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-medium text-muted">{label}</p>
-        <span className="grid size-8 place-items-center rounded-lg bg-surface-2 text-ink-soft transition group-hover:bg-brand-soft group-hover:text-brand-ink">
+    <div className="group relative overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-card transition motion-safe:hover:-translate-y-0.5 hover:border-line-strong hover:shadow-pop">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -end-8 -top-10 size-24 rounded-full bg-brand/10 blur-2xl opacity-0 transition group-hover:opacity-100"
+      />
+      <div className="relative flex items-center justify-between gap-2">
+        <p className="text-xs font-semibold text-muted">{label}</p>
+        <span className={`grid size-9 place-items-center rounded-xl ring-1 ring-inset ${tones[tone]}`}>
           <Icon className="size-4" />
         </span>
       </div>
-      <p className="mt-2 text-2xl font-black text-ink">{value}</p>
-      {hint ? <p className="mt-1 text-[11px] leading-5 text-muted">{hint}</p> : null}
+      <p className="relative mt-2 text-2xl font-black text-ink">{value}</p>
+      {hint ? <p className="relative mt-1 text-[11px] leading-5 text-muted">{hint}</p> : null}
     </div>
   );
 }
@@ -116,42 +132,74 @@ export default async function DashboardPage() {
     100,
     Math.round((daily.xpToday / daily.dailyCap) * 100),
   );
+  const completedQuests = quests.quests.filter(
+    (quest) => quest.status === "COMPLETED",
+  ).length;
 
   return (
     <div className="space-y-8">
-      <header className="space-y-2">
-        <p className="text-xs font-semibold tracking-widest text-brand">پیشرفت من</p>
-        <h1 className="text-2xl font-bold text-ink sm:text-3xl">
-          {user.name ?? "یادگیرنده"}، اینجا مسیرت را می‌بینی
-        </h1>
-        <p className="max-w-2xl text-sm leading-7 text-muted">
-          از اینجا می‌بینی کجای مسیری، امروز چه کاری بیشتر کمکت می‌کند و با هر
-          کوییز چه چیزی به دست آورده‌ای.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="پیشرفت من"
+        icon={TargetIcon}
+        title={`${user.name ?? "یادگیرنده"}، اینجا مسیرت را می‌بینی`}
+        description="از اینجا می‌بینی کجای مسیری، امروز چه کاری بیشتر کمکت می‌کند و با هر کوییز چه چیزی به دست آورده‌ای."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-warn/30 bg-warn-soft px-3 py-1.5 text-xs font-bold text-warn-ink">
+              <span aria-hidden="true">🔥</span>
+              {daily.streak} روز پیاپی
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-brand/25 bg-brand-soft px-3 py-1.5 text-xs font-bold text-brand-ink">
+              <BoltIcon className="size-3.5" />
+              سطح {user.level}
+            </span>
+          </div>
+        }
+      />
 
-      <section
-        aria-labelledby="next-step-title"
-        data-testid="next-step"
-        data-kind={nextStep.kind}
-        className="rounded-3xl border border-brand/30 bg-gradient-to-bl from-brand-soft via-surface to-surface p-5 shadow-card sm:p-6"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold tracking-widest text-brand-ink">
+      <section className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
+        <section
+          aria-labelledby="next-step-title"
+          data-testid="next-step"
+          data-kind={nextStep.kind}
+          className="relative flex flex-col justify-between overflow-hidden rounded-[2rem] border border-brand/30 bg-gradient-to-bl from-brand-soft via-surface to-surface p-6 shadow-card sm:p-7"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -end-16 -top-20 size-56 rounded-full bg-brand/15 blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-24 -start-12 size-52 rounded-full bg-accent/10 blur-3xl"
+          />
+          <div className="relative flex flex-wrap items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-2 rounded-full border border-brand/25 bg-surface/70 px-3 py-1 text-[11px] font-bold tracking-widest text-brand-ink">
+              <SparklesIcon className="size-3.5" />
               قدم بعدی
-            </p>
+            </span>
+            <span className="text-[11px] font-medium text-muted">
+              پیشنهاد بر اساس فعالیت اخیرت
+            </span>
+          </div>
+
+          <div className="relative mt-5">
             <h2
               id="next-step-title"
-              className="mt-1 text-lg font-bold text-ink sm:text-xl"
+              className="text-xl font-black leading-snug text-ink sm:text-2xl"
             >
               {nextStep.title}
             </h2>
-            <p className="mt-1 max-w-2xl text-sm leading-7 text-muted">
+            <p className="mt-2 max-w-2xl text-sm leading-7 text-muted">
               {nextStep.description}
             </p>
             {nextStep.kind === "quest" && activeQuest ? (
-              <div className="mt-3 max-w-sm">
+              <div className="mt-4 max-w-sm">
+                <div className="mb-1.5 flex items-center justify-between text-[11px] text-muted">
+                  <span>پیشرفت کوئست</span>
+                  <span className="font-bold tabular-nums text-ink-soft">
+                    {Math.min(activeQuest.progress, activeQuest.target)} از {activeQuest.target}
+                  </span>
+                </div>
                 <ProgressBar
                   value={Math.min(
                     100,
@@ -160,70 +208,53 @@ export default async function DashboardPage() {
                     ),
                   )}
                   label={`پیشرفت کوئست ${activeQuest.title}`}
-                  size="sm"
+                  size="md"
                 />
               </div>
             ) : null}
           </div>
-          <Link
-            href={nextStep.href}
-            className="shrink-0 rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-on-brand shadow-sm transition hover:bg-brand-strong"
-          >
-            همین حالا شروع کن ←
-          </Link>
-        </div>
-      </section>
 
-      {user.role === "TEACHER" ? (
-        <section
-          aria-labelledby="teacher-tools"
-          className="rounded-3xl border border-brand/30 bg-gradient-to-bl from-brand-soft via-surface to-surface p-5 shadow-card sm:p-6"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold tracking-widest text-brand-ink">
-                ابزارهای معلم
-              </p>
-              <h2 id="teacher-tools" className="mt-1 text-lg font-bold text-ink">
-                پنل معلم
-              </h2>
-              <p className="mt-1 max-w-2xl text-sm leading-7 text-muted">
-                دورهٔ جدید بساز، درس و سؤال اضافه کن و برای بازبینی بفرست.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Link
-                href="/teacher/courses/new"
-                className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-on-brand transition hover:bg-brand-strong"
-              >
-                + دورهٔ جدید
-              </Link>
-              <Link
-                href="/teacher/courses"
-                className="rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-soft transition hover:border-line-strong hover:text-ink"
-              >
-                مدیریت دوره‌ها
-              </Link>
-            </div>
+          <div className="relative mt-6 flex flex-wrap items-center gap-3">
+            <Link
+              href={nextStep.href}
+              className="inline-flex items-center gap-2 rounded-2xl bg-brand px-5 py-3 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
+            >
+              همین حالا شروع کن
+              <span aria-hidden="true">←</span>
+            </Link>
+            <Link
+              href="/courses"
+              className="rounded-2xl border border-line bg-surface/70 px-5 py-3 text-sm font-semibold text-ink-soft transition hover:border-line-strong hover:bg-surface hover:text-ink"
+            >
+              دیدن دوره‌ها
+            </Link>
           </div>
         </section>
-      ) : null}
 
-      <section className="grid gap-4 lg:grid-cols-[1.15fr_2fr]">
-        <div className="relative overflow-hidden rounded-3xl bg-inverse-bg p-6 text-inverse-text shadow-2xl ring-1 ring-inverse-border">
-          <div className="pointer-events-none absolute -end-16 -top-20 size-52 rounded-full bg-inverse-glow-primary blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-20 -start-16 size-52 rounded-full bg-inverse-glow-success blur-3xl" />
+        <div className="relative overflow-hidden rounded-[2rem] bg-inverse-bg p-6 text-inverse-text shadow-2xl ring-1 ring-inverse-border">
+          <div
+            aria-hidden="true"
+            className="arcade-grid pointer-events-none absolute inset-0 opacity-40"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -end-16 -top-20 size-52 rounded-full bg-inverse-glow-primary blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-20 -start-16 size-52 rounded-full bg-inverse-glow-success blur-3xl"
+          />
 
           <div className="relative flex items-center gap-5">
             <div
               className="grid size-24 shrink-0 place-items-center rounded-full"
               style={{
-                background: `conic-gradient(color-mix(in srgb, var(--brand) 65%, white) ${levelProgress * 3.6}deg, var(--inverse-highlight) 0deg)`,
+                background: `conic-gradient(color-mix(in srgb, var(--inverse-success) 78%, white) ${levelProgress * 3.6}deg, var(--inverse-surface-strong) 0deg)`,
               }}
               role="img"
               aria-label={`${levelProgress}% پیشرفت تا سطح ${user.level + 1}`}
             >
-              <div className="grid size-[84px] place-items-center rounded-full bg-inverse-bg">
+              <div className="grid size-[84px] place-items-center rounded-full bg-inverse-bg ring-1 ring-inset ring-inverse-border">
                 <span className="text-[10px] text-inverse-muted">سطح</span>
                 <span className="text-3xl font-black leading-none">{user.level}</span>
               </div>
@@ -255,24 +286,24 @@ export default async function DashboardPage() {
             </div>
           </div>
 
-          <div className="relative mt-5 grid grid-cols-2 gap-3 border-t border-inverse-border pt-4">
-            <div className="flex min-w-0 items-center gap-2.5">
+          <div className="relative mt-5 grid grid-cols-2 gap-2 border-t border-inverse-border pt-4">
+            <div className="flex min-w-0 items-center gap-2.5 rounded-2xl bg-inverse-surface px-3 py-2.5">
               <span
-                className="grid size-9 shrink-0 place-items-center rounded-lg bg-inverse-surface-strong text-base"
+                className="grid size-9 shrink-0 place-items-center rounded-xl bg-inverse-surface-strong text-base"
                 aria-hidden="true"
               >
                 🔥
               </span>
               <div className="min-w-0">
-                <p className="text-[10px] text-inverse-muted">استریک</p>
+                <p className="text-[10px] text-inverse-muted">روزهای پیوسته</p>
                 <p className="truncate text-sm font-bold text-inverse-text">
                   {daily.streak} روز
                 </p>
               </div>
             </div>
-            <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5 rounded-2xl bg-inverse-surface px-3 py-2.5">
               <span
-                className="grid size-9 shrink-0 place-items-center rounded-lg bg-inverse-surface-strong text-base"
+                className="grid size-9 shrink-0 place-items-center rounded-xl bg-inverse-surface-strong text-base"
                 aria-hidden="true"
               >
                 🎯
@@ -288,59 +319,105 @@ export default async function DashboardPage() {
             </div>
           </div>
         </div>
+      </section>
 
-        <div className="grid grid-cols-2 gap-4">
-          <StatCard
-            label="درس کامل‌شده"
-            value={String(data.stats.completedLessons)}
-            hint="درس‌های یکتایی که حداقل یک بار کامل کرده‌ای"
-            icon={BookIcon}
+      {user.role === "TEACHER" ? (
+        <section
+          aria-labelledby="teacher-tools"
+          className="relative overflow-hidden rounded-[2rem] border border-line bg-surface p-6 shadow-card sm:p-7"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -end-16 -top-20 size-52 rounded-full bg-accent/10 blur-3xl"
           />
-          <StatCard
-            label="تلاش در کوییز"
-            value={String(data.stats.totalAttempts)}
-            hint="شامل تمرین‌های تکراری و بهبود نمره"
-            icon={LayersIcon}
-          />
-          <StatCard
-            label="دقت پاسخ‌ها"
-            value={`${data.stats.accuracy}%`}
-            hint={`${data.stats.correctAnswers} درست از ${data.stats.totalAnswers} پاسخ`}
-            icon={TargetIcon}
-          />
-          <StatCard
-            label="XP کل"
-            value={String(user.xp)}
-            hint={
-              <>
-                تا <XpAmount amount={remaining} />
-              </>
-            }
-            icon={BoltIcon}
-          />
-        </div>
+          <div className="relative flex flex-wrap items-center justify-between gap-5">
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold tracking-widest text-brand">
+                ابزارهای معلم
+              </p>
+              <h2 id="teacher-tools" className="mt-1 text-lg font-black text-ink">
+                پنل معلم
+              </h2>
+              <p className="mt-1 max-w-2xl text-sm leading-7 text-muted">
+                دورهٔ جدید بساز، درس و سؤال اضافه کن و برای بازبینی بفرست.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href="/teacher/courses/new"
+                className="rounded-2xl bg-brand px-4 py-2.5 text-sm font-bold text-on-brand transition hover:bg-brand-strong"
+              >
+                + دورهٔ جدید
+              </Link>
+              <Link
+                href="/teacher/courses"
+                className="rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-soft transition hover:border-line-strong hover:text-ink"
+              >
+                مدیریت دوره‌ها
+              </Link>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard
+          label="درس کامل‌شده"
+          value={String(data.stats.completedLessons)}
+          hint="درس‌های یکتایی که حداقل یک بار کامل کرده‌ای"
+          icon={BookIcon}
+          tone="brand"
+        />
+        <StatCard
+          label="تلاش در کوییز"
+          value={String(data.stats.totalAttempts)}
+          hint="شامل تمرین‌های تکراری و بهبود نمره"
+          icon={LayersIcon}
+          tone="warn"
+        />
+        <StatCard
+          label="دقت پاسخ‌ها"
+          value={`${data.stats.accuracy}%`}
+          hint={`${data.stats.correctAnswers} درست از ${data.stats.totalAnswers} پاسخ`}
+          icon={TargetIcon}
+          tone="accent"
+        />
+        <StatCard
+          label="XP کل"
+          value={String(user.xp)}
+          hint={
+            <>
+              تا <XpAmount amount={remaining} />
+            </>
+          }
+          icon={BoltIcon}
+          tone="brand"
+        />
       </section>
 
       <section aria-labelledby="path-tools" className="space-y-3">
-        <h2 id="path-tools" className="text-lg font-bold text-ink">
-          ابزارهای مسیر
-        </h2>
+        <SectionHeader id="path-tools" title="ابزارهای مسیر" />
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+          <div className="group relative overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-card transition motion-safe:hover:-translate-y-0.5 hover:border-brand/40">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-ink">تعیین سطح اختیاری</p>
-                <p className="mt-1 text-sm leading-6 text-muted">
-                  {placement.status === "COMPLETED" && placement.recommendedLesson
-                    ? `درس پیشنهادی تو: ${placement.recommendedLesson.title}`
-                    : placement.status === "IN_PROGRESS"
-                      ? "آزمون تعیین سطح نیمه‌کاره مانده است؛ از همان‌جا ادامه بده."
-                      : `${placement.totalQuestions} سؤال کوتاه برای پیدا کردن نقطهٔ شروع. هیچ درسی قفل نمی‌شود.`}
-                </p>
+              <div className="flex min-w-0 gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand/20">
+                  <TargetIcon className="size-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-black text-ink">تعیین سطح اختیاری</p>
+                  <p className="mt-1 text-sm leading-6 text-muted">
+                    {placement.status === "COMPLETED" && placement.recommendedLesson
+                      ? `درس پیشنهادی تو: ${placement.recommendedLesson.title}`
+                      : placement.status === "IN_PROGRESS"
+                        ? "آزمون تعیین سطح نیمه‌کاره مانده است؛ از همان‌جا ادامه بده."
+                        : `${placement.totalQuestions} سؤال کوتاه برای پیدا کردن نقطهٔ شروع. هیچ درسی قفل نمی‌شود.`}
+                  </p>
+                </div>
               </div>
               <Link
                 href="/placement"
-                className="shrink-0 rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-canvas transition hover:opacity-85"
+                className="shrink-0 rounded-xl bg-ink px-4 py-2 text-xs font-bold text-canvas transition hover:opacity-85"
               >
                 {placement.status === "COMPLETED"
                   ? "دیدن نتیجه"
@@ -353,32 +430,38 @@ export default async function DashboardPage() {
             {placement.status === "COMPLETED" && placement.recommendedLesson ? (
               <Link
                 href={`/courses/${placement.recommendedLesson.courseSlug}/lessons/${placement.recommendedLesson.slug}`}
-                className="mt-3 inline-block text-sm font-medium text-brand-ink transition hover:text-brand"
+                className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-ink transition hover:text-brand"
               >
-                شروع از درس پیشنهادی ←
+                شروع از درس پیشنهادی
+                <span aria-hidden="true">←</span>
               </Link>
             ) : null}
           </div>
 
-          <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+          <div className="group relative overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-card transition motion-safe:hover:-translate-y-0.5 hover:border-accent/40">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-ink">مرور اشتباه‌ها</p>
-                <p className="mt-1 text-sm leading-6 text-muted">
-                  {review.eligibleCount >= review.minQuestions
-                    ? `${review.eligibleCount} سؤال از اشتباه‌های ${review.windowDays} روز گذشته آمادهٔ مرور است.`
-                    : `با ${review.minQuestions} اشتباه در ${review.windowDays} روز گذشته، مرور فعال می‌شود.`}
-                </p>
+              <div className="flex min-w-0 gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-accent-soft text-accent-ink ring-1 ring-inset ring-accent/20">
+                  <SparklesIcon className="size-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-black text-ink">مرور اشتباه‌ها</p>
+                  <p className="mt-1 text-sm leading-6 text-muted">
+                    {review.eligibleCount >= review.minQuestions
+                      ? `${review.eligibleCount} سؤال از اشتباه‌های ${review.windowDays} روز گذشته آمادهٔ مرور است.`
+                      : `با ${review.minQuestions} اشتباه در ${review.windowDays} روز گذشته، مرور فعال می‌شود.`}
+                  </p>
+                </div>
               </div>
               {review.eligibleCount >= review.minQuestions ? (
                 <Link
                   href="/review"
-                  className="shrink-0 rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-canvas transition hover:opacity-85"
+                  className="shrink-0 rounded-xl bg-accent px-4 py-2 text-xs font-bold text-on-accent transition hover:opacity-90"
                 >
                   شروع مرور
                 </Link>
               ) : (
-                <span className="shrink-0 rounded-xl border border-line px-4 py-2 text-sm font-semibold text-muted">
+                <span className="shrink-0 rounded-xl border border-line px-4 py-2 text-xs font-bold text-muted">
                   در انتظار
                 </span>
               )}
@@ -388,45 +471,60 @@ export default async function DashboardPage() {
       </section>
 
       <section aria-labelledby="daily-habits" className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="daily-habits" className="text-lg font-bold text-ink">
-            عادت روزانه
-          </h2>
-          <span className="text-xs text-muted">
-            <XpAmount amount={daily.xpToday} /> از{" "}
-            <XpAmount amount={daily.dailyCap} /> امروز
-          </span>
-        </div>
+        <SectionHeader
+          id="daily-habits"
+          title="عادت روزانه"
+          meta={
+            <>
+              <XpAmount amount={daily.xpToday} /> از <XpAmount amount={daily.dailyCap} />{" "}
+              امروز
+            </>
+          }
+        />
 
         <div className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-medium text-muted">استریک</p>
-              <span className="text-xl" aria-hidden="true">
+          <div className="relative overflow-hidden rounded-3xl border border-warn/25 bg-surface p-5 shadow-card">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -end-8 -top-10 size-24 rounded-full bg-warn/15 blur-2xl"
+            />
+            <div className="relative flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-muted">استریک</p>
+              <span
+                className="grid size-9 place-items-center rounded-xl bg-warn-soft text-lg ring-1 ring-inset ring-warn/20"
+                aria-hidden="true"
+              >
                 🔥
               </span>
             </div>
-            <p className="mt-2 text-2xl font-black text-ink">{daily.streak} روز</p>
-            <p className="mt-1 text-[11px] leading-5 text-muted">
+            <p className="relative mt-2 text-3xl font-black text-ink">{daily.streak} روز</p>
+            <p className="relative mt-1 text-[11px] leading-5 text-muted">
               {daily.activeToday
                 ? "امروز ثبت شد؛ فردا هم برگرد."
                 : daily.streak > 0
                   ? "با یک کوییز امروز، استریک را حفظ کن."
                   : "با اولین کوییز، استریک را شروع کن."}
             </p>
-            <p className="mt-1 text-[11px] text-muted">
+            <p className="relative mt-2 text-[11px] text-muted">
               بهترین رکورد: {daily.longestStreak} روز
             </p>
           </div>
 
-          <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-medium text-muted">هدف امروز</p>
-              <span className="text-xl" aria-hidden="true">
+          <div className="relative overflow-hidden rounded-3xl border border-accent/25 bg-surface p-5 shadow-card">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -end-8 -top-10 size-24 rounded-full bg-accent/15 blur-2xl"
+            />
+            <div className="relative flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-muted">هدف امروز</p>
+              <span
+                className="grid size-9 place-items-center rounded-xl bg-accent-soft text-lg ring-1 ring-inset ring-accent/20"
+                aria-hidden="true"
+              >
                 🎯
               </span>
             </div>
-            <p className="mt-2 text-2xl font-black text-ink">
+            <p className="relative mt-2 text-2xl font-black text-ink">
               {daily.goalReached
                 ? "انجام شد ✓"
                 : `${daily.answersToday} از ${daily.goalAnswers} پاسخ`}
@@ -435,9 +533,9 @@ export default async function DashboardPage() {
               value={goalPercent}
               label="پیشرفت هدف روزانه"
               size="sm"
-              className="mt-2"
+              className="relative mt-2"
             />
-            <p className="mt-1.5 text-[11px] leading-5 text-muted">
+            <p className="relative mt-1.5 text-[11px] leading-5 text-muted">
               {daily.goalReached
                 ? daily.goalAwarded
                   ? (
@@ -450,21 +548,28 @@ export default async function DashboardPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-medium text-muted">XP امروز</p>
-              <span className="text-xl" aria-hidden="true">
+          <div className="relative overflow-hidden rounded-3xl border border-brand/25 bg-surface p-5 shadow-card">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -end-8 -top-10 size-24 rounded-full bg-brand/15 blur-2xl"
+            />
+            <div className="relative flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-muted">XP امروز</p>
+              <span
+                className="grid size-9 place-items-center rounded-xl bg-brand-soft text-lg ring-1 ring-inset ring-brand/20"
+                aria-hidden="true"
+              >
                 ⚡
               </span>
             </div>
-            <p className="mt-2 text-2xl font-black text-ink">{daily.xpToday}</p>
+            <p className="relative mt-2 text-2xl font-black text-ink">{daily.xpToday}</p>
             <ProgressBar
               value={dailyXpPercent}
               label="XP امروز نسبت به سقف روزانه"
               size="sm"
-              className="mt-2"
+              className="relative mt-2"
             />
-            <p className="mt-1.5 text-[11px] leading-5 text-muted">
+            <p className="relative mt-1.5 text-[11px] leading-5 text-muted">
               سقف روزانه <XpAmount amount={daily.dailyCap} />؛ فردا از صفر شروع
               می‌شود.
             </p>
@@ -473,18 +578,14 @@ export default async function DashboardPage() {
       </section>
 
       <section aria-labelledby="daily-quests" className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="daily-quests" className="text-lg font-bold text-ink">
-            کوئست‌های امروز
-          </h2>
-          <span className="text-xs text-muted">
-            {quests.quests.filter((quest) => quest.status === "COMPLETED").length} از{" "}
-            {quests.quests.length} انجام شد
-          </span>
-        </div>
+        <SectionHeader
+          id="daily-quests"
+          title="کوئست‌های امروز"
+          meta={`${completedQuests} از ${quests.quests.length} انجام شد`}
+        />
 
         <ul className="grid gap-4 sm:grid-cols-3">
-          {quests.quests.map((quest) => {
+          {quests.quests.map((quest, index) => {
             const percent = Math.min(
               100,
               Math.round((quest.progress / Math.max(1, quest.target)) * 100),
@@ -496,15 +597,38 @@ export default async function DashboardPage() {
                 key={quest.code}
                 data-testid={`quest-${quest.code}`}
                 data-status={done ? "completed" : "pending"}
-                className="flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-card"
+                className={`group relative flex flex-col overflow-hidden rounded-3xl border p-5 shadow-card transition motion-safe:hover:-translate-y-0.5 ${
+                  done
+                    ? "border-accent/35 bg-gradient-to-br from-accent-soft/70 via-surface to-surface"
+                    : "border-line bg-surface hover:border-brand/40"
+                }`}
               >
+                <div
+                  aria-hidden="true"
+                  className={`absolute inset-x-0 top-0 h-1 ${
+                    done
+                      ? "bg-gradient-to-l from-accent to-brand"
+                      : "bg-gradient-to-l from-brand/60 to-transparent"
+                  }`}
+                />
                 <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm font-bold text-ink">{quest.title}</p>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`grid size-7 place-items-center rounded-lg text-[11px] font-black ${
+                        done
+                          ? "bg-accent text-on-accent"
+                          : "bg-surface-2 text-ink-soft"
+                      }`}
+                    >
+                      {done ? <CheckIcon className="size-3.5" /> : index + 1}
+                    </span>
+                    <p className="text-sm font-black text-ink">{quest.title}</p>
+                  </div>
                   <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
                       done
-                        ? "bg-accent-soft text-accent-ink"
-                        : "bg-brand-soft text-brand-ink"
+                        ? "bg-accent text-on-accent"
+                        : "bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand/20"
                     }`}
                   >
                     {done ? (
@@ -519,19 +643,19 @@ export default async function DashboardPage() {
                   </span>
                 </div>
 
-                <p className="mt-2 flex-1 text-xs leading-6 text-muted">
+                <p className="mt-3 flex-1 text-xs leading-6 text-muted">
                   {quest.description}
                   {quest.lessonTitle ? (
-                    <span className="block text-[11px] text-brand-ink">
+                    <span className="mt-1 block text-[11px] font-semibold text-brand-ink">
                       درس مرتبط: {quest.lessonTitle}
                     </span>
                   ) : null}
                 </p>
 
-                <div className="mt-3">
+                <div className="mt-4">
                   <div className="flex items-center justify-between text-[11px] text-muted">
                     <span>پیشرفت</span>
-                    <span className="font-semibold tabular-nums text-ink-soft">
+                    <span className="font-bold tabular-nums text-ink-soft">
                       {Math.min(quest.progress, quest.target)} از {quest.target}
                     </span>
                   </div>
@@ -539,7 +663,8 @@ export default async function DashboardPage() {
                     value={percent}
                     label={`پیشرفت کوئست ${quest.title}`}
                     size="sm"
-                    className="mt-1"
+                    tone={done ? "accent" : "brand"}
+                    className="mt-1.5"
                   />
                 </div>
               </li>
@@ -554,20 +679,19 @@ export default async function DashboardPage() {
       </section>
 
       <section aria-labelledby="adaptive-path" className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="adaptive-path" className="text-lg font-bold text-ink">
-            مسیر تطبیقی
-          </h2>
-          <span className="text-xs text-muted">
-            پیشنهادها مشورتی‌اند؛ هیچ درسی قفل نمی‌شود
-          </span>
-        </div>
+        <SectionHeader
+          id="adaptive-path"
+          title="مسیر تطبیقی"
+          meta="پیشنهادها مشورتی‌اند؛ هیچ درسی قفل نمی‌شود"
+        />
 
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+          <div className="rounded-3xl border border-line bg-surface p-5 shadow-card">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-bold text-ink">موضوعات ضعیف</p>
-              <span className="text-[11px] text-muted">۱۴ روز گذشته</span>
+              <p className="text-sm font-black text-ink">موضوعات ضعیف</p>
+              <span className="rounded-full bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-muted">
+                ۱۴ روز گذشته
+              </span>
             </div>
 
             {adaptive.weakTopics.length > 0 ? (
@@ -577,15 +701,15 @@ export default async function DashboardPage() {
                     <li
                       key={topic.lessonId}
                       data-testid="weak-topic"
-                      className="flex items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2"
+                      className="flex items-center justify-between gap-2 rounded-2xl bg-surface-2 px-3 py-2.5 ring-1 ring-inset ring-line"
                     >
                       <Link
                         href={`/courses/${topic.courseSlug}/lessons/${topic.lessonSlug}`}
-                        className="min-w-0 truncate text-sm font-semibold text-ink transition hover:text-brand-ink"
+                        className="min-w-0 truncate text-sm font-bold text-ink transition hover:text-brand-ink"
                       >
                         {topic.title}
                       </Link>
-                      <span className="shrink-0 text-[11px] tabular-nums text-muted">
+                      <span className="shrink-0 rounded-full bg-warn-soft px-2 py-0.5 text-[11px] font-semibold tabular-nums text-warn-ink">
                         {Math.round(topic.accuracy * 100)}٪ از {topic.answers} پاسخ
                       </span>
                     </li>
@@ -605,10 +729,10 @@ export default async function DashboardPage() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+          <div className="rounded-3xl border border-line bg-surface p-5 shadow-card">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-bold text-ink">فعالیت ۷ روز</p>
-              <span className="text-[11px] text-muted">
+              <p className="text-sm font-black text-ink">فعالیت ۷ روز</p>
+              <span className="rounded-full bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-muted">
                 {adaptive.week.totals.activeDays} روز فعال
               </span>
             </div>
@@ -618,7 +742,7 @@ export default async function DashboardPage() {
                 <div
                   role="img"
                   aria-label={`فعالیت هفت روز گذشته: ${adaptive.week.totals.answers} پاسخ در ${adaptive.week.totals.activeDays} روز`}
-                  className="mt-3 flex items-end gap-1.5"
+                  className="mt-4 flex items-end gap-1.5"
                 >
                   {adaptive.week.days.map((day) => {
                     const percent = Math.round((day.answers / peakAnswers) * 100);
@@ -626,11 +750,11 @@ export default async function DashboardPage() {
                     return (
                       <div
                         key={day.day.toISOString()}
-                        className="flex min-w-0 flex-1 flex-col items-center gap-1"
+                        className="flex min-w-0 flex-1 flex-col items-center gap-1.5"
                       >
-                        <div className="flex h-16 w-full items-end rounded-md bg-surface-2">
+                        <div className="flex h-20 w-full items-end rounded-lg bg-surface-2 p-0.5">
                           <div
-                            className="w-full rounded-md bg-brand"
+                            className="w-full rounded-md bg-gradient-to-t from-brand to-brand-strong transition-all"
                             style={{ height: `${height}%` }}
                             title={`${day.answers} پاسخ`}
                           />
@@ -658,27 +782,34 @@ export default async function DashboardPage() {
       </section>
 
       <section aria-labelledby="badges" className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="badges" className="text-lg font-bold text-ink">
-            نشان‌ها
-          </h2>
-          <Link
-            href="/achievements"
-            className="text-sm font-medium text-brand-ink transition hover:text-brand"
-          >
-            همهٔ دستاوردها ←
-          </Link>
-        </div>
+        <SectionHeader
+          id="badges"
+          title="نشان‌ها"
+          action={
+            <Link
+              href="/achievements"
+              className="inline-flex items-center gap-1 text-sm font-semibold text-brand-ink transition hover:text-brand"
+            >
+              همهٔ دستاوردها
+              <span aria-hidden="true">←</span>
+            </Link>
+          }
+        />
 
-        <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+        <div className="relative overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-card">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -end-12 -top-16 size-40 rounded-full bg-warn/10 blur-2xl"
+          />
           {earnedBadges.length > 0 ? (
-            <>
+            <div className="relative">
               <ul className="flex flex-wrap gap-2">
                 {earnedBadges.slice(0, 4).map((badge) => (
                   <li
                     key={badge.code}
-                    className="rounded-full bg-brand-soft px-3 py-1.5 text-xs font-semibold text-brand-ink"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-l from-warn/15 via-surface-2 to-brand-soft px-3 py-1.5 text-xs font-bold text-ink ring-1 ring-inset ring-line"
                   >
+                    <AwardIcon className="size-3.5 text-warn-ink" />
                     {badge.title}
                   </li>
                 ))}
@@ -692,41 +823,43 @@ export default async function DashboardPage() {
                 {earnedBadges.length} از {badges.length} نشان کسب شده؛ نشان‌ها XP نمی‌دهند و
                 فقط ثبت پیشرفت واقعی‌ت‌اند.
               </p>
-            </>
+            </div>
           ) : (
-            <>
-              <p className="text-sm font-semibold text-ink">هنوز نشانی نگرفته‌ای.</p>
+            <div className="relative">
+              <p className="text-sm font-bold text-ink">هنوز نشانی نگرفته‌ای.</p>
               <p className="mt-2 text-sm leading-6 text-muted">
                 با اولین درس کامل‌شده اولین نشانت را می‌گیری؛ شرایط همهٔ نشان‌ها در صفحهٔ
                 دستاوردها نوشته شده است.
               </p>
-            </>
+            </div>
           )}
         </div>
       </section>
 
       <section aria-labelledby="my-courses" className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="my-courses" className="text-lg font-bold text-ink">
-            دوره‌های من
-          </h2>
-          <Link
-            href="/courses"
-            className="text-sm font-medium text-brand-ink transition hover:text-brand"
-          >
-            همهٔ دوره‌ها ←
-          </Link>
-        </div>
+        <SectionHeader
+          id="my-courses"
+          title="دوره‌های من"
+          action={
+            <Link
+              href="/courses"
+              className="inline-flex items-center gap-1 text-sm font-semibold text-brand-ink transition hover:text-brand"
+            >
+              همهٔ دوره‌ها
+              <span aria-hidden="true">←</span>
+            </Link>
+          }
+        />
 
         {data.courses.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-line-strong bg-surface p-8 text-center">
-            <p className="text-sm font-semibold text-ink">هنوز در دوره‌ای ثبت‌نام نکرده‌ای.</p>
+          <div className="rounded-3xl border border-dashed border-line-strong bg-surface p-8 text-center">
+            <p className="text-sm font-bold text-ink">هنوز در دوره‌ای ثبت‌نام نکرده‌ای.</p>
             <p className="mt-2 text-sm text-muted">
               از فهرست دوره‌ها یکی را انتخاب کن؛ با اولین کوییز، پیشرفتت اینجا ساخته می‌شود.
             </p>
             <Link
               href="/courses"
-              className="mt-4 inline-block rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-on-brand shadow-sm transition hover:bg-brand-strong"
+              className="mt-4 inline-block rounded-2xl bg-brand px-5 py-2.5 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
             >
               دیدن دوره‌ها
             </Link>
@@ -742,44 +875,53 @@ export default async function DashboardPage() {
               return (
                 <li
                   key={course.slug}
-                  className="flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-card"
+                  className="group relative flex flex-col overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-card transition motion-safe:hover:-translate-y-0.5 hover:border-brand/40"
                 >
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-x-0 top-0 h-1 bg-gradient-to-l from-brand via-brand-strong to-accent"
+                  />
                   <div className="flex items-start justify-between gap-3">
-                    <h3 className="font-bold text-ink">{course.title}</h3>
-                    <span className="shrink-0 rounded-full bg-surface-2 px-3 py-1 text-xs text-ink-soft">
+                    <div className="flex items-center gap-3">
+                      <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand/20">
+                        <BookIcon className="size-5" />
+                      </span>
+                      <h3 className="font-black text-ink">{course.title}</h3>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-surface-2 px-2.5 py-1 text-xs font-semibold text-ink-soft ring-1 ring-inset ring-line">
                       {course.completedLessons} از {course.totalLessons}
                     </span>
                   </div>
 
-                  <div className="mt-3">
+                  <div className="mt-4">
                     <div className="flex items-center justify-between text-[11px] text-muted">
                       <span>پیشرفت دوره</span>
-                      <span className="font-semibold tabular-nums text-ink-soft">{percent}%</span>
+                      <span className="font-bold tabular-nums text-ink-soft">{percent}%</span>
                     </div>
                     <ProgressBar
                       value={percent}
                       label={`پیشرفت ${course.title}`}
                       size="sm"
-                      className="mt-1"
+                      className="mt-1.5"
                     />
                   </div>
 
                   <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
                     <Link
                       href={`/courses/${course.slug}`}
-                      className="font-medium text-brand-ink transition hover:text-brand"
+                      className="text-xs font-semibold text-brand-ink transition hover:text-brand"
                     >
                       جزئیات دوره
                     </Link>
                     {course.nextLesson ? (
                       <Link
                         href={`/courses/${course.slug}/lessons/${course.nextLesson.slug}`}
-                        className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-canvas transition hover:opacity-85"
+                        className="rounded-xl bg-ink px-3 py-1.5 text-xs font-bold text-canvas transition hover:opacity-85"
                       >
                         ادامه: {course.nextLesson.title}
                       </Link>
                     ) : (
-                      <span className="rounded-lg bg-accent-soft px-3 py-1.5 text-xs font-semibold text-accent-ink">
+                      <span className="rounded-xl bg-accent-soft px-3 py-1.5 text-xs font-bold text-accent-ink">
                         همهٔ درس‌ها را دیده‌ای ✓
                       </span>
                     )}
@@ -792,44 +934,50 @@ export default async function DashboardPage() {
       </section>
 
       <section aria-labelledby="recent-activity" className="space-y-3">
-        <h2 id="recent-activity" className="text-lg font-bold text-ink">
-          فعالیت اخیر
-        </h2>
+        <SectionHeader id="recent-activity" title="فعالیت اخیر" />
 
         {data.recentAttempts.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-line-strong bg-surface p-8 text-center text-sm text-muted">
+          <div className="rounded-3xl border border-dashed border-line-strong bg-surface p-8 text-center text-sm text-muted">
             هنوز کوییزی نداده‌ای. اولین درس را باز کن و بعد از خواندن، کوییز را کامل کن.
           </div>
         ) : (
-          <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+          <ul className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-surface shadow-card">
             {data.recentAttempts.map((attempt) => (
               <li
                 key={attempt.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition hover:bg-surface-2"
+                className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition hover:bg-surface-2/60"
               >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-ink">
-                    {attempt.lessonTitle}
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted">
-                    {attempt.courseTitle} · {formatDate(attempt.createdAt)}
-                  </p>
+                <div className="flex min-w-0 items-center gap-3">
+                  <span
+                    aria-hidden="true"
+                    className={`size-2.5 shrink-0 rounded-full ${
+                      attempt.score === attempt.maxScore ? "bg-accent" : "bg-brand"
+                    }`}
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-ink">
+                      {attempt.lessonTitle}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {attempt.courseTitle} · {formatDate(attempt.createdAt)}
+                    </p>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2 text-xs">
                   <span
-                    className={`rounded-full px-3 py-1 font-semibold ${
+                    className={`rounded-full px-3 py-1 font-bold ${
                       attempt.score === attempt.maxScore
-                        ? "bg-accent-soft text-accent-ink"
-                        : "bg-surface-2 text-ink-soft"
+                        ? "bg-accent-soft text-accent-ink ring-1 ring-inset ring-accent/20"
+                        : "bg-surface-2 text-ink-soft ring-1 ring-inset ring-line"
                     }`}
                   >
                     {attempt.score} از {attempt.maxScore}
                   </span>
                   <span
-                    className={`rounded-full px-3 py-1 font-semibold ${
+                    className={`rounded-full px-3 py-1 font-bold ${
                       attempt.xpEarned > 0
-                        ? "bg-brand-soft text-brand-ink"
+                        ? "bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand/20"
                         : "bg-surface-2 text-muted"
                     }`}
                   >
@@ -841,7 +989,7 @@ export default async function DashboardPage() {
                   </span>
                   <Link
                     href={`/courses/${attempt.courseSlug}/lessons/${attempt.lessonSlug}`}
-                    className="font-medium text-brand-ink transition hover:text-brand"
+                    className="font-semibold text-brand-ink transition hover:text-brand"
                   >
                     مرور
                   </Link>

@@ -6,6 +6,13 @@ import { ProgressBar } from "@/components/progress-bar";
 import { PetAvatar, type PetReaction } from "@/components/pet-avatar";
 import { usePetLive } from "@/components/use-pet-live";
 import {
+  BoltIcon,
+  CheckIcon,
+  PawIcon,
+  SparklesIcon,
+} from "@/components/icons";
+import { PageHeader, SectionHeader } from "@/components/ui";
+import {
   PET_ACTIVITY_LABEL,
   PET_BOND_XP,
   PET_MOOD_META,
@@ -30,6 +37,9 @@ const SPECIES_BLURB: Record<PetSpecies, string> = {
   CAT: "آرام و کنجکاو؛ عاشق مرور کوتاه و منظم است.",
   CRAB: "کمی خجالتی؛ با کوئست‌ها و روزهای فعال بزرگ می‌شود.",
 };
+
+const CARE_BUTTON =
+  "inline-flex items-center gap-1.5 rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm font-bold text-ink-soft shadow-sm transition hover:-translate-y-0.5 hover:border-brand/45 hover:bg-brand-soft hover:text-brand-ink disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0";
 
 /**
  * The dedicated pet room: a large animated companion, the species gallery,
@@ -136,122 +146,159 @@ export function PetStudio({ initialView }: { initialView: PetView }) {
 
   return (
     <div className="space-y-6" data-testid="pet-studio">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold tracking-widest text-brand">
-            همراه یادگیری
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-ink sm:text-3xl">اتاق پت</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-7 text-muted">
-            پت با درس‌ها و عادت‌های تو رشد می‌کند و حال‌وهوایش با زمان روز،
-            استریک و فعالیتت عوض می‌شود. یک بار نوازش، غذا یا بازی او را فعال
-            می‌کند؛ بعد از آن، اولین درس هر روز پاداش همراهی می‌دهد. این پاداش
-            کوچک است و مثل بقیهٔ XPها به سقف روزانه احترام می‌گذارد.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            data-testid="pet-live-toggle"
-            aria-pressed={live}
-            onClick={toggleLive}
-            className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition ${
-              live
-                ? "border-brand bg-brand-soft text-brand-ink"
-                : "border-line bg-surface text-ink-soft hover:border-line-strong hover:text-ink"
-            }`}
-          >
-            <span
-              aria-hidden="true"
-              className={`size-2 rounded-full ${live ? "bg-brand" : "bg-muted"}`}
-            />
-            حالت زنده {live ? "روشن" : "خاموش"}
-          </button>
-          <Link
-            href="/dashboard"
-            className="rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink-soft transition hover:border-line-strong hover:text-ink"
-          >
-            بازگشت به پیشرفت من
-          </Link>
-        </div>
-      </header>
+      <PageHeader
+        eyebrow="همراه یادگیری"
+        icon={PawIcon}
+        title="اتاق پت"
+        description="پت با درس‌ها و عادت‌های تو رشد می‌کند و حال‌وهوایش با زمان روز، استریک و فعالیتت عوض می‌شود. یک بار نوازش، غذا یا بازی او را فعال می‌کند؛ بعد از آن، اولین درس هر روز پاداش همراهی می‌دهد. این پاداش کوچک است و مثل بقیهٔ XPها به سقف روزانه احترام می‌گذارد."
+        actions={
+          <>
+            <button
+              type="button"
+              data-testid="pet-live-toggle"
+              aria-pressed={live}
+              onClick={toggleLive}
+              className={`inline-flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-sm font-bold shadow-sm transition ${
+                live
+                  ? "border-brand/45 bg-brand-soft text-brand-ink"
+                  : "border-line bg-surface text-ink-soft hover:border-line-strong hover:text-ink"
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`relative flex size-2.5 ${live ? "" : "opacity-70"}`}
+              >
+                {live ? (
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-brand opacity-60" />
+                ) : null}
+                <span
+                  className={`relative inline-flex size-2.5 rounded-full ${live ? "bg-brand" : "bg-muted"}`}
+                />
+              </span>
+              حالت زنده {live ? "روشن" : "خاموش"}
+            </button>
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm font-bold text-ink-soft shadow-sm transition hover:border-brand/40 hover:bg-brand-soft hover:text-brand-ink"
+            >
+              بازگشت به پیشرفت من
+              <span aria-hidden="true">←</span>
+            </Link>
+          </>
+        }
+      />
 
       <section className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
         <div
-          className={`relative overflow-hidden rounded-3xl border border-line p-6 shadow-card ${
+          className={`relative overflow-hidden rounded-[2rem] border border-line p-6 shadow-card sm:p-7 ${
             view.mood === "sleepy"
               ? "bg-gradient-to-bl from-surface-3 via-surface to-surface"
               : "bg-gradient-to-bl from-brand-soft via-surface to-surface"
           }`}
         >
-          <div className="pointer-events-none absolute -end-16 -top-20 size-56 rounded-full bg-brand/20 blur-3xl" />
-          <span
+          <div
             aria-hidden="true"
-            className="absolute start-5 top-5 text-2xl"
-            title={view.mood === "sleepy" ? "شب" : "روز"}
-          >
-            {view.mood === "sleepy" ? "🌙" : "☀️"}
-          </span>
-          <span
-            aria-hidden="true"
-            className="absolute bottom-8 start-[17%] end-[17%] h-4 rounded-full bg-surface-3"
+            className="arcade-grid pointer-events-none absolute inset-0 opacity-25"
           />
-          <span
+          <div
             aria-hidden="true"
-            className={`absolute bottom-5 start-8 text-lg ${live ? "pet-ball" : ""}`}
-          >
-            🎾
-          </span>
-          <div className="relative flex flex-col items-center text-center">
-            <PetAvatar
-              species={view.species}
-              stage={view.stage}
-              reaction={reaction}
-              ambient={live ? ambient : "none"}
-              seq={reactionSeq}
-              size="lg"
-              className="min-h-40"
-            />
-            <p className="mt-2 text-lg font-bold text-ink">{species.label}</p>
-            <p className="text-xs text-muted">مرحلهٔ {stage.label}</p>
-            <p
-              data-testid="pet-mood"
-              className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-ink"
-            >
-              <span aria-hidden="true">{mood.glyph}</span>
-              {mood.label}
+            className="pointer-events-none absolute -end-16 -top-20 size-56 rounded-full bg-brand/20 blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-24 -start-12 size-56 rounded-full bg-accent/10 blur-3xl"
+          />
+
+          <div className="relative flex items-center justify-between gap-3">
+            <p className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface/80 px-3 py-1 text-[11px] font-bold text-ink-soft backdrop-blur">
+              <SparklesIcon className="size-3.5 text-brand" />
+              اتاق شخصی پت
             </p>
-            <p
-              data-testid="pet-activity"
+            <span
               aria-hidden="true"
-              className="mt-1 text-xs text-muted"
+              className="grid size-10 place-items-center rounded-2xl border border-line bg-surface/80 text-xl shadow-sm backdrop-blur"
+              title={view.mood === "sleepy" ? "شب" : "روز"}
             >
-              {activityLabel}
+              {view.mood === "sleepy" ? "🌙" : "☀️"}
+            </span>
+          </div>
+
+          <div className="relative mt-2 flex flex-col items-center text-center">
+            <div className="relative flex w-full items-end justify-center pb-5 pt-1">
+              <span
+                aria-hidden="true"
+                className="absolute bottom-1 start-[14%] end-[14%] h-5 rounded-[100%] bg-gradient-to-l from-surface-3 via-surface-2 to-surface-3 ring-1 ring-inset ring-line"
+              />
+              <span
+                aria-hidden="true"
+                className="absolute bottom-0 start-[18%] end-[18%] h-3 rounded-[100%] bg-brand/15 blur-lg"
+              />
+              <span
+                aria-hidden="true"
+                className={`absolute bottom-4 start-8 text-lg ${live ? "pet-ball" : ""}`}
+              >
+                🎾
+              </span>
+              <PetAvatar
+                species={view.species}
+                stage={view.stage}
+                reaction={reaction}
+                ambient={live ? ambient : "none"}
+                seq={reactionSeq}
+                size="lg"
+                className="relative z-[1] min-h-40"
+              />
+            </div>
+
+            <p className="mt-1 text-xl font-black text-ink">{species.label}</p>
+            <p className="mt-0.5 text-xs font-semibold text-muted">
+              مرحلهٔ {stage.label}
             </p>
+
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+              <p
+                data-testid="pet-mood"
+                className="inline-flex items-center gap-1.5 rounded-full border border-brand/25 bg-brand-soft px-3 py-1 text-xs font-bold text-brand-ink"
+              >
+                <span aria-hidden="true">{mood.glyph}</span>
+                {mood.label}
+              </p>
+              <p
+                data-testid="pet-activity"
+                aria-hidden="true"
+                className="rounded-full border border-line bg-surface/70 px-3 py-1 text-[11px] font-semibold text-muted"
+              >
+                {activityLabel}
+              </p>
+            </div>
 
             <div
               aria-live="polite"
-              className="mt-4 min-h-14 w-full rounded-2xl border border-line bg-surface px-4 py-3 text-sm leading-7 text-ink-soft"
+              className="relative mt-4 min-h-16 w-full rounded-3xl border border-line bg-surface/90 px-4 py-3.5 text-sm leading-7 text-ink-soft shadow-sm backdrop-blur"
             >
+              <span
+                aria-hidden="true"
+                className="absolute -top-1.5 start-1/2 size-3 -translate-x-1/2 rotate-45 border-s border-t border-line bg-surface"
+              />
               {bubble ? (
-                <p data-testid="pet-speech">
+                <p data-testid="pet-speech" className="relative font-semibold">
                   <span aria-hidden="true" className="me-1">
                     {species.glyph}
                   </span>
                   {bubble}
                 </p>
               ) : note ? (
-                <p data-testid="pet-studio-note" className="text-xs text-muted">
+                <p data-testid="pet-studio-note" className="relative text-xs text-muted">
                   {note}
                 </p>
               ) : view.bubbleSuppressed ? (
-                <p data-testid="pet-studio-note" className="text-xs text-muted">
+                <p data-testid="pet-studio-note" className="relative text-xs text-muted">
                   {view.muted
                     ? "پت در تنظیمات بی‌صدا شده است؛ حباب‌ها نمایش داده نمی‌شوند."
                     : "ساعات آرام است؛ پت استراحت می‌کند و حبابی نشان نمی‌دهد."}
                 </p>
               ) : (
-                <p className="text-xs text-muted">
+                <p className="relative text-xs leading-6 text-muted">
                   {view.active
                     ? "پت آمادهٔ وقت‌گذرانی با توست. نوازشش کن، غذا بده یا با توپ بازی کن."
                     : "یک بار نوازش، غذا یا بازی، پت را فعال می‌کند."}
@@ -264,32 +311,36 @@ export function PetStudio({ initialView }: { initialView: PetView }) {
                 type="button"
                 disabled={pending !== null}
                 onClick={() => void send("pet")}
-                className="rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink-soft transition hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
+                className={CARE_BUTTON}
               >
+                <span aria-hidden="true">🤍</span>
                 نوازش (+۲)
               </button>
               <button
                 type="button"
                 disabled={pending !== null}
                 onClick={() => void send("feed")}
-                className="rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink-soft transition hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
+                className={CARE_BUTTON}
               >
+                <span aria-hidden="true">🍎</span>
                 غذا بده (+۳)
               </button>
               <button
                 type="button"
                 disabled={pending !== null}
                 onClick={() => void send("play")}
-                className="rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink-soft transition hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
+                className={CARE_BUTTON}
               >
+                <span aria-hidden="true">🎾</span>
                 بازی (+۲)
               </button>
               <button
                 type="button"
                 disabled={pending !== null || view.bubbleSuppressed}
                 onClick={() => void send("bubble")}
-                className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-on-brand transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-2xl bg-brand px-4 py-2.5 text-sm font-black text-on-brand shadow-sm transition hover:-translate-y-0.5 hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
               >
+                <SparklesIcon className="size-3.5" />
                 یک حرف بزن
               </button>
             </div>
@@ -297,47 +348,83 @@ export function PetStudio({ initialView }: { initialView: PetView }) {
         </div>
 
         <div className="space-y-4">
-          <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="text-sm font-semibold text-ink">
-                امتیاز مراقبت:{" "}
-                <span className="tabular-nums" data-testid="pet-care-score">
-                  {view.careScore.toLocaleString("fa-IR")}
-                </span>
-              </p>
-              <p className="text-xs text-muted">
-                {view.nextStage
-                  ? `${view.remaining.toLocaleString("fa-IR")} امتیاز تا ${PET_STAGE_META[view.nextStage].label}`
-                  : "به بالاترین مرحله رسیده است"}
-              </p>
+          <div className="relative overflow-hidden rounded-[2rem] border border-line bg-surface p-5 shadow-card sm:p-6">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -end-12 -top-16 size-40 rounded-full bg-brand/10 blur-3xl"
+            />
+            <div className="relative flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold tracking-widest text-brand-ink">
+                  پیوند شما
+                </p>
+                <p className="mt-1.5 text-sm font-bold text-ink">
+                  امتیاز مراقبت:{" "}
+                  <span className="tabular-nums" data-testid="pet-care-score">
+                    {view.careScore.toLocaleString("fa-IR")}
+                  </span>
+                </p>
+              </div>
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand/25">
+                <PawIcon className="size-5" />
+              </span>
             </div>
             <ProgressBar
               value={view.percent}
               label="پیشرفت پت تا مرحلهٔ بعد"
               size="sm"
-              className="mt-2"
+              className="relative mt-3"
             />
+            <p className="relative mt-2 text-xs text-muted">
+              {view.nextStage
+                ? `${view.remaining.toLocaleString("fa-IR")} امتیاز تا ${PET_STAGE_META[view.nextStage].label}`
+                : "به بالاترین مرحله رسیده است"}
+            </p>
           </div>
 
-          <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
-            <p className="text-sm font-bold text-ink">پاداش همراهی</p>
-            <p className="mt-1 text-xs leading-6 text-muted">
-              فقط اولین درس کامل‌شده در هر روز، و فقط وقتی پت فعال باشد. اگر به
-              سقف XP روزانه رسیده باشی، پرداختی انجام نمی‌شود.
-            </p>
-            <ul className="mt-3 space-y-1.5" data-testid="pet-bond-schedule">
+          <div className="relative overflow-hidden rounded-[2rem] border border-line bg-surface p-5 shadow-card sm:p-6">
+            <div
+              aria-hidden="true"
+              className="dot-grid pointer-events-none absolute inset-y-0 end-0 w-1/2 opacity-25 [mask-image:linear-gradient(to_left,black,transparent)]"
+            />
+            <div className="relative flex items-start gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-warn-soft text-warn-ink ring-1 ring-inset ring-warn/25">
+                <BoltIcon className="size-5" />
+              </span>
+              <div>
+                <p className="text-sm font-black text-ink">پاداش همراهی</p>
+                <p className="mt-1 text-xs leading-6 text-muted">
+                  فقط اولین درس کامل‌شده در هر روز، و فقط وقتی پت فعال باشد. اگر
+                  به سقف XP روزانه رسیده باشی، پرداختی انجام نمی‌شود.
+                </p>
+              </div>
+            </div>
+            <ul
+              className="relative mt-4 space-y-1.5"
+              data-testid="pet-bond-schedule"
+            >
               {PET_STAGES.map((item) => {
                 const current = item === view.stage;
                 return (
                   <li
                     key={item}
-                    className={`flex items-center justify-between rounded-lg px-3 py-1.5 text-xs ${
+                    className={`flex items-center justify-between rounded-xl px-3 py-2 text-xs ring-1 ring-inset ${
                       current
-                        ? "bg-brand-soft font-semibold text-brand-ink"
-                        : "text-ink-soft"
+                        ? "bg-brand-soft font-bold text-brand-ink ring-brand/30"
+                        : "bg-surface-2/50 text-ink-soft ring-line"
                     }`}
                   >
-                    <span>{PET_STAGE_META[item].label}</span>
+                    <span className="flex items-center gap-2">
+                      {current ? (
+                        <CheckIcon className="size-3.5 text-brand" />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="size-1.5 rounded-full bg-line-strong"
+                        />
+                      )}
+                      {PET_STAGE_META[item].label}
+                    </span>
                     <span className="tabular-nums">
                       {PET_BOND_XP[item] > 0 ? (
                         <bdi dir="ltr">
@@ -351,14 +438,16 @@ export function PetStudio({ initialView }: { initialView: PetView }) {
                 );
               })}
             </ul>
-            <p className="mt-3 text-xs leading-6 text-muted">
+            <p className="relative mt-3 rounded-2xl bg-surface-2/70 px-3.5 py-2.5 text-xs leading-6 text-muted">
               {!view.active
                 ? "پاداش هنوز فعال نیست؛ با اولین نوازش، غذا یا بازی فعال می‌شود."
                 : view.bondXp > 0
                   ? (
                       <>
                         پت فعال است و امروز می‌تواند{" "}
-                        <bdi dir="ltr">+{view.bondXp.toLocaleString("fa-IR")} XP</bdi>{" "}
+                        <bdi dir="ltr">
+                          +{view.bondXp.toLocaleString("fa-IR")} XP
+                        </bdi>{" "}
                         به اولین درس اضافه کند.
                       </>
                     )
@@ -369,16 +458,15 @@ export function PetStudio({ initialView }: { initialView: PetView }) {
       </section>
 
       <section aria-labelledby="pet-species-heading" className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="pet-species-heading" className="text-lg font-bold text-ink">
-            انتخاب گونه
-          </h2>
-          <span className="text-xs text-muted">
-            {view.canChangeSpecies
+        <SectionHeader
+          id="pet-species-heading"
+          title="انتخاب گونه"
+          meta={
+            view.canChangeSpecies
               ? "تا مرحلهٔ کوچک می‌توانی گونه را عوض کنی."
-              : "گونه پس از مرحلهٔ کوچک قفل می‌شود."}
-          </span>
-        </div>
+              : "گونه پس از مرحلهٔ کوچک قفل می‌شود."
+          }
+        />
 
         <ul className="grid gap-3 sm:grid-cols-3">
           {PET_SPECIES.map((key) => {
@@ -393,26 +481,44 @@ export function PetStudio({ initialView }: { initialView: PetView }) {
                   aria-pressed={active}
                   disabled={pending !== null || active || locked}
                   onClick={() => void send("species", { species: key })}
-                  className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-start transition disabled:cursor-not-allowed ${
+                  className={`relative flex h-full w-full items-center gap-3 overflow-hidden rounded-3xl border p-4 text-start shadow-sm transition disabled:cursor-not-allowed ${
                     active
-                      ? "border-brand bg-brand-soft"
-                      : "border-line bg-surface hover:border-line-strong"
+                      ? "border-brand/50 bg-gradient-to-bl from-brand-soft via-surface to-surface ring-2 ring-brand/20"
+                      : "border-line bg-surface hover:-translate-y-0.5 hover:border-brand/35 hover:shadow-card"
                   } ${locked && !active ? "opacity-60" : ""}`}
                 >
-                  <PetAvatar
-                    species={key}
-                    stage={view.stage}
-                    size="sm"
-                    ambient="none"
-                    showEffects={false}
-                    className="shrink-0"
-                  />
+                  {active ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-y-0 start-0 w-1 bg-gradient-to-b from-brand to-accent"
+                    />
+                  ) : null}
+                  <span
+                    className={`grid size-14 shrink-0 place-items-center rounded-2xl border ${
+                      active
+                        ? "border-brand/30 bg-brand-soft"
+                        : "border-line bg-surface-2/60"
+                    }`}
+                  >
+                    <PetAvatar
+                      species={key}
+                      stage={view.stage}
+                      size="sm"
+                      ambient="none"
+                      showEffects={false}
+                      className="shrink-0"
+                    />
+                  </span>
                   <span className="min-w-0">
-                    <span className="block text-sm font-bold text-ink">
+                    <span className="flex flex-wrap items-center gap-1.5 text-sm font-black text-ink">
                       {item.label}
-                      {active ? " · انتخاب‌شده" : ""}
+                      {active ? (
+                        <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] font-black text-on-brand">
+                          انتخاب‌شده
+                        </span>
+                      ) : null}
                     </span>
-                    <span className="mt-0.5 block text-xs leading-6 text-muted">
+                    <span className="mt-1 block text-xs leading-6 text-muted">
                       {SPECIES_BLURB[key]}
                     </span>
                   </span>
@@ -422,7 +528,10 @@ export function PetStudio({ initialView }: { initialView: PetView }) {
           })}
         </ul>
         {!view.canChangeSpecies ? (
-          <p className="text-xs leading-6 text-muted">
+          <p className="flex items-start gap-2 rounded-2xl border border-line bg-surface-2/60 px-4 py-3 text-xs leading-6 text-muted">
+            <span aria-hidden="true" className="mt-0.5">
+              🔒
+            </span>
             پت به مرحلهٔ نوجوانی رسیده و گونه‌اش بخشی از هویت او شده است. مراقبت
             و انیمیشن‌ها همچنان در دسترس‌اند.
           </p>
@@ -430,9 +539,12 @@ export function PetStudio({ initialView }: { initialView: PetView }) {
       </section>
 
       {view.muted ? (
-        <p className="rounded-xl border border-line bg-surface-2 px-4 py-3 text-xs leading-6 text-muted">
+        <p className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-warn/30 bg-warn-soft px-4 py-3 text-xs leading-6 text-warn-ink">
           پت بی‌صدا شده است. برای تغییر، از{" "}
-          <Link href="/settings" className="font-semibold text-brand-ink">
+          <Link
+            href="/settings"
+            className="font-black text-warn-ink underline decoration-warn/40 underline-offset-4 transition hover:decoration-warn"
+          >
             تنظیمات
           </Link>{" "}
           استفاده کن.
@@ -440,7 +552,10 @@ export function PetStudio({ initialView }: { initialView: PetView }) {
       ) : null}
 
       {error ? (
-        <p role="alert" className="text-sm leading-6 text-danger-ink">
+        <p
+          role="alert"
+          className="rounded-2xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium leading-6 text-danger-ink"
+        >
           {error}
         </p>
       ) : null}

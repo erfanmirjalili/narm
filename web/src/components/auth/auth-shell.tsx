@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeSwitcher } from "@/components/theme-switcher";
-import { CheckIcon } from "@/components/icons";
+import { CheckIcon, SparklesIcon } from "@/components/icons";
 import type { ReactNode } from "react";
 
 export function AuthShell({
@@ -14,15 +14,19 @@ export function AuthShell({
   children: ReactNode;
 }) {
   return (
-    <main className="mx-auto grid min-h-screen w-full max-w-5xl grid-rows-[auto_1fr] px-4 py-5">
+    <main className="mx-auto grid min-h-screen w-full max-w-6xl grid-rows-[auto_1fr] px-4 py-5">
       <header className="flex items-center justify-between gap-3">
         <Link
           href="/"
           aria-label="نارم — صفحهٔ اصلی"
-          className="flex items-center gap-2.5"
+          className="group flex items-center gap-2.5"
         >
-          <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-on-brand shadow-sm">
+          <span className="relative grid size-10 place-items-center rounded-2xl bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-on-brand shadow-sm transition motion-safe:group-hover:-rotate-3">
             <BrandMark className="size-5" />
+            <span
+              aria-hidden="true"
+              className="absolute -bottom-0.5 -end-0.5 size-2.5 rounded-full bg-accent ring-2 ring-canvas"
+            />
           </span>
           <span className="text-lg font-black tracking-tight text-ink">نارم</span>
         </Link>
@@ -38,30 +42,87 @@ export function AuthShell({
         </div>
       </header>
 
-      <div className="grid items-center gap-10 py-8 lg:grid-cols-2">
-        <section className="order-2 rounded-3xl border border-line bg-surface p-6 shadow-card sm:p-8 lg:order-1">
-          <h1 className="text-2xl font-bold text-ink">{title}</h1>
-          <p className="mt-2 text-sm leading-7 text-muted">{subtitle}</p>
-          <div className="mt-6">{children}</div>
+      <div className="grid items-center gap-8 py-8 lg:grid-cols-[1fr_0.95fr] lg:gap-12">
+        <section className="relative order-2 overflow-hidden rounded-[2rem] border border-line bg-surface p-6 shadow-card sm:p-8 lg:order-1">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-l from-brand via-brand-strong to-accent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -end-16 -top-20 size-52 rounded-full bg-brand/10 blur-3xl"
+          />
+          <div className="relative">
+            <span className="inline-flex items-center gap-2 rounded-full border border-brand/25 bg-brand-soft px-3 py-1 text-[11px] font-bold tracking-widest text-brand-ink">
+              <SparklesIcon className="size-3.5" />
+              حساب نارم
+            </span>
+            <h1 className="mt-3 text-2xl font-black text-ink sm:text-3xl">{title}</h1>
+            <p className="mt-2 text-sm leading-7 text-muted">{subtitle}</p>
+            <div className="mt-7">{children}</div>
+          </div>
         </section>
 
-        <aside className="relative order-1 hidden overflow-hidden rounded-3xl bg-inverse-bg p-8 text-inverse-text shadow-2xl ring-1 ring-inverse-border lg:order-2 lg:block">
-          <div className="pointer-events-none absolute -end-16 -top-20 size-56 rounded-full bg-inverse-glow-primary blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 -start-16 size-56 rounded-full bg-inverse-glow-success blur-3xl" />
+        <aside className="relative order-1 hidden overflow-hidden rounded-[2rem] bg-inverse-bg p-8 text-inverse-text shadow-2xl ring-1 ring-inverse-border lg:order-2 lg:block">
+          <div
+            aria-hidden="true"
+            className="arcade-grid pointer-events-none absolute inset-0 opacity-50"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -end-16 -top-20 size-60 rounded-full bg-inverse-glow-primary blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-24 -start-16 size-60 rounded-full bg-inverse-glow-success blur-3xl"
+          />
 
           <div className="relative flex h-full flex-col justify-between gap-8">
             <div>
-              <p className="text-xs font-semibold tracking-widest text-inverse-brand">
-                نارم · یادگیری بازی‌وار
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-bold tracking-widest text-inverse-brand">
+                  نارم · یادگیری بازی‌وار
+                </p>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-inverse-surface-strong px-2.5 py-1 text-[10px] font-bold text-inverse-success ring-1 ring-inset ring-inverse-border">
+                  <span className="size-1.5 rounded-full bg-inverse-success" />
+                  XP واقعی
+                </span>
+              </div>
               <h2 className="mt-4 text-3xl font-black leading-snug">
                 طراحی سیستم را
                 <span className="text-inverse-success"> مثل یک بازی </span>
                 یاد بگیر.
               </h2>
-              <p className="mt-4 text-sm leading-8 text-inverse-text-soft">
-                درس‌های کوتاه، کوییز، XP و سطح؛ و در اسپرینت‌های بعد مربی هوشمند،
-                کوئست روزانه و یک همراه کوچک که با تو رشد می‌کند.
+              <p className="mt-4 text-sm leading-8 text-inverse-muted">
+                درس‌های کوتاه، کوییز، XP و سطح؛ استریک روزانه، کوئست، نشان و یک همراه
+                پیکسلی که با تو رشد می‌کند.
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-inverse-surface p-4 ring-1 ring-inset ring-inverse-border">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold">کوییز مرحله ۲ از ۵</p>
+                <span className="rounded-full bg-inverse-brand/20 px-2 py-0.5 text-[10px] font-bold text-inverse-brand">
+                  +۱۰ XP
+                </span>
+              </div>
+              <div className="mt-3 flex items-center gap-2">
+                {[0, 1, 2, 3, 4].map((step) => (
+                  <span
+                    key={step}
+                    aria-hidden="true"
+                    className={`h-2 flex-1 rounded-full ${
+                      step < 2
+                        ? "bg-gradient-to-l from-inverse-brand-strong to-inverse-success"
+                        : step === 2
+                          ? "bg-inverse-brand/70"
+                          : "bg-inverse-surface-strong"
+                    }`}
+                  />
+                ))}
+              </div>
+              <p className="mt-3 text-[11px] text-inverse-muted">
+                هر پاسخ درست، یک قدم به سطح بعدی نزدیک‌ترت می‌کند.
               </p>
             </div>
 

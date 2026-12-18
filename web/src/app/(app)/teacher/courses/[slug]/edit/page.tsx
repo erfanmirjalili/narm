@@ -5,6 +5,12 @@ import { requireRole } from "@/server/auth/guards";
 import { AiDraftPanel } from "@/components/ai-draft-panel";
 import { XpAmount } from "@/components/xp-amount";
 import {
+  CheckIcon,
+  LayersIcon,
+  SparklesIcon,
+} from "@/components/icons";
+import { SectionHeader } from "@/components/ui";
+import {
   addLessonAction,
   addQuestionAction,
   submitCourseAction,
@@ -35,6 +41,11 @@ const SUCCESS_MESSAGES: Record<string, string> = {
   submitted: "دوره برای بازبینی ارسال شد؛ تا تأیید ادمین منتشر نمی‌شود.",
 };
 
+const inputClass =
+  "mt-1.5 w-full rounded-xl border border-line bg-surface-2/50 px-3.5 py-2.5 text-sm font-normal text-ink outline-none transition placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-4 focus:ring-brand/15 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted";
+
+const miniLabelClass = "block text-xs font-bold text-ink-soft";
+
 export default async function EditCoursePage({
   params,
   searchParams,
@@ -60,82 +71,127 @@ export default async function EditCoursePage({
 
   return (
     <div className="space-y-6">
-      <nav className="text-sm text-muted">
+      <nav
+        aria-label="مسیر صفحه"
+        className="flex flex-wrap items-center gap-2 text-xs text-muted"
+      >
         <Link href="/teacher/courses" className="transition hover:text-brand-ink">
           دوره‌های من
         </Link>
-        <span className="mx-2 text-line-strong">/</span>
+        <span className="text-line-strong">/</span>
         <span className="text-ink-soft">{course.title}</span>
       </nav>
 
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold text-ink">{course.title}</h1>
-            <span
-              data-testid="course-status"
-              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${STATUS_TONES[course.status]}`}
+      <header className="relative overflow-hidden rounded-[2rem] border border-line bg-surface p-6 shadow-card sm:p-7">
+        <div
+          aria-hidden="true"
+          className="arcade-grid pointer-events-none absolute inset-y-0 end-0 w-1/2 opacity-20 [mask-image:linear-gradient(to_left,black,transparent)]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -end-16 -top-20 size-56 rounded-full bg-brand/15 blur-3xl"
+        />
+        <div className="relative flex flex-wrap items-start justify-between gap-5">
+          <div className="min-w-0 max-w-2xl">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-widest text-brand-ink">
+              <span className="size-1.5 rounded-full bg-brand" />
+              پنل معلم · ویرایش دوره
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-black leading-tight text-ink sm:text-3xl">
+                {course.title}
+              </h1>
+              <span
+                data-testid="course-status"
+                className={`rounded-full px-3 py-1 text-[11px] font-bold ring-1 ring-inset ring-current/15 ${STATUS_TONES[course.status]}`}
+              >
+                {STATUS_LABELS[course.status]}
+              </span>
+            </div>
+            <p
+              className="mt-2 inline-block rounded-lg bg-surface-2/70 px-2.5 py-1 text-[11px] text-muted"
+              dir="ltr"
             >
-              {STATUS_LABELS[course.status]}
-            </span>
+              {course.slug}
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-bold">
+              <span className="rounded-full border border-line bg-surface-2/60 px-3 py-1 text-ink-soft">
+                {course.lessons.length} درس
+              </span>
+              <span className="rounded-full border border-line bg-surface-2/60 px-3 py-1 text-ink-soft">
+                {totalQuestions} سؤال
+              </span>
+            </div>
           </div>
-          <p className="mt-1 text-xs text-muted" dir="ltr">
-            {course.slug}
-          </p>
-          <p className="mt-2 text-sm text-muted">
-            {course.lessons.length} درس · {totalQuestions} سؤال
-          </p>
-        </div>
 
-        {submittable ? (
-          <form action={submitCourseAction}>
-            <input type="hidden" name="courseId" value={course.id} />
-            <input type="hidden" name="slug" value={course.slug} />
-            <button
-              type="submit"
-              className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-on-brand transition hover:bg-brand-strong"
-            >
-              ارسال برای بازبینی
-            </button>
-          </form>
-        ) : null}
+          {submittable ? (
+            <form action={submitCourseAction}>
+              <input type="hidden" name="courseId" value={course.id} />
+              <input type="hidden" name="slug" value={course.slug} />
+              <button
+                type="submit"
+                className="rounded-2xl bg-brand px-5 py-2.5 text-sm font-black text-on-brand shadow-[0_16px_34px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:bg-brand-strong"
+              >
+                ارسال برای بازبینی
+              </button>
+            </form>
+          ) : null}
+        </div>
       </header>
 
       {created ? (
-        <p role="status" className="rounded-xl bg-accent-soft px-4 py-3 text-sm text-accent-ink">
+        <p
+          role="status"
+          className="rounded-2xl border border-accent/25 bg-accent-soft px-4 py-3 text-sm font-semibold text-accent-ink"
+        >
           پیش‌نویس ساخته شد. حالا یک درس و حداقل یک سؤال اضافه کن.
         </p>
       ) : null}
       {ok && SUCCESS_MESSAGES[ok] ? (
-        <p role="status" className="rounded-xl bg-accent-soft px-4 py-3 text-sm text-accent-ink">
+        <p
+          role="status"
+          className="rounded-2xl border border-accent/25 bg-accent-soft px-4 py-3 text-sm font-semibold text-accent-ink"
+        >
           {SUCCESS_MESSAGES[ok]}
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger-ink">
+        <p
+          role="alert"
+          className="rounded-2xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger-ink"
+        >
           {error}
         </p>
       ) : null}
       {course.reviewNote ? (
-        <p className="rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn-ink">
+        <p className="rounded-2xl border border-warn/30 bg-warn-soft px-4 py-3 text-sm leading-7 text-warn-ink">
           <strong>یادداشت بازبینی: </strong>
           {course.reviewNote}
         </p>
       ) : null}
       {!editable ? (
-        <p className="rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm text-muted">
-          این دوره در وضعیت «{STATUS_LABELS[course.status]}» است و محتوایش قابل ویرایش
-          نیست.
+        <p className="rounded-2xl border border-line bg-surface-2 px-4 py-3 text-sm text-muted">
+          این دوره در وضعیت «{STATUS_LABELS[course.status]}» است و محتوایش قابل
+          ویرایش نیست.
         </p>
       ) : null}
 
-      <section className="rounded-2xl border border-line bg-surface p-5 shadow-card">
-        <h2 className="text-lg font-bold text-ink">مشخصات دوره</h2>
-        <form action={updateCourseAction} className="mt-4 space-y-3">
+      <section className="relative overflow-hidden rounded-[2rem] border border-line bg-surface p-5 shadow-card sm:p-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -end-14 -top-16 size-44 rounded-full bg-brand/10 blur-2xl"
+        />
+        <div className="relative flex items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand/25">
+            <SparklesIcon className="size-4" />
+          </span>
+          <h2 className="text-lg font-black text-ink">مشخصات دوره</h2>
+        </div>
+        <form action={updateCourseAction} className="relative mt-4 space-y-4">
           <input type="hidden" name="courseId" value={course.id} />
           <input type="hidden" name="slug" value={course.slug} />
-          <fieldset disabled={!editable} className="space-y-3">
-            <label className="block text-sm font-semibold text-ink">
+          <fieldset disabled={!editable} className="space-y-4">
+            <label className="block text-sm font-bold text-ink">
               عنوان دوره
               <input
                 name="title"
@@ -143,22 +199,22 @@ export default async function EditCoursePage({
                 required
                 minLength={3}
                 maxLength={120}
-                className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm font-normal text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:bg-surface-2 disabled:text-muted"
+                className={inputClass}
               />
             </label>
-            <label className="block text-sm font-semibold text-ink">
+            <label className="block text-sm font-bold text-ink">
               توضیح دوره
               <textarea
                 name="description"
                 defaultValue={course.description ?? ""}
                 rows={3}
                 maxLength={500}
-                className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm font-normal text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:bg-surface-2 disabled:text-muted"
+                className={`${inputClass} resize-y leading-7`}
               />
             </label>
             <button
               type="submit"
-              className="rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink-soft transition hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm font-bold text-ink-soft shadow-sm transition hover:border-brand/40 hover:bg-brand-soft hover:text-brand-ink disabled:cursor-not-allowed disabled:opacity-60"
             >
               ذخیرهٔ مشخصات
             </button>
@@ -167,51 +223,66 @@ export default async function EditCoursePage({
       </section>
 
       <section className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg font-bold text-ink">درس‌ها</h2>
-          <span className="text-xs text-muted">{totalQuestions} سؤال</span>
-        </div>
+        <SectionHeader
+          id="edit-lessons-heading"
+          title="درس‌ها"
+          meta={`${totalQuestions} سؤال`}
+          icon={LayersIcon}
+        />
 
         {course.lessons.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-line-strong bg-surface p-6 text-sm text-muted">
+          <p className="rounded-3xl border border-dashed border-line-strong bg-surface p-6 text-sm text-muted shadow-card">
             هنوز درسی ندارد. از فرم پایین اولین درس را اضافه کن.
           </p>
         ) : (
-          <ul className="space-y-4">
+          <ul className="space-y-5">
             {course.lessons.map((lesson) => (
               <li
                 key={lesson.id}
-                className="rounded-2xl border border-line bg-surface p-5 shadow-card"
+                className="relative overflow-hidden rounded-[2rem] border border-line bg-surface p-5 shadow-card sm:p-6"
               >
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="font-bold text-ink">
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 start-0 w-1 bg-gradient-to-b from-brand to-accent opacity-70"
+                />
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <h3 className="text-base font-black text-ink">
                     {lesson.order}. {lesson.title}
                   </h3>
-                  <span className="text-[11px] text-muted" dir="ltr">
+                  <span
+                    className="rounded-full border border-line bg-surface-2/70 px-2.5 py-1 text-[11px] font-semibold text-muted"
+                    dir="ltr"
+                  >
                     {lesson.slug} · <XpAmount amount={lesson.xpReward} />
                   </span>
                 </div>
 
-                <p className="mt-2 whitespace-pre-line text-xs leading-6 text-muted">
+                <p className="mt-3 whitespace-pre-line rounded-2xl bg-surface-2/50 p-4 text-xs leading-7 text-muted">
                   {lesson.content.length > 180
                     ? `${lesson.content.slice(0, 180)}…`
                     : lesson.content}
                 </p>
 
                 {lesson.questions.length > 0 ? (
-                  <ol className="mt-3 space-y-2">
+                  <ol className="mt-4 space-y-2.5">
                     {lesson.questions.map((question) => (
                       <li
                         key={question.id}
-                        className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-ink-soft"
+                        className="rounded-2xl border border-line bg-surface-2/45 px-4 py-3 text-xs text-ink-soft"
                       >
-                        <p className="font-semibold text-ink">{question.prompt}</p>
+                        <p className="text-sm font-bold leading-6 text-ink">
+                          {question.prompt}
+                        </p>
                         {question.options.length > 0 ? (
-                          <ul className="mt-1 space-y-0.5">
+                          <ul className="mt-2 space-y-0.5">
                             {question.options.map((option) => (
                               <li
                                 key={option.id}
-                                className={option.isCorrect ? "font-semibold text-accent-ink" : ""}
+                                className={
+                                  option.isCorrect
+                                    ? "font-bold text-accent-ink"
+                                    : ""
+                                }
                               >
                                 {option.isCorrect ? "✓ " : "• "}
                                 {option.text}
@@ -219,106 +290,119 @@ export default async function EditCoursePage({
                             ))}
                           </ul>
                         ) : (
-                          <p className="mt-1 text-muted">
-                            پاسخ کوتاه · پذیرفته‌شده: {question.acceptedAnswers.join("، ")}
+                          <p className="mt-1.5 text-muted">
+                            پاسخ کوتاه · پذیرفته‌شده:{" "}
+                            {question.acceptedAnswers.join("، ")}
                           </p>
                         )}
                       </li>
                     ))}
                   </ol>
                 ) : (
-                  <p className="mt-3 rounded-xl bg-warn-soft px-3 py-2 text-xs text-warn-ink">
-                    این درس هنوز سؤال ندارد؛ برای ارسال به بازبینی حداقل یک سؤال لازم است.
+                  <p className="mt-4 rounded-2xl border border-warn/25 bg-warn-soft px-3.5 py-2.5 text-xs font-medium text-warn-ink">
+                    این درس هنوز سؤال ندارد؛ برای ارسال به بازبینی حداقل یک سؤال
+                    لازم است.
                   </p>
                 )}
 
                 {editable ? (
-                  <details className="mt-3 rounded-xl border border-line bg-surface p-3">
-                    <summary className="cursor-pointer text-sm font-semibold text-ink">
+                  <details className="group mt-4 rounded-2xl border border-line bg-surface-2/40 p-4 open:bg-surface-2/70">
+                    <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-bold text-brand-ink">
+                      <span
+                        aria-hidden="true"
+                        className="grid size-6 place-items-center rounded-lg bg-brand-soft text-sm leading-none transition group-open:rotate-45"
+                      >
+                        +
+                      </span>
                       افزودن سؤال
                     </summary>
-                    <form action={addQuestionAction} className="mt-3 space-y-3">
+                    <form action={addQuestionAction} className="mt-4 space-y-3.5">
                       <input type="hidden" name="lessonId" value={lesson.id} />
                       <input type="hidden" name="slug" value={course.slug} />
 
-                      <label className="block text-xs font-semibold text-ink">
-                        نوع سؤال
-                        <select
-                          name="type"
-                          defaultValue="SINGLE_CHOICE"
-                          className="mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-sm font-normal text-ink"
-                        >
-                          <option value="SINGLE_CHOICE">چندگزینه‌ای</option>
-                          <option value="TRUE_FALSE">درست / نادرست</option>
-                          <option value="SHORT_TEXT">پاسخ کوتاه</option>
-                        </select>
-                      </label>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className={miniLabelClass}>
+                          نوع سؤال
+                          <select
+                            name="type"
+                            defaultValue="SINGLE_CHOICE"
+                            className={inputClass}
+                          >
+                            <option value="SINGLE_CHOICE">چندگزینه‌ای</option>
+                            <option value="TRUE_FALSE">درست / نادرست</option>
+                            <option value="SHORT_TEXT">پاسخ کوتاه</option>
+                          </select>
+                        </label>
 
-                      <label className="block text-xs font-semibold text-ink">
+                        <label className={miniLabelClass}>
+                          توضیح پاسخ
+                          <textarea
+                            name="explanation"
+                            rows={2}
+                            maxLength={1000}
+                            className={inputClass}
+                          />
+                        </label>
+                      </div>
+
+                      <label className={miniLabelClass}>
                         متن سؤال
                         <input
                           name="prompt"
                           required
                           minLength={5}
                           maxLength={500}
-                          className="mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-sm font-normal text-ink"
+                          className={inputClass}
                         />
                       </label>
 
-                      <label className="block text-xs font-semibold text-ink">
-                        توضیح پاسخ
-                        <textarea
-                          name="explanation"
-                          rows={2}
-                          maxLength={1000}
-                          className="mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-sm font-normal text-ink"
-                        />
-                      </label>
-
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        <label className="block text-xs font-semibold text-ink">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className={miniLabelClass}>
                           گزینهٔ ۱
                           <input
                             name="option1"
                             maxLength={300}
-                            className="mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-sm font-normal text-ink"
+                            className={inputClass}
                           />
                         </label>
-                        <label className="block text-xs font-semibold text-ink">
+                        <label className={miniLabelClass}>
                           گزینهٔ ۲
                           <input
                             name="option2"
                             maxLength={300}
-                            className="mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-sm font-normal text-ink"
+                            className={inputClass}
                           />
                         </label>
                       </div>
 
-                      <label className="block text-xs font-semibold text-ink">
-                        گزینهٔ درست
-                        <select
-                          name="correctIndex"
-                          defaultValue="0"
-                          className="mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-sm font-normal text-ink"
-                        >
-                          <option value="0">گزینهٔ ۱</option>
-                          <option value="1">گزینهٔ ۲</option>
-                        </select>
-                      </label>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className={miniLabelClass}>
+                          گزینهٔ درست
+                          <select
+                            name="correctIndex"
+                            defaultValue="0"
+                            className={inputClass}
+                          >
+                            <option value="0">گزینهٔ ۱</option>
+                            <option value="1">گزینهٔ ۲</option>
+                          </select>
+                        </label>
 
-                      <label className="block text-xs font-semibold text-ink">
-                        پاسخ‌های پذیرفته‌شده (برای پاسخ کوتاه؛ هر خط یک پاسخ)
-                        <textarea
-                          name="acceptedAnswers"
-                          rows={2}
-                          className="mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-sm font-normal text-ink"
-                        />
-                      </label>
+                        <label className={miniLabelClass}>
+                          پاسخ‌های پذیرفته‌شده (برای پاسخ کوتاه؛ هر خط یک پاسخ)
+                          <textarea
+                            name="acceptedAnswers"
+                            rows={2}
+                            className={inputClass}
+                          />
+                        </label>
+                      </div>
 
                       <button
                         type="submit"
-                        className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-on-brand transition hover:bg-brand-strong"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-xs font-black text-on-brand shadow-sm transition hover:bg-brand-strong"
                       >
+                        <CheckIcon className="size-3.5" />
                         افزودن سؤال
                       </button>
                     </form>
@@ -332,46 +416,52 @@ export default async function EditCoursePage({
         )}
 
         {editable ? (
-          <details className="rounded-2xl border border-dashed border-brand/40 bg-brand-soft/30 p-5">
-            <summary className="cursor-pointer text-sm font-bold text-brand-ink">
-              + افزودن درس
+          <details className="group rounded-[2rem] border border-dashed border-brand/40 bg-gradient-to-bl from-brand-soft/60 via-surface to-surface p-5 shadow-card open:border-solid">
+            <summary className="flex cursor-pointer list-none items-center gap-2.5 text-sm font-black text-brand-ink">
+              <span
+                aria-hidden="true"
+                className="grid size-8 place-items-center rounded-xl bg-brand text-base leading-none text-on-brand shadow-sm transition group-open:rotate-45"
+              >
+                +
+              </span>
+              افزودن درس
             </summary>
-            <form action={addLessonAction} className="mt-4 space-y-3">
+            <form action={addLessonAction} className="mt-5 space-y-4">
               <input type="hidden" name="courseId" value={course.id} />
               <input type="hidden" name="slug" value={course.slug} />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block text-xs font-semibold text-ink">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className={miniLabelClass}>
                   عنوان درس
                   <input
                     name="lessonTitle"
                     required
                     minLength={3}
                     maxLength={120}
-                    className="mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-sm font-normal text-ink"
+                    className={inputClass}
                   />
                 </label>
-                <label className="block text-xs font-semibold text-ink">
+                <label className={miniLabelClass}>
                   شناسهٔ درس
                   <input
                     name="lessonSlug"
                     required
                     pattern="[a-z0-9]+(-[a-z0-9]+)*"
                     dir="ltr"
-                    className="mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-sm font-normal text-ink"
+                    className={`${inputClass} font-mono`}
                   />
                 </label>
               </div>
-              <label className="block text-xs font-semibold text-ink">
+              <label className={miniLabelClass}>
                 متن درس
                 <textarea
                   name="content"
                   required
                   minLength={10}
                   rows={5}
-                  className="mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-sm font-normal text-ink"
+                  className={`${inputClass} resize-y leading-7`}
                 />
               </label>
-              <label className="block text-xs font-semibold text-ink">
+              <label className={miniLabelClass}>
                 XP درس
                 <input
                   name="xpReward"
@@ -379,13 +469,14 @@ export default async function EditCoursePage({
                   min={0}
                   max={50}
                   defaultValue={10}
-                  className="mt-1 w-24 rounded-lg border border-line bg-surface px-2.5 py-2 text-sm font-normal text-ink"
+                  className={`${inputClass} w-28`}
                 />
               </label>
               <button
                 type="submit"
-                className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-on-brand transition hover:bg-brand-strong"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-5 py-2.5 text-xs font-black text-on-brand shadow-sm transition hover:bg-brand-strong"
               >
+                <CheckIcon className="size-3.5" />
                 افزودن درس
               </button>
             </form>

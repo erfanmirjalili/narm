@@ -207,3 +207,42 @@ export function ChartIcon(props: IconProps) {
   );
 }
 
+/** Weekly leaderboard crown. */
+export function CrownIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="m3 8 4.5 4L12 5l4.5 7L21 8l-2 10H5L3 8Z" />
+      <path d="M5 18h14" />
+    </svg>
+  );
+}
+
+/** Streak flame in the weekly board header. */
+export function FlameIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M12 3c1.5 3.2 5 4.8 5 9a5 5 0 0 1-10 0c0-1.7.7-3 1.7-4.2.3 1.3.9 2 1.8 2.5C10.2 7.7 11 5.3 12 3Z" />
+    </svg>
+  );
+}
+
+/** Profile details in settings and forms. */
+export function UserIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4.5 21a7.5 7.5 0 0 1 15 0" />
+    </svg>
+  );
+}
+
+/** Time zone and quiet hours. */
+export function ClockIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  );
+}
+
