@@ -9,6 +9,8 @@ import { awardEligibleBadges, type BadgeAward } from "@/server/services/badges";
 import { applyAttemptToQuests, type QuestCompletion, type QuestProgress } from "@/server/services/quests";
 import { getPetBond } from "@/server/services/pet";
 import { lockUserGamification } from "@/server/db/locks";
+import { recordEvidence } from "@/server/services/evidence";
+import { isFeatureEnabled } from "@/lib/features";
 import type { PetSpecies, PetStage } from "@/domain/pet";
 import {
   generateShortAnswerFeedback,
@@ -39,6 +41,10 @@ export type AttemptAnswerView = {
   givenOptionId: string | null;
   givenText: string | null;
   explanation: string | null;
+  /** Present only when FEATURE_CONCEPTUAL_FEEDBACK is enabled. */
+  misconception?: string | null;
+  /** Present only when FEATURE_CONCEPTUAL_FEEDBACK is enabled. */
+  takeaway?: string | null;
   /** AI or fallback feedback for SHORT_TEXT; `null` for choice questions. */
   feedback: StoredShortAnswerFeedback | null;
 };
@@ -109,6 +115,8 @@ type LessonWithKey = {
   questions: (ScoringQuestion & {
     prompt: string;
     explanation: string | null;
+    misconception: string | null;
+    takeaway: string | null;
   })[];
 };
 
@@ -128,6 +136,8 @@ async function loadLesson(
           type: true,
           prompt: true,
           explanation: true,
+          misconception: true,
+          takeaway: true,
           acceptedAnswers: true,
           variant: true,
           options: { select: { id: true, isCorrect: true } },
@@ -170,13 +180,15 @@ function buildAnswerViews(
 ): AttemptAnswerView[] {
   const scoredById = new Map(scored.perAnswer.map((answer) => [answer.questionId, answer]));
   const storedById = new Map(stored.map((answer) => [answer.questionId, answer]));
-  const explanationById = new Map(
-    lesson.questions.map((question) => [question.id, question.explanation]),
+  const questionById = new Map(
+    lesson.questions.map((question) => [question.id, question]),
   );
+  const includeConcept = isFeatureEnabled("conceptualFeedback");
 
   return lesson.questions.map((question) => {
     const scoredAnswer = scoredById.get(question.id);
     const storedAnswer = storedById.get(question.id);
+    const questionRow = questionById.get(question.id);
 
     return {
       questionId: question.id,
@@ -185,7 +197,13 @@ function buildAnswerViews(
       correctText: scoredAnswer?.correctText ?? null,
       givenOptionId: storedAnswer?.givenOptionId ?? null,
       givenText: storedAnswer?.givenText ?? null,
-      explanation: explanationById.get(question.id) ?? null,
+      explanation: questionRow?.explanation ?? null,
+      ...(includeConcept
+        ? {
+            misconception: questionRow?.misconception ?? null,
+            takeaway: questionRow?.takeaway ?? null,
+          }
+        : {}),
       feedback: feedbackByQuestion.get(question.id) ?? null,
     };
   });
@@ -432,6 +450,24 @@ export async function submitAttempt(input: {
         },
         select: { id: true },
       });
+
+      // Base learning evidence is additive and idempotent: it does not change
+      // scoring, XP, streaks or pet behavior for the existing attempt pipeline.
+      await recordEvidence(
+        tx,
+        payload.answers.map((answer) => ({
+          userId,
+          lessonId,
+          questionId: answer.questionId,
+          kind: "APPLY" as const,
+          source: "QUIZ_ATTEMPT" as const,
+          sourceId: attempt.id,
+          eventKey: `quiz:${attempt.id}:${answer.questionId}`,
+          isCorrect: perAnswerById.get(answer.questionId)?.isCorrect ?? false,
+          helpLevel: "NONE" as const,
+          occurredAt: now,
+        })),
+      );
 
       if (xpResult.awarded > 0) {
         await tx.xpEvent.create({

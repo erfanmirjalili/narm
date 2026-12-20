@@ -191,6 +191,19 @@ erDiagram
 `[{ questionId, optionId | null }]` است؛ `optionId: null` یعنی سؤال رد شده و در
 نمره‌دهی شرکت نمی‌کند. حذف کاربر همهٔ این ردیف‌ها را آبشاری پاک می‌کند.
 
+### ۳٫۱ جدول‌های Sprint 6
+
+| جدول / enum | نقش | قید یکتا / ایندکس مهم |
+|---|---|---|
+| `LearningEvidence` | شاهد خام و تغییرناپذیر یادگیری؛ بدون XP/قفل | `eventKey` یکتا؛ index `(userId, lessonId, occurredAt)`, `(userId, kind, isCorrect)`, `(userId, source, sourceId)`؛ `lessonId`/`userId` آبشاری، `questionId` `SetNull` |
+| `CaseFile` | پروندهٔ بستهٔ یک اشتباه؛ وضعیت صریح و `dueAt` | `activeKey` یکتا (فعال = `${userId}:${questionId}`، بسته = `null`)؛ index `(userId, status, dueAt)`, `(userId, createdAt)`؛ FK کاربر/درس/سؤال آبشاری |
+| `CaseFileAnswer` | پاسخ هر مرحله + snapshot نتیجه برای replay | `(caseId, requestKey)` یکتا؛ `(caseId, stage, attempt)` یکتا؛ index `caseId`؛ `questionId`/`selectedOptionId` `SetNull` |
+| `CaseRewardClaim` | مصرف حق جایزهٔ بستن پرونده برای هر سؤال | `(userId, questionId)` یکتا؛ `caseId` یکتا؛ index `(userId, createdAt)` |
+| `PetMistake` + `PetMistakeOption` | اشتباه رایج seed‌شده و گزینه‌ها (۱۴ مورد، هر کدام ۴ گزینه) | `PetMistake.id` ثابت seed؛ index `(active, order)`, `(lessonId)`؛ `(mistakeId, order)`؛ FK درس `SetNull`، گزینه آبشاری |
+| `PetMistakeDay` | انتخاب فریز‌شدهٔ روز محلی و پاسخ یک‌باره | `(userId, day)` یکتا؛ index `(userId, createdAt)`, `(mistakeId)`؛ FK کاربر/اشتباه آبشاری، گزینه `SetNull` |
+| enumها | `EvidenceKind` (`DIAGNOSE/APPLY/DELAYED/CONFIDENCE`)، `HelpLevel` (`NONE/HINT/FULL`)، `LearningEvidenceSource`، `VerificationKind` (`TRANSFER/RECALL`)، `CaseStatus`، `CaseStage` | — |
+| `Question.misconception/takeaway` | بازخورد مفهومی اختیاری تألیف‌شده | nullable؛ fallback در دامنه |
+
 ## ۴. جدول‌های برنامه‌ریزی‌شده (S4)
 
 همهٔ جدول‌ها و فیلدهای برنامه‌ریزی‌شدهٔ Sprint 4 پیاده شدند (`AiUsageLog`،
@@ -261,6 +274,32 @@ erDiagram
     `XpEvent(reason=pet_bond, sourceId=کلید روز محلی)` است که مسیر attempt فقط
     با اولین درس روز و محدود به باقی‌ماندهٔ سقف روزانه می‌نویسد. حال‌وهوا و
     حرکت محیطی پت مشتق و نمایشی‌اند و ستون دیتابیسی ندارند (S4-D).
+24. `LearningEvidence.eventKey` یکتاست و هر ردیف به پاسخ/جلسهٔ واقعی گره خورده
+    است؛ درج با `skipDuplicates` تکرار شبکه را بی‌اثر می‌کند و تلاش مستقل جدید
+    ردیف جدید می‌سازد. این جدول هیچ XP/قفل/رتبه/استریک/کوئستی نمی‌سازد (S6).
+25. پروندهٔ فعال برای هر `(userId, questionId)` حداکثر یکی است (`activeKey`
+    یکتا) و هر کاربر حداکثر ۳ پروندهٔ فعال دارد؛ گذارهای مجاز فقط از ماشین
+    حالت سرور و درون تراکنش با قفل کاربر انجام می‌شود. `VERIFICATION` فقط از
+    `WAITING` + رسیدن `dueAt` مشتق می‌شود و بستن/تغییر پروندهٔ بسته ممکن نیست
+    (S6).
+26. `dueAt` پس از اصلاح درست، ابتدای روز محلی دو روز بعد به UTC است (نه ۴۸
+    ساعت مطلق)؛ تغییر بعدی `User.timeZone` مقدار ذخیره‌شده را تغییر نمی‌دهد و
+    اصلاح مجدد پس از تأیید ناموفق موعد تازه با منطقهٔ زمانی فعلی می‌سازد (S6).
+27. هر `(userId, questionId)` حداکثر یک `CaseRewardClaim` و یک `XpEvent` با
+    `reason=case_closed` دارد؛ `CaseRewardClaim` حتی با پرداخت صفر ساخته
+    می‌شود و حق پاداش را برای همیشه مصرف می‌کند. `XpEvent` فقط وقتی
+    `paidXp > 0` نوشته می‌شود و `XpEvent.sourceId = questionId` است. `paidXp`
+    ذخیره‌شده در پرونده مبلغ واقعی پرداختی است (S6).
+28. `CaseFileAnswer` با `(caseId, requestKey)` یکتاست و snapshot نتیجه را
+    نگه می‌دارد؛ همان کلید با انتخاب متفاوت رد می‌شود و تکرار همان درخواست
+    نتیجهٔ ذخیره‌شده را برمی‌گرداند بدون شاهد/XP دوم (S6).
+29. `PetMistakeDay` برای هر `(userId, day)` حداکثر یک ردیف دارد و اولین انتخاب
+    روز را فریز می‌کند؛ پاسخ فقط یک بار با شرط `answeredAt = null` ثبت می‌شود.
+    این قابلیت هیچ XP، bond، مراقبت، استریک یا کوئستی تغییر نمی‌دهد و شاهد آن
+    فقط با `source=PET_MISTAKE` و `eventKey=pet:{userId}:{localDay}` است (S6).
+30. نتیجهٔ تسلط در `/cases` مشتق خالص `LearningEvidence` است و جدول/ستون
+    جداگانه‌ای ندارد؛ پرچم‌های `FEATURE_*` فقط نمایش/جهش را خاموش می‌کنند و
+    هیچ ردیفی را حذف نمی‌کنند (S6).
 
 ## ۶. استراتژی migration و seed
 
@@ -270,8 +309,12 @@ erDiagram
   دوباره داده تکراری نمی‌سازد و تلاش‌های موجود را پاک نمی‌کند. فقط سؤال/گزینه‌ای
   که از seed حذف شده باشد پاک می‌شود (و در آن حالت پاسخ‌های وابسته هم آبشاری
   حذف می‌شوند؛ حذف محتوا باید آگاهانه باشد).
-- دادهٔ نمونه: یک دورهٔ System Design + ۱۰ درس + ۴۲ سؤال (۲۱ در هر نسخه) + ۸
-  سؤال تعیین سطح + سه حساب دمو (`learner`/`teacher`/`admin`).
+- دادهٔ نمونه: یک دورهٔ System Design + ۱۱ درس + ۴۲ سؤال (۲۱ در هر نسخه) + ۸
+  سؤال تعیین سطح + ۱۴ اشتباه رایج پت + سه حساب دمو
+  (`learner`/`teacher`/`admin`).
+- `PetMistake`ها با شناسهٔ ثابت و `upsert` به‌همراه گزینه‌ها seed می‌شوند؛
+  اجرای دوبارهٔ seed ردیف تکراری نمی‌سازد و پاسخ‌های `PetMistakeDay` را پاک
+  نمی‌کند.
 - رمز دیتابیس فقط در `.env` محلی؛ CI مقدار خودش را دارد.
 
 ## ۷. حریم خصوصی و نگهداشت
@@ -299,6 +342,11 @@ erDiagram
 | بازخورد پاسخ کوتاه | `AttemptAnswer(attemptId)`؛ `AiResponseCache(cacheKey)` با `feature=short_answer_feedback` |
 | لیدربورد | `XpEvent(userId, createdAt)` + `Friendship(pairKey)` |
 | صف تأیید محتوا | `Course(status)` + `Course(authorId)` |
+| پرونده‌های فعال/آماده | `CaseFile(userId, status, dueAt)` + `CaseFile(userId, createdAt)` |
+| پاسخ‌های یک پرونده / replay | `CaseFileAnswer(caseId)` + یکتایی‌های `(caseId, stage, attempt)` و `(caseId, requestKey)` |
+| حق جایزهٔ پرونده | `CaseRewardClaim(userId, questionId)` یکتا + `(userId, createdAt)` |
+| شواهد و تسلط | `LearningEvidence(userId, lessonId, occurredAt)` + `(userId, kind, isCorrect)` + `eventKey` |
+| اشتباه روزانهٔ پت | `PetMistakeDay(userId, day)` یکتا + `(userId, createdAt)`؛ `PetMistake(active, order)` |
 
 ## ۹. نقشهٔ مهاجرت از فاز ۰
 
@@ -308,3 +356,5 @@ erDiagram
 | ۲ | `Question.variant` + `LessonAttempt.variant`؛ `StreakDay`؛ `PlacementQuestion/Option/Result`؛ `ReviewSession/Answer`؛ `AiQuizGeneration` — migrationهای `sprint2_*` |
 | ۳ | `Badge`, `UserBadge` — migration `20261209150000_sprint3_badges`؛ `Quest` — migration `20261209160000_sprint3_quests`؛ `AiResponseCache` — migration `20261209170000_sprint3_tutor_cache`؛ `Course.status/authorId/review*` + `AuditLog` — migration `20261209180000_sprint3_authoring` (backfill `published=true` → `PUBLISHED`، سپس حذف `published`)؛ `Friendship` — migration `20261209190000_sprint3_friendship`؛ `AttemptAnswer.feedback` — migration `20261209200000_sprint3_short_answer_feedback` |
 | ۴ | `AiUsageLog`, `User.aiBlockedAt/aiBlockReason`, `AuditAction` جدید — migration `20261210104535_sprint4_ai_usage`؛ `User.timeZone/avatar` + `UserSetting` — migration `20261210130000_sprint4_profile_settings`؛ `Pet`, `PetReaction` — migration `20261210140000_sprint4_pet`؛ `AiSetting` + `AI_SETTINGS_UPDATED` — migration `20261210124438_sprint4_ai_settings` |
+| ۵ | `ResultShare` — migration `20261211140000_sprint5_result_share`؛ آواتار پیکسلی بدون تغییر schema (`20261213100000_pixel_avatars`) |
+| ۶ | enumهای شاهد/پرونده/پت، `LearningEvidence`، `CaseFile`، `CaseFileAnswer`، `CaseRewardClaim`، `PetMistake`، `PetMistakeOption`، `PetMistakeDay` و ستون‌های اختیاری `Question.misconception/takeaway` — migration `20261219000000_sprint6_learning_evidence` (فقط افزودنی، بدون backfill) |

@@ -78,7 +78,9 @@ test.describe("achievements", () => {
       .getByRole("navigation", { name: "ناوبری اصلی" })
       .getByRole("link", { name: "پیشرفت من" })
       .click();
-    await expect(page.getByRole("heading", { name: "نشان‌ها" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "نشان‌ها", exact: true }),
+    ).toBeVisible();
     await expect(page.getByText("اولین قدم").first()).toBeVisible();
     await page.getByRole("link", { name: /همهٔ دستاوردها/ }).click();
     await expect(page).toHaveURL(/\/achievements/);

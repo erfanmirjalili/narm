@@ -29,6 +29,8 @@ test("logged-in pages do not overflow horizontally at 320px", async ({ page }) =
     "/courses/system-design-basics",
     "/dashboard",
     "/achievements",
+    "/pet",
+    "/cases",
   ]) {
     await page.goto(path);
     const overflow = await page.evaluate(

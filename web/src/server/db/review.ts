@@ -1,4 +1,5 @@
 import "server-only";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
   REVIEW_MAX_QUESTIONS,
@@ -40,8 +41,9 @@ export type ReviewCandidateIds = {
 export async function getReviewCandidateIds(
   userId: string,
   now = new Date(),
+  client: Prisma.TransactionClient | typeof prisma = prisma,
 ): Promise<ReviewCandidateIds> {
-  const wrongAnswers = await prisma.attemptAnswer.findMany({
+  const wrongAnswers = await client.attemptAnswer.findMany({
     where: {
       isCorrect: false,
       attempt: {

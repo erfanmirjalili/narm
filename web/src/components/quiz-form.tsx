@@ -10,6 +10,11 @@ import { TutorPanel } from "@/components/tutor-panel";
 import { emitQuizOutcome } from "@/components/pet-events";
 import { ShareResult } from "@/components/share-result";
 import {
+  buildConceptNext,
+  conceptMisconception,
+  conceptTakeaway,
+} from "@/domain/learning/concept-feedback";
+import {
   PET_SPECIES_META,
   type PetSpecies,
   type PetStage,
@@ -30,6 +35,8 @@ type AttemptAnswerView = {
   givenOptionId: string | null;
   givenText: string | null;
   explanation: string | null;
+  misconception?: string | null;
+  takeaway?: string | null;
   feedback: { comment: string; nextStep: string; source: "ai" | "fallback" } | null;
 };
 
@@ -103,6 +110,8 @@ export function QuizForm({
   variantCount,
   questions,
   nextLesson,
+  caseFilesEnabled = false,
+  conceptualFeedbackEnabled = false,
 }: {
   courseSlug: string;
   lessonId: string;
@@ -110,6 +119,8 @@ export function QuizForm({
   variantCount: number;
   questions: QuizQuestion[];
   nextLesson: { slug: string; title: string } | null;
+  caseFilesEnabled?: boolean;
+  conceptualFeedbackEnabled?: boolean;
 }) {
   const router = useRouter();
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
@@ -472,6 +483,40 @@ export function QuizForm({
               این ارسال قبلاً ثبت شده بود؛ نتیجهٔ همان تلاش نمایش داده می‌شود.
             </p>
           ) : null}
+
+          {conceptualFeedbackEnabled ? (
+            (() => {
+              const next = buildConceptNext({
+                correct: result.score,
+                total: result.maxScore,
+                firstWrongQuestionId:
+                  result.answers.find((answer) => !answer.isCorrect)
+                    ?.questionId ?? null,
+              });
+              return (
+                <div
+                  data-testid="concept-next"
+                  className="relative mt-4 rounded-2xl border border-brand/25 bg-surface/85 px-4 py-3.5"
+                >
+                  <p className="text-xs font-black text-brand-ink">
+                    {next.title}
+                  </p>
+                  <p className="mt-1 text-sm leading-7 text-ink-soft">
+                    {next.body}
+                  </p>
+                  {caseFilesEnabled && next.firstWrongQuestionId ? (
+                    <Link
+                      href={`/cases?question=${encodeURIComponent(next.firstWrongQuestionId)}&create=1`}
+                      className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-bold text-on-brand transition hover:bg-brand-strong"
+                    >
+                      ساختن پرونده برای این اشتباه
+                      <span aria-hidden="true">←</span>
+                    </Link>
+                  ) : null}
+                </div>
+              );
+            })()
+          ) : null}
         </section>
       ) : null}
 
@@ -623,6 +668,56 @@ export function QuizForm({
                       <p className="mt-1.5 text-xs leading-6 text-muted">
                         قدم بعدی: {answer.feedback.nextStep}
                       </p>
+                    </div>
+                  ) : null}
+                  {conceptualFeedbackEnabled ? (
+                    <div
+                      data-testid="concept-feedback"
+                      className="mt-3 space-y-2.5 rounded-2xl border border-brand/25 bg-surface px-4 py-3 text-ink-soft"
+                    >
+                      <div>
+                        <p className="text-xs font-black text-brand-ink">
+                          برداشت کلیدی
+                        </p>
+                        <p className="mt-1 text-sm leading-7">
+                          {conceptTakeaway({
+                            takeaway: answer.takeaway,
+                            explanation: answer.explanation,
+                            correctText: answer.correctText,
+                          })}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-black text-danger-ink">
+                          اشتباه رایج
+                        </p>
+                        <p className="mt-1 text-sm leading-7">
+                          {conceptMisconception({
+                            misconception: answer.misconception,
+                            explanation: answer.explanation,
+                            correctText: answer.correctText,
+                          })}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-surface-2 px-3 py-2.5">
+                        <p className="text-xs font-black text-ink">
+                          الان می‌توانی…
+                        </p>
+                        <p className="mt-1 text-xs leading-6 text-ink-soft">
+                          {answer.isCorrect
+                            ? "این مفهوم را در یک سؤال تازه به کار ببری و توضیح بدهی چرا پاسخ درست است."
+                            : "این اشتباه را در یک پروندهٔ بسته‌شده بررسی کنی تا باور درست جایگزین شود."}
+                        </p>
+                        {!answer.isCorrect && caseFilesEnabled ? (
+                          <Link
+                            href={`/cases?question=${encodeURIComponent(question.id)}&create=1`}
+                            className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-bold text-on-brand transition hover:bg-brand-strong"
+                          >
+                            ساختن پرونده برای این اشتباه
+                            <span aria-hidden="true">←</span>
+                          </Link>
+                        ) : null}
+                      </div>
                     </div>
                   ) : null}
                   <TutorPanel

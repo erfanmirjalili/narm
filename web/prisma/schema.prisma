@@ -29,13 +29,13 @@ enum PlacementStatus {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  name         String?
-  passwordHash String?
-  role         Role     @default(LEARNER)
-  xp           Int      @default(0)
-  level        Int      @default(1)
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  passwordHash  String?
+  role          Role      @default(LEARNER)
+  xp            Int       @default(0)
+  level         Int       @default(1)
   // Streak counters are only ever written by the server-side attempt
   // transaction. `lastActiveDay` is the learner's local calendar day (their
   // `timeZone`) of the most recent counted activity.
@@ -49,29 +49,33 @@ model User {
   /// IANA timezone that defines this learner's day boundary for streaks,
   /// quests, daily XP and the weekly leaderboard (S4-C). Stored data is not
   /// migrated when it changes; only subsequent calculations use the new zone.
-  timeZone      String   @default("Asia/Tehran")
+  timeZone      String    @default("Asia/Tehran")
   /// Key from the fixed avatar allow-list in `src/domain/settings/options.ts`.
-  avatar        String   @default("boy")
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  avatar        String    @default("boy")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
-  enrollments     Enrollment[]
-  attempts        LessonAttempt[]
-  xpEvents        XpEvent[]
-  streakDays      StreakDay[]
-  placementResult PlacementResult?
-  reviewSessions  ReviewSession[]
-  badges          UserBadge[]
-  quests          Quest[]
-  authoredCourses Course[]   @relation("CourseAuthor")
-  reviewedCourses Course[]   @relation("CourseReviewer")
-  auditLogs       AuditLog[]
-  sentFriendRequests     Friendship[] @relation("FriendshipRequester")
-  receivedFriendRequests Friendship[] @relation("FriendshipAddressee")
+  enrollments            Enrollment[]
+  attempts               LessonAttempt[]
+  xpEvents               XpEvent[]
+  streakDays             StreakDay[]
+  placementResult        PlacementResult?
+  reviewSessions         ReviewSession[]
+  badges                 UserBadge[]
+  quests                 Quest[]
+  authoredCourses        Course[]           @relation("CourseAuthor")
+  reviewedCourses        Course[]           @relation("CourseReviewer")
+  auditLogs              AuditLog[]
+  sentFriendRequests     Friendship[]       @relation("FriendshipRequester")
+  receivedFriendRequests Friendship[]       @relation("FriendshipAddressee")
   aiUsageLogs            AiUsageLog[]
   settings               UserSetting?
   pet                    Pet?
-  aiSettingUpdates       AiSetting[] @relation("AiSettingUpdatedBy")
+  aiSettingUpdates       AiSetting[]        @relation("AiSettingUpdatedBy")
+  learningEvidence       LearningEvidence[]
+  caseFiles              CaseFile[]
+  caseRewardClaims       CaseRewardClaim[]
+  petMistakeDays         PetMistakeDay[]
 }
 
 /// Learner-controlled preferences (S4-C). One row per user; it never affects
@@ -81,12 +85,12 @@ model UserSetting {
   userId String @unique
 
   /// Pet sound effects; lessons and quizzes are unaffected.
-  soundEnabled   Boolean @default(true)
+  soundEnabled    Boolean @default(true)
   /// Mutes pet bubbles/reactions without hiding the pet itself.
-  petMuted       Boolean @default(false)
+  petMuted        Boolean @default(false)
   /// Local hours (0–23) for quiet time; the window may wrap midnight.
-  quietHoursStart Int @default(22)
-  quietHoursEnd   Int @default(8)
+  quietHoursStart Int     @default(22)
+  quietHoursEnd   Int     @default(8)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -122,12 +126,12 @@ model Pet {
   id     String @id @default(cuid())
   userId String @unique
 
-  species PetSpecies @default(DOG)
+  species           PetSpecies @default(DOG)
   /// Added by pet/feed interactions, capped in the domain layer.
-  careBonus Int @default(0)
+  careBonus         Int        @default(0)
   /// Last time a speech bubble was actually shown, for the 10-minute rule.
-  lastBubbleAt     DateTime?
-  lastReactionCode String?
+  lastBubbleAt      DateTime?
+  lastReactionCode  String?
   /// Last care interaction, for the short anti-spam cooldown.
   lastInteractionAt DateTime?
 
@@ -270,21 +274,21 @@ enum CourseStatus {
 }
 
 model Course {
-  id          String   @id @default(cuid())
-  slug        String   @unique
-  title       String
-  description String?
+  id           String       @id @default(cuid())
+  slug         String       @unique
+  title        String
+  description  String?
   /// Source of truth for learner visibility and the authoring workflow.
-  status      CourseStatus @default(DRAFT)
-  authorId    String?
-  reviewNote  String?
+  status       CourseStatus @default(DRAFT)
+  authorId     String?
+  reviewNote   String?
   reviewedById String?
-  reviewedAt  DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  reviewedAt   DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
 
-  author      User?  @relation("CourseAuthor", fields: [authorId], references: [id], onDelete: SetNull)
-  reviewedBy  User?  @relation("CourseReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  author      User?        @relation("CourseAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  reviewedBy  User?        @relation("CourseReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   lessons     Lesson[]
   enrollments Enrollment[]
 
@@ -303,34 +307,46 @@ model Lesson {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  course    Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  questions Question[]
-  attempts  LessonAttempt[]
+  course           Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  questions        Question[]
+  attempts         LessonAttempt[]
   placementResults PlacementResult[]
-  quests    Quest[]
+  quests           Quest[]
+  learningEvidence LearningEvidence[]
+  caseFiles        CaseFile[]
+  petMistakes      PetMistake[]
 
   @@unique([courseId, slug])
   @@index([courseId, order])
 }
 
 model Question {
-  id               String       @id @default(cuid())
-  lessonId         String
-  type             QuestionType @default(SINGLE_CHOICE)
-  prompt           String
-  explanation      String?
-  order            Int          @default(0)
+  id              String       @id @default(cuid())
+  lessonId        String
+  type            QuestionType @default(SINGLE_CHOICE)
+  prompt          String
+  explanation     String?
+  order           Int          @default(0)
   // Quiz variants let a lesson rotate between equivalent question sets on
   // repeat visits. Variant 1 is the default set.
-  variant          Int          @default(1)
+  variant         Int          @default(1)
   // Used to grade SHORT_TEXT answers in Sprint 1 with a normalised match.
   // Sprint 2 replaces this with rubric-based AI feedback.
-  acceptedAnswers  String[]     @default([])
+  acceptedAnswers String[]     @default([])
+  /// Optional misconception that commonly leads to a wrong option; used by
+  /// the closed-case cause step. Fallback copy is derived in the domain layer.
+  misconception   String?
+  /// Optional short transferable takeaway shown as conceptual feedback.
+  takeaway        String?
 
-  lesson  Lesson          @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-  options Option[]
-  answers AttemptAnswer[]
-  reviewAnswers ReviewAnswer[]
+  lesson           Lesson             @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  options          Option[]
+  answers          AttemptAnswer[]
+  reviewAnswers    ReviewAnswer[]
+  learningEvidence LearningEvidence[]
+  caseFiles        CaseFile[]
+  caseAnswers      CaseFileAnswer[]
+  caseRewardClaims CaseRewardClaim[]
 
   @@index([lessonId, variant, order])
 }
@@ -342,9 +358,10 @@ model Option {
   isCorrect  Boolean @default(false)
   order      Int     @default(0)
 
-  question Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  answers  AttemptAnswer[]
+  question      Question         @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answers       AttemptAnswer[]
   reviewAnswers ReviewAnswer[]
+  caseAnswers   CaseFileAnswer[]
 
   @@index([questionId, order])
 }
@@ -389,21 +406,21 @@ model LessonAttempt {
 /// default. The numbers are a snapshot taken when the link is created; they
 /// never feed back into scoring, XP, streaks or the pet.
 model ResultShare {
-  id        String    @id @default(cuid())
+  id         String      @id @default(cuid())
   /// Long random URL-safe token; the page is read by token, not by attempt id.
-  token     String    @unique
-  attemptId String    @unique
+  token      String      @unique
+  attemptId  String      @unique
   /// False hides even the first name on the public page and image card.
-  showName  Boolean   @default(true)
+  showName   Boolean     @default(true)
   /// Presentation snapshot for the shared card (never used in calculations).
-  streak     Int        @default(0)
-  level      Int        @default(1)
+  streak     Int         @default(0)
+  level      Int         @default(1)
   petSpecies PetSpecies?
   petStage   PetStage?
   /// Links expire automatically; the learner can also revoke one early.
   expiresAt  DateTime
   revokedAt  DateTime?
-  createdAt  DateTime  @default(now())
+  createdAt  DateTime    @default(now())
 
   attempt LessonAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
 
@@ -640,11 +657,11 @@ model AiUsageLog {
   model    String
   status   AiUsageStatus @default(OK)
 
-  promptTokens     Int @default(0)
-  completionTokens Int @default(0)
-  totalTokens      Int @default(0)
-  latencyMs        Int @default(0)
-  attempts         Int @default(1)
+  promptTokens     Int     @default(0)
+  completionTokens Int     @default(0)
+  totalTokens      Int     @default(0)
+  latencyMs        Int     @default(0)
+  attempts         Int     @default(1)
   /// Estimated USD cost from optional per-million-token env prices.
   costUsd          Decimal @default(0) @db.Decimal(12, 6)
 
@@ -668,10 +685,10 @@ model AiSetting {
   /// Accepted metered requests per user per minute (1..600).
   requestsPerMinute Int @default(20)
   /// Daily token budget per user; 0 disables the budget (max 10,000,000).
-  dailyTokenBudget Int @default(100000)
+  dailyTokenBudget  Int @default(100000)
 
   /// When false, Tutor returns its deterministic fallback without calling any provider.
-  tutorEnabled Boolean @default(true)
+  tutorEnabled    Boolean @default(true)
   /// When false, short-answer feedback returns its deterministic fallback.
   feedbackEnabled Boolean @default(true)
 
@@ -679,4 +696,215 @@ model AiSetting {
   updatedAt   DateTime @updatedAt
 
   updatedBy User? @relation("AiSettingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+}
+
+// ---------------------------------------------------------------------------
+// Sprint 6 — seek evidence, closed cases and the educational pet (MVP).
+// All additions are additive; existing rows remain valid without backfill.
+// ---------------------------------------------------------------------------
+
+enum EvidenceKind {
+  DIAGNOSE
+  APPLY
+  DELAYED
+  CONFIDENCE
+}
+
+enum HelpLevel {
+  NONE
+  HINT
+  FULL
+}
+
+enum LearningEvidenceSource {
+  QUIZ_ATTEMPT
+  REVIEW
+  CASE_CAUSE
+  CASE_CORRECTION
+  CASE_VERIFICATION
+  PET_MISTAKE
+}
+
+enum VerificationKind {
+  TRANSFER
+  RECALL
+}
+
+/// Immutable raw learning evidence. It never grants XP and never locks content;
+/// mastery is a pure derivation from these rows. `eventKey` is the idempotency
+/// key and ties each row to a real, persisted response/practice attempt.
+model LearningEvidence {
+  id               String                 @id @default(cuid())
+  userId           String
+  lessonId         String
+  questionId       String?
+  kind             EvidenceKind
+  source           LearningEvidenceSource
+  sourceId         String
+  eventKey         String                 @unique
+  isCorrect        Boolean
+  helpLevel        HelpLevel              @default(NONE)
+  verificationKind VerificationKind?
+  /// Reserved for phase 2 confidence calibration; always null in the MVP.
+  confidence       Int?
+  occurredAt       DateTime               @default(now())
+  createdAt        DateTime               @default(now())
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson   Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  question Question? @relation(fields: [questionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, lessonId, occurredAt])
+  @@index([userId, kind, isCorrect])
+  @@index([userId, source, sourceId])
+}
+
+enum CaseStatus {
+  CAUSE
+  CORRECTION
+  WAITING
+  VERIFICATION
+  CLOSED
+}
+
+enum CaseStage {
+  CAUSE
+  CORRECTION
+  VERIFICATION
+}
+
+/// One mistake turned into a three-stage case. `status` is the explicit state
+/// machine; WAITING becomes effectively VERIFICATION once `dueAt` passes, so no
+/// cron is needed. `activeKey` is `${userId}:${questionId}` while the case is
+/// active and null after closure; the unique index gives one active case per
+/// question and survives concurrent creation attempts.
+model CaseFile {
+  id         String     @id @default(cuid())
+  userId     String
+  lessonId   String
+  questionId String
+  status     CaseStatus @default(CAUSE)
+  activeKey  String?    @unique
+  dueAt      DateTime?
+  paidXp     Int        @default(0)
+  openedAt   DateTime   @default(now())
+  closedAt   DateTime?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson      Lesson           @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  question    Question         @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answers     CaseFileAnswer[]
+  rewardClaim CaseRewardClaim?
+
+  @@index([userId, status, dueAt])
+  @@index([userId, createdAt])
+}
+
+/// One persisted response inside a case stage. `requestKey` is the client's
+/// retry key for that submission, so a network retry replays the stored result
+/// instead of recording a second evidence row. `result` is the response snapshot.
+model CaseFileAnswer {
+  id               String    @id @default(cuid())
+  caseId           String
+  stage            CaseStage
+  attempt          Int
+  requestKey       String
+  questionId       String?
+  selectedKey      String?
+  selectedOptionId String?
+  isCorrect        Boolean   @default(false)
+  result           Json?
+  createdAt        DateTime  @default(now())
+
+  caseFile       CaseFile  @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  question       Question? @relation(fields: [questionId], references: [id], onDelete: SetNull)
+  selectedOption Option?   @relation(fields: [selectedOptionId], references: [id], onDelete: SetNull)
+
+  @@unique([caseId, stage, attempt])
+  @@unique([caseId, requestKey])
+  @@index([caseId])
+}
+
+/// Reward eligibility for closing a case: at most one claim per learner and
+/// question for the lifetime of the account. Created even when the daily cap
+/// reduced the payout to zero, so the eligibility is consumed and never moves
+/// to another day or a new case for the same question.
+model CaseRewardClaim {
+  id         String   @id @default(cuid())
+  userId     String
+  questionId String
+  caseId     String   @unique
+  rawXp      Int
+  paidXp     Int
+  capped     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  caseFile CaseFile @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questionId])
+  @@index([userId, createdAt])
+}
+
+/// Seeded misconception the pet states confidently. It has no reward fields and
+/// never touches XP, bond, care, streaks or quests.
+model PetMistake {
+  id          String   @id
+  lessonId    String?
+  /// The wrong claim in the pet's confident voice.
+  claim       String
+  /// The question shown to the learner.
+  prompt      String
+  explanation String
+  takeaway    String?
+  order       Int      @default(0)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  lesson  Lesson?            @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  options PetMistakeOption[]
+  days    PetMistakeDay[]
+
+  @@index([active, order])
+  @@index([lessonId])
+}
+
+model PetMistakeOption {
+  id        String  @id
+  mistakeId String
+  text      String
+  isCorrect Boolean @default(false)
+  order     Int     @default(0)
+
+  mistake PetMistake      @relation(fields: [mistakeId], references: [id], onDelete: Cascade)
+  days    PetMistakeDay[]
+
+  @@index([mistakeId, order])
+}
+
+/// The day's frozen pet-mistake assignment. Persisting the first selection makes
+/// it stable across refreshes, devices and mid-day changes in weak lessons.
+/// `(userId, day)` is unique; the answer columns are written at most once.
+model PetMistakeDay {
+  id               String    @id @default(cuid())
+  userId           String
+  /// Learner's local calendar day as a UTC-midnight DATE.
+  day              DateTime  @db.Date
+  mistakeId        String
+  selectedOptionId String?
+  isCorrect        Boolean?
+  answeredAt       DateTime?
+  createdAt        DateTime  @default(now())
+
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mistake        PetMistake        @relation(fields: [mistakeId], references: [id], onDelete: Cascade)
+  selectedOption PetMistakeOption? @relation(fields: [selectedOptionId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, day])
+  @@index([userId, createdAt])
+  @@index([mistakeId])
 }

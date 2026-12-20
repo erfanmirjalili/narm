@@ -10,6 +10,7 @@ import { splitLessonContent } from "@/domain/lesson-content";
 import { getLessonForLearner } from "@/server/db/courses";
 import { requireUser } from "@/server/auth/guards";
 import { RULES } from "@/domain/gamification/rules";
+import { isFeatureEnabled } from "@/lib/features";
 
 type LessonPageProps = {
   params: Promise<{ slug: string; lessonSlug: string }>;
@@ -170,6 +171,8 @@ export default async function LessonPage({ params }: LessonPageProps) {
             variantCount={lesson.variantCount}
             questions={lesson.questions}
             nextLesson={lesson.nextLesson}
+            caseFilesEnabled={isFeatureEnabled("caseFiles")}
+            conceptualFeedbackEnabled={isFeatureEnabled("conceptualFeedback")}
           />
         </div>
       </section>

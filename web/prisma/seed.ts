@@ -7,6 +7,8 @@ import {
   PET_REACTION_SEED,
 } from "../src/domain/pet-reactions";
 import { course, placementQuestions } from "./seed-data";
+import type { SeedQuestion } from "./seed-data";
+import { PET_MISTAKE_SEED } from "./pet-mistakes";
 
 const prisma = new PrismaClient();
 
@@ -41,6 +43,8 @@ async function main() {
     },
   });
 
+  const lessonIdBySlug = new Map<string, string>();
+
   for (const lesson of course.lessons) {
     const savedLesson = await prisma.lesson.upsert({
       where: {
@@ -64,10 +68,11 @@ async function main() {
         xpReward: lesson.xpReward,
       },
     });
+    lessonIdBySlug.set(lesson.slug, savedLesson.id);
 
     const keepQuestionIds: string[] = [];
 
-    for (const question of lesson.questions) {
+    for (const question of lesson.questions as SeedQuestion[]) {
       const variant = question.variant ?? 1;
       const questionKey = questionId(lesson.slug, variant, question.order);
       keepQuestionIds.push(questionKey);
@@ -79,6 +84,8 @@ async function main() {
           type: question.type,
           prompt: question.prompt,
           explanation: question.explanation,
+          misconception: question.misconception ?? null,
+          takeaway: question.takeaway ?? null,
           order: question.order,
           variant,
           acceptedAnswers: question.acceptedAnswers ?? [],
@@ -89,6 +96,8 @@ async function main() {
           type: question.type,
           prompt: question.prompt,
           explanation: question.explanation,
+          misconception: question.misconception ?? null,
+          takeaway: question.takeaway ?? null,
           order: question.order,
           variant,
           acceptedAnswers: question.acceptedAnswers ?? [],
@@ -243,6 +252,58 @@ async function main() {
     where: { code: { notIn: PET_REACTION_CODES } },
   });
   console.log(`  - ${PET_REACTION_SEED.length} pet reactions ready`);
+
+  // Educational pet misconceptions: stable ids make the seed idempotent and
+  // preserve existing PetMistakeDay history; options are upserted by stable ids.
+  for (const mistake of PET_MISTAKE_SEED) {
+    const lessonId = mistake.lessonSlug
+      ? lessonIdBySlug.get(mistake.lessonSlug) ?? null
+      : null;
+
+    await prisma.petMistake.upsert({
+      where: { id: mistake.id },
+      update: {
+        lessonId,
+        claim: mistake.claim,
+        prompt: mistake.prompt,
+        explanation: mistake.explanation,
+        takeaway: mistake.takeaway,
+        order: mistake.order,
+        active: true,
+      },
+      create: {
+        id: mistake.id,
+        lessonId,
+        claim: mistake.claim,
+        prompt: mistake.prompt,
+        explanation: mistake.explanation,
+        takeaway: mistake.takeaway,
+        order: mistake.order,
+        active: true,
+      },
+    });
+
+    for (const option of mistake.options) {
+      const optionKey = `${mistake.id}__o${option.order}`;
+      await prisma.petMistakeOption.upsert({
+        where: { id: optionKey },
+        update: {
+          mistakeId: mistake.id,
+          text: option.text,
+          isCorrect: option.isCorrect,
+          order: option.order,
+        },
+        create: {
+          id: optionKey,
+          mistakeId: mistake.id,
+          text: option.text,
+          isCorrect: option.isCorrect,
+          order: option.order,
+        },
+      });
+    }
+  }
+  console.log(`  - ${PET_MISTAKE_SEED.length} pet misconceptions ready`);
 
   // Demo accounts — development and E2E only. Never use these passwords in
   // production; the README lists them and says so explicitly.

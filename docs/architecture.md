@@ -1,4 +1,4 @@
-# معماری پیاده‌سازی (Sprint 1–2)
+# معماری پیاده‌سازی (Sprint 1–6)
 
 > این سند تصویر «کد واقعی» است، نه معماری آرمانی. هر مسیر در آن وجود دارد و
 > در CI ساخته و تست می‌شود. برای تصمیم‌ها `docs/decisions.md` را ببین.
@@ -11,14 +11,19 @@ src/
 │  ├─ (auth)/               login و register — بدون هدر اپ
 │  ├─ (app)/                صفحه‌های محافظت‌شده + layout با سایدبار راست و XP
 │  │  ├─ courses/           فهرست، جزئیات و درس
-│  │  └─ dashboard/         آمار، دوره‌های من، فعالیت اخیر
+│  │  ├─ cases/             پرونده‌های اشتباه بسته + تسلط (Sprint 6)
+│  │  ├─ pet/               اتاق پت + اشتباه روزانه (Sprint 6)
+│  │  └─ dashboard/         امروز برای تو، آمار، دوره‌های من، فعالیت اخیر
 │  ├─ api/health/           liveness + دیتابیس
 │  ├─ api/auth/[...]        هندلر Auth.js
-│  └─ api/lessons/[id]/     POST پاسخ کوییز
+│  ├─ api/lessons/[id]/     POST پاسخ کوییز
+│  ├─ api/cases/            POST ساخت پرونده و مرحلهٔ بعد (Sprint 6)
+│  └─ api/pet/mistake/      POST پاسخ اشتباه روزانهٔ پت (Sprint 6)
 ├─ components/              UI خالص و کلاینت‌کامپوننت‌ها
-│                             (theme-switcher، account-menu، app-sidebar، progress-bar، quiz-form)
+│                             (case-runner، pet-mistake-card، quiz-form، …)
 ├─ domain/                  منطق خالص، بدون Prisma/Next/React
 │  ├─ gamification/         قواعد XP/سطح + استریک و پاداش روزانه
+│  ├─ learning/             پروندهٔ بسته، تسلط، اشتباه پت، بازخورد مفهومی
 │  ├─ local-day.ts          مرز روز محلی (Asia/Tehran)
 │  ├─ scoring.ts            نمره‌دهی کوییز
 │  ├─ quiz-variant.ts       انتخاب نسخهٔ چرخشی کوییز
@@ -32,8 +37,9 @@ src/
 │  ├─ actions/              Server Actions (ثبت‌نام/ورود/خروج/ثبت‌نام دوره)
 │  ├─ db/                   کوئری‌های خواندن + قفل تراکنشی XP (`locks.ts`)
 │  ├─ http/                 خواندن مشترک بدنهٔ JSON با سقف بایت
-│  └─ services/             تراکنش‌ها و نوشتن (attempts)
+│  └─ services/             تراکنش‌ها و نوشتن (attempts، cases، xp، evidence، pet-mistakes)
 ├─ lib/prisma.ts            کلاینت singleton
+├─ lib/features.ts          پرچم‌های محیطی سرور برای Sprint 6
 └─ types/                   augmentationهای Auth.js
 ```
 
@@ -563,8 +569,56 @@ QuizForm (client)
   state نیست.
 - انیمیشن `drawer-in` در `globals.css` تعریف شده و با `motion-safe` فقط وقتی
   کاربر انیمیشن را نمی‌خواهد حذف می‌شود.
+- ناوبری در صورت فعال‌بودن `FEATURE_CASE_FILES` لینک «پرونده‌ها» (`/cases`) را
+  اضافه می‌کند؛ خاموش‌بودن پرچم آن را از سایدبار و مسیر حذف می‌کند.
 
-## ۱۰. مرزهای Sprint 1–5
+## ۹٫۱۱ اسپرینت ۶: پروندهٔ بسته، شواهد، اشتباه پت و بازخورد مفهومی
+
+- **ویژگی‌ها (`lib/features.ts`):** `FEATURE_CASE_FILES`،
+  `FEATURE_PET_MISTAKES` و `FEATURE_CONCEPTUAL_FEEDBACK` با پیش‌فرض فعال؛ مقادیر
+  `false`/`0`/`off`/`no` خاموش‌کننده‌اند. UI و سرویس‌ها هر دو بررسی می‌کنند؛
+  خاموش‌کردن داده را پاک نمی‌کند و مهاجرت معکوس ندارد.
+- **شواهد (`server/services/evidence.ts`):** `recordEvidence` فقط درون تراکنش
+  فراخوان می‌شود و `LearningEvidence` را با کلید یکتای `eventKey` و
+  `skipDuplicates` درج می‌کند. کوییز (`quiz:{attemptId}:{questionId}`)، مرور
+  (`review:{sessionId}:{questionId}`)، پرونده (`case:{answerId}`) و پت
+  (`pet:{userId}:{day}`) تولیدکننده‌اند. این جدول هیچ XP/قفل/رتبه‌ای نمی‌سازد.
+- **XP متمرکز (`server/services/xp.ts`):** `awardXp` باید داخل تراکنش و پس از
+  `lockUserGamification` اجرا شود؛ جمع روز محلی را از `XpEvent` می‌خواند، سقف
+  باقی‌مانده را آخر از همه اعمال می‌کند و با یکتایی
+  `(userId, reason, sourceId)` idempotent است. وقتی مبلغ خام یا باقی‌ماندهٔ سقف
+  صفر باشد ردیف `XpEvent` نمی‌نویسد؛ مسیر پرونده در همان حالت `CaseRewardClaim`
+  را برای مصرف حق پاداش ثبت می‌کند.
+- **پروندهٔ بسته (`domain/learning/cases.ts`، `server/services/cases.ts`،
+  `server/db/cases.ts`):** ماشین حالت `CAUSE → CORRECTION → WAITING →
+  VERIFICATION (مشتق از dueAt) → CLOSED`. `createCase` فقط از استخر
+  `getReviewCandidateIds` (۱۴ روز اخیر) و سؤال گزینه‌ای با ≥۲ گزینه می‌سازد و
+  با قفل کاربر، `CaseFile.activeKey` یکتا و شمارش فعال‌ها سقف ۳ را تضمین می‌کند.
+  `submitCaseStep` مرحلهٔ جاری را اعتبارسنجی، پاسخ را با `requestKey` ذخیره،
+  شاهد را ثبت و وضعیت را در همان تراکنش تغییر می‌دهد؛ اصلاح درست `dueAt` را
+  ابتدای روز محلی دو روز بعد می‌گذارد. بستن موفق با `awardXp` (۱۲ XP،
+  `reason=case_closed`، `sourceId=questionId`) و `CaseRewardClaim` یکتای
+  `(userId, questionId)` در همان تراکنش انجام می‌شود.
+- **تسلط (`domain/learning/mastery.ts`):** تابع خالص از شواهد ۳۰ روزه؛ فقط در
+  `/cases` نمایش داده می‌شود و بر XP/رتبه/استریک/کوئست/دسترسی اثری ندارد.
+- **اشتباه روزانهٔ پت (`domain/learning/pet-mistakes.ts`،
+  `server/services/pet-mistakes.ts`):** انتخاب قطعی بر اساس درس ضعیف/مطالعه‌شده و
+  پرهیز از نمایش‌های اخیر؛ اولین انتخاب روز در `PetMistakeDay` با یکتایی
+  `(userId, day)` فریز می‌شود و پاسخ با `updateMany` شرطی فقط یک بار ثبت می‌شود.
+  شاهد `source=PET_MISTAKE` ثبت می‌شود؛ هیچ XP/bond/مراقبت/استریک/کوئستی ندارد.
+- **داشبورد و بازخورد مفهومی:** «امروز برای تو» حداکثر سه کارت دارد
+  (`today-case-card` با `data-priority`، `today-pet-card`، `today-rhythm-card`)
+  و بخش‌های قبلی داشبورد دست‌نخورده‌اند. `quiz-form` در صورت فعال‌بودن پرچم
+  بازخورد مفهومی، «برداشت کلیدی»، «اشتباه رایج» و «الان می‌توانی…» را با
+  `concept-feedback` و خلاصهٔ `concept-next` نشان می‌دهد؛ `Question.misconception`
+  و `Question.takeaway` اختیاری‌اند و fallbackها فقط محتوای موجود را بازگو
+  می‌کنند.
+- **APIها:** `POST /api/cases` (ساخت)، `POST /api/cases/[caseId]/step` (مرحله)
+  و `POST /api/pet/mistake` (پاسخ روزانه) با Zod، سقف بدنه، rate limit، auth و
+  پاسخ `no-store`؛ خطاهای دامنه به ۴۰۰/۴۰۴/۴۰۹ نگاشت می‌شوند. `/cases` و
+  `/pet` سمت سرور پرچم را بررسی می‌کنند.
+
+## ۱۰. مرزهای Sprint 1–6
 
 داخل تا اینجا: احراز هویت، دوره/درس، کوییز سه‌نوعی و چرخشی، XP/سطح، پاداش
 روزانه و استریک، تعیین سطح تشخیصی، مرور سبک، ۱۰ درس با نسخه‌های هم‌سطح،
@@ -588,7 +642,11 @@ cooldown‌دار و بی‌صدا/ساعات آرام)، **S5-A: پت گوشه�
 صحنهٔ روز/غروب/شب، واکنش کلیک و کوییز)، **S5-B: سلامت دورهٔ معلم** (گزارش
 فقط‌خواندنی با بهترین تلاش هر یادگیرنده)، **S5-C: اشتراک اختیاری نتیجه**
 (لینک تصادفی، انقضا/لغو و کارت تصویری) و **S5-D: سایدبار راست** (ناوبری ثابت
-دسکتاپ، کشوی موبایل و همان لینک‌های نقش‌آگاه).
+دسکتاپ، کشوی موبایل و همان لینک‌های نقش‌آگاه)، و **Sprint 6**: پرونده‌های بستهٔ
+اشتباه (`/cases` و APIهای آن)، `LearningEvidence`، تسلط مشتق و فقط‌خواندنی،
+اشتباه روزانهٔ پت، کارت‌های «امروز برای تو» و بازخورد مفهومی کوییز با پرچم‌های
+محیطی.
 
-خارج: تولید زندهٔ کوییز برای یادگیرنده، streaming Tutor و فعال‌بودن
-پیش‌فرض provider واقعی LLM (به‌صورت اختیاری با env روشن می‌شود).
+خارج: تولید زندهٔ کوییز برای یادگیرنده، streaming Tutor، فعال‌بودن پیش‌فرض
+provider واقعی LLM (به‌صورت اختیاری با env روشن می‌شود)، و تأیید با فاصلهٔ
+پاسخ درست (تصمیم اقتصادی آینده؛ ADR-042).

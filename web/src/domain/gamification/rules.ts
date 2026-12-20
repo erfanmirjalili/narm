@@ -27,6 +27,7 @@ export const XP_REASONS = {
   reviewCorrect: "review_correct",
   questComplete: "quest_complete",
   petBond: "pet_bond",
+  caseClosed: "case_closed",
 } as const;
 
 /** Total XP required to reach the given level (level 1 = 0). */

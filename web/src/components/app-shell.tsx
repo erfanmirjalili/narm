@@ -39,7 +39,10 @@ type NavGroup = {
   links: NavLink[];
 };
 
-function navGroupsForRole(role: CurrentUser["role"]): NavGroup[] {
+function navGroupsForRole(
+  role: CurrentUser["role"],
+  options: { caseFilesEnabled: boolean },
+): NavGroup[] {
   const courses: NavLink = {
     href: "/courses",
     label: "دوره‌ها",
@@ -98,6 +101,16 @@ function navGroupsForRole(role: CurrentUser["role"]): NavGroup[] {
       match: (path) => path === "/review",
       icon: SparklesIcon,
     },
+    ...(options.caseFilesEnabled
+      ? [
+          {
+            href: "/cases",
+            label: "پرونده‌ها",
+            match: (path: string) => path.startsWith("/cases"),
+            icon: LayersIcon,
+          },
+        ]
+      : []),
   ];
 
   const motivation: NavLink[] = [
@@ -247,12 +260,14 @@ function RailProfile({ user }: { user: CurrentUser }) {
 export function AppShell({
   user,
   children,
+  caseFilesEnabled = true,
 }: {
   user: CurrentUser;
   children: ReactNode;
+  caseFilesEnabled?: boolean;
 }) {
   const pathname = usePathname() ?? "";
-  const groups = navGroupsForRole(user.role);
+  const groups = navGroupsForRole(user.role, { caseFilesEnabled });
 
   // Desktop rail: always open so navigation never hides behind a click. Lesson
   // pages are the one exception — the quiz lives at the bottom of the lesson

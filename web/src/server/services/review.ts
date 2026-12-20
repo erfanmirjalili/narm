@@ -8,6 +8,7 @@ import { scoreAttempt, type ScoringQuestion } from "@/domain/scoring";
 import type { ReviewPayload } from "@/domain/validation/review";
 import { getReviewCandidateIds } from "@/server/db/review";
 import { lockUserGamification } from "@/server/db/locks";
+import { recordEvidence } from "@/server/services/evidence";
 
 export class ReviewError extends Error {
   constructor(
@@ -45,6 +46,7 @@ export type ReviewResponse = {
 };
 
 type ReviewQuestionRecord = ScoringQuestion & {
+  lessonId: string;
   prompt: string;
   explanation: string | null;
   options: { id: string; isCorrect: boolean; text: string }[];
@@ -65,6 +67,7 @@ async function loadQuestions(questionIds: string[]): Promise<ReviewQuestionRecor
     },
     select: {
       id: true,
+      lessonId: true,
       type: true,
       prompt: true,
       explanation: true,
@@ -284,7 +287,7 @@ export async function submitReview(input: {
           dailyXpSoFar: dailyXp._sum.amount ?? 0,
         });
 
-        await tx.reviewSession.create({
+        const reviewSession = await tx.reviewSession.create({
           data: {
             userId,
             idempotencyKey: payload.idempotencyKey,
@@ -303,6 +306,31 @@ export async function submitReview(input: {
           },
           select: { id: true },
         });
+
+        const lessonByQuestion = new Map(
+          questions.map((question) => [question.id, question.lessonId]),
+        );
+        await recordEvidence(
+          tx,
+          payload.answers.flatMap((answer) => {
+            const lessonId = lessonByQuestion.get(answer.questionId);
+            if (!lessonId) return [];
+            return [
+              {
+                userId,
+                lessonId,
+                questionId: answer.questionId,
+                kind: "APPLY" as const,
+                source: "REVIEW" as const,
+                sourceId: reviewSession.id,
+                eventKey: `review:${reviewSession.id}:${answer.questionId}`,
+                isCorrect: scoredById.get(answer.questionId)?.isCorrect ?? false,
+                helpLevel: "NONE" as const,
+                occurredAt: now,
+              },
+            ];
+          }),
+        );
 
         for (const reward of xpResult.rewards) {
           await tx.xpEvent.create({

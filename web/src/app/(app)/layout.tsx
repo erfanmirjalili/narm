@@ -3,6 +3,7 @@ import { AppShell } from "@/components/app-shell";
 import { CornerPet } from "@/components/corner-pet";
 import { requireUser } from "@/server/auth/guards";
 import { getPetPresence } from "@/server/services/pet";
+import { isFeatureEnabled } from "@/lib/features";
 
 export const metadata: Metadata = {
   title: {
@@ -25,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       >
         پرش به محتوای اصلی
       </a>
-      <AppShell user={user}>
+      <AppShell user={user} caseFilesEnabled={isFeatureEnabled("caseFiles")}>
         <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
           {children}
         </main>

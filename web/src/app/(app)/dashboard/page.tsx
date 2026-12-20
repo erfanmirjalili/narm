@@ -10,6 +10,12 @@ import { getReviewSummary } from "@/server/db/review";
 import { getBadgeLibrary } from "@/server/db/badges";
 import { getQuestBoard } from "@/server/db/quests";
 import { getAdaptiveSummary } from "@/server/db/adaptive";
+import { getCasesSummary, type CasesSummary } from "@/server/db/cases";
+import { isFeatureEnabled } from "@/lib/features";
+import {
+  getOrCreateDailyPetMistake,
+  type PetMistakeView,
+} from "@/server/services/pet-mistakes";
 import { pickNextStep } from "@/domain/gamification/adaptive";
 import { xpForLevel, xpIntoLevel, xpToNextLevel } from "@/domain/gamification/rules";
 import { ProgressBar } from "@/components/progress-bar";
@@ -19,8 +25,10 @@ import {
   AwardIcon,
   BoltIcon,
   BookIcon,
+  ChartIcon,
   CheckIcon,
   LayersIcon,
+  PawIcon,
   SparklesIcon,
   TargetIcon,
 } from "@/components/icons";
@@ -70,21 +78,243 @@ function StatCard({
   );
 }
 
+const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
+function fa(value: number): string {
+  return String(value).replace(/\d/g, (digit) => PERSIAN_DIGITS[Number(digit)] ?? digit);
+}
+
+function TodayCaseCard({ summary }: { summary: CasesSummary }) {
+  const priority =
+    summary.readyCount > 0
+      ? "ready"
+      : summary.correctionCount > 0
+        ? "correction"
+        : summary.causeCount > 0
+          ? "cause"
+          : summary.waitingCount > 0
+            ? "waiting"
+            : "empty";
+  const title =
+    priority === "ready"
+      ? `${fa(summary.readyCount)} پرونده آمادهٔ تأیید است`
+      : priority === "correction"
+        ? `${fa(summary.correctionCount)} پرونده منتظر اصلاح است`
+        : priority === "cause"
+          ? `${fa(summary.causeCount)} پرونده منتظر پیدا کردن علت است`
+          : priority === "waiting"
+            ? `${fa(summary.waitingCount)} پرونده در انتظار موعد تأیید است`
+            : "هنوز پروندهٔ فعالی نداری";
+  const description =
+    priority === "ready"
+      ? "موعد تأیید رسیده؛ مرحلهٔ آخر را کامل کن و پرونده را ببند."
+      : priority === "correction"
+        ? "پاسخ درست مرحلهٔ اصلاح را ثبت کن تا پرونده به انتظار تأیید برود."
+        : priority === "cause"
+          ? "علت اشتباه را انتخاب کن؛ فقط پاسخ درست پرونده را جلو می‌برد."
+          : priority === "waiting"
+            ? "این پرونده‌ها تا موعدشان صبر می‌کنند؛ الان کاری لازم نیست."
+            : "از اشتباه‌های ۱۴ روز اخیرت یک پرونده بساز و در سه مرحله ببندش.";
+  const href = summary.primaryCaseId
+    ? `/cases?case=${encodeURIComponent(summary.primaryCaseId)}`
+    : "/cases";
+  const action =
+    priority === "empty"
+      ? "ساختن پرونده"
+      : priority === "waiting"
+        ? "دیدن پرونده‌ها"
+        : "ادامهٔ پرونده";
+
+  return (
+    <div
+      data-testid="today-case-card"
+      data-priority={priority}
+      className="relative flex min-w-0 flex-col overflow-hidden rounded-3xl border border-brand/30 bg-gradient-to-bl from-brand-soft/70 via-surface to-surface p-5 shadow-card"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-brand-ink">
+          <LayersIcon className="size-4" />
+          پرونده‌های اشتباه
+        </span>
+        <span className="rounded-full bg-surface/80 px-2.5 py-1 text-[10px] font-bold text-muted ring-1 ring-inset ring-line">
+          {fa(summary.activeCount)} از {fa(summary.maxActive)} فعال
+        </span>
+      </div>
+      <p className="mt-3 text-base font-black leading-7 text-ink">{title}</p>
+      <p className="mt-1 flex-1 text-xs leading-6 text-muted">{description}</p>
+      {summary.activeCount > 0 ? (
+        <div className="mt-3 flex flex-wrap gap-1.5 text-[10px] font-bold">
+          {summary.readyCount > 0 ? (
+            <span className="rounded-full bg-accent-soft px-2.5 py-1 text-accent-ink">
+              آمادهٔ تأیید: {fa(summary.readyCount)}
+            </span>
+          ) : null}
+          {summary.correctionCount > 0 ? (
+            <span className="rounded-full bg-warn-soft px-2.5 py-1 text-warn-ink">
+              اصلاح: {fa(summary.correctionCount)}
+            </span>
+          ) : null}
+          {summary.causeCount > 0 ? (
+            <span className="rounded-full bg-brand-soft px-2.5 py-1 text-brand-ink">
+              علت: {fa(summary.causeCount)}
+            </span>
+          ) : null}
+          {summary.waitingCount > 0 ? (
+            <span className="rounded-full bg-surface-2 px-2.5 py-1 text-ink-soft">
+              در انتظار: {fa(summary.waitingCount)}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+      <Link
+        href={href}
+        className="mt-4 inline-flex w-fit items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-bold text-on-brand transition hover:bg-brand-strong"
+      >
+        {action}
+        <span aria-hidden="true">←</span>
+      </Link>
+    </div>
+  );
+}
+
+function TodayPetCard({ view }: { view: PetMistakeView | null }) {
+  return (
+    <div
+      data-testid="today-pet-card"
+      className="relative flex min-w-0 flex-col overflow-hidden rounded-3xl border border-accent/30 bg-gradient-to-bl from-accent-soft/70 via-surface to-surface p-5 shadow-card"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-accent-ink">
+          <PawIcon className="size-4" />
+          اشتباه رایج امروز
+        </span>
+        <span className="rounded-full bg-surface/80 px-2.5 py-1 text-[10px] font-bold text-muted ring-1 ring-inset ring-line">
+          یک پاسخ در روز
+        </span>
+      </div>
+      {view ? (
+        <>
+          <p className="mt-3 text-base font-black leading-7 text-ink">
+            {view.answered
+              ? "پاسخ امروزت را داده‌ای"
+              : "پت امروز یک باور اشتباه می‌گوید"}
+          </p>
+          <p className="mt-1.5 line-clamp-3 flex-1 text-xs leading-6 text-muted">
+            «{view.claim}»
+          </p>
+          <p className="mt-2 text-[11px] leading-5 text-muted">
+            {view.answered
+              ? "می‌توانی توضیح و درس مرتبط را دوباره ببینی؛ پاسخ امروز قابل تغییر نیست."
+              : "تشخیص بده درست است یا نه؛ این کار XP، باند یا استریک را تغییر نمی‌دهد."}
+          </p>
+        </>
+      ) : (
+        <p className="mt-3 flex-1 text-xs leading-6 text-muted">
+          امروز اشتباه رایجی آماده نیست؛ به اتاق پت سر بزن.
+        </p>
+      )}
+      <Link
+        href="/pet"
+        className="mt-4 inline-flex w-fit items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-bold text-on-accent transition hover:opacity-90"
+      >
+        {view?.answered ? "دیدن پاسخ امروز" : "رفتن به اتاق پت"}
+        <span aria-hidden="true">←</span>
+      </Link>
+    </div>
+  );
+}
+
+function TodayRhythmCard({
+  week,
+}: {
+  week: {
+    days: { day: Date; answers: number; lessons: number; active: boolean }[];
+    totals: { activeDays: number; answers: number; correct: number; lessons: number };
+  };
+}) {
+  const peak = Math.max(1, ...week.days.map((day) => day.answers));
+  return (
+    <div
+      data-testid="today-rhythm-card"
+      className="relative flex min-w-0 flex-col overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-card"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-ink-soft">
+          <ChartIcon className="size-4 text-brand" />
+          ریتم هفتگی
+        </span>
+        <span className="rounded-full bg-surface-2 px-2.5 py-1 text-[10px] font-bold text-muted ring-1 ring-inset ring-line">
+          ۷ روز اخیر
+        </span>
+      </div>
+      <p className="mt-3 text-base font-black leading-7 text-ink">
+        {week.totals.activeDays > 0
+          ? `${fa(week.totals.activeDays)} روز فعال از ۷ روز`
+          : "این هفته هنوز فعالیتی ثبت نشده"}
+      </p>
+      <div
+        role="img"
+        aria-label={`فعالیت هفتگی: ${fa(week.totals.activeDays)} روز فعال و ${fa(week.totals.answers)} پاسخ`}
+        className="mt-3 flex h-12 items-end gap-1.5"
+      >
+        {week.days.map((day, index) => (
+          <span
+            key={day.day.toISOString()}
+            className={`min-w-0 flex-1 rounded-full ${
+              day.active ? "bg-brand" : "bg-surface-2"
+            }`}
+            style={{
+              height: day.active
+                ? `${Math.max(22, Math.round((Math.max(1, day.answers) / peak) * 100))}%`
+                : "14%",
+            }}
+            title={`روز ${index + 1}: ${day.active ? `${day.answers} پاسخ` : "بدون فعالیت"}`}
+          />
+        ))}
+      </div>
+      <p className="mt-2 flex-1 text-xs leading-6 text-muted">
+        {week.totals.answers > 0
+          ? `${fa(week.totals.answers)} پاسخ در ۷ روز گذشته${
+              week.totals.answers > 0
+                ? ` · دقت ${fa(Math.round((week.totals.correct / week.totals.answers) * 100))}٪`
+                : ""
+            }`
+          : "یک درس کوتاه یا چند پاسخ، ریتم این هفته را شروع می‌کند."}
+      </p>
+      <Link
+        href="/dashboard#adaptive-path"
+        className="mt-4 inline-flex w-fit items-center gap-1.5 rounded-xl border border-line bg-surface px-4 py-2 text-xs font-bold text-ink-soft transition hover:border-line-strong hover:text-ink"
+      >
+        دیدن جزئیات فعالیت
+        <span aria-hidden="true">←</span>
+      </Link>
+    </div>
+  );
+}
+
 export default async function DashboardPage() {
   const user = await requireUser("/dashboard");
 
   // Admins do not have a learner progress view; their home is moderation.
   if (user.role === "ADMIN") redirect("/admin/moderation");
 
-  const [data, daily, placement, review, badges, quests, adaptive] =
+  const now = new Date();
+  const caseFilesEnabled = isFeatureEnabled("caseFiles");
+  const petMistakesEnabled = isFeatureEnabled("petMistakes");
+  const [data, daily, placement, review, badges, quests, adaptive, cases, petMistake] =
     await Promise.all([
       getDashboardData(user.id),
-      getDailyStatus(user.id, new Date(), user.timeZone),
+      getDailyStatus(user.id, now, user.timeZone),
       getPlacementSummary(user.id),
       getReviewSummary(user.id),
       getBadgeLibrary(user.id),
-      getQuestBoard(user.id, new Date(), user.timeZone),
-      getAdaptiveSummary(user.id, new Date(), user.timeZone),
+      getQuestBoard(user.id, now, user.timeZone),
+      getAdaptiveSummary(user.id, now, user.timeZone),
+      caseFilesEnabled
+        ? getCasesSummary(user.id, now)
+        : Promise.resolve(null),
+      petMistakesEnabled
+        ? getOrCreateDailyPetMistake(user.id, now, user.timeZone)
+        : Promise.resolve(null),
     ]);
   const earnedBadges = badges.filter((badge) => badge.earnedAt !== null);
 
@@ -156,6 +386,29 @@ export default async function DashboardPage() {
           </div>
         }
       />
+
+      <section
+        aria-labelledby="today-for-you-title"
+        data-testid="today-for-you"
+        className="space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2
+            id="today-for-you-title"
+            className="text-lg font-black text-ink"
+          >
+            امروز برای تو
+          </h2>
+          <span className="text-[11px] font-medium text-muted">
+            حداکثر سه کارت برای امروز
+          </span>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {cases ? <TodayCaseCard summary={cases} /> : null}
+          {petMistakesEnabled ? <TodayPetCard view={petMistake} /> : null}
+          <TodayRhythmCard week={adaptive.week} />
+        </div>
+      </section>
 
       <section className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
         <section

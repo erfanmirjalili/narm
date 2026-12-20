@@ -6,15 +6,15 @@
 
 | فایل | وضعیت | توضیح |
 |---|---|---|
-| [`requirements.md`](./requirements.md) | ✅ v1.1 | چشم‌انداز، محدوده، بازیگران، FRها، NFRها، قواعد کسب‌وکار و وضعیت Sprint 2 |
+| [`requirements.md`](./requirements.md) | ✅ v1.2 | چشم‌انداز، محدوده، بازیگران، FRها، NFRها، قواعد کسب‌وکار و وضعیت Sprint 2 تا 6 |
 | [`use-cases.md`](./use-cases.md) | ✅ v1.1 | ۸ یوزکیس الزامی PDF + ۸ یوزکیس خودمان با جریان اصلی/جایگزین و تست پذیرش |
 | [`uml/use-case.md`](./uml/use-case.md) | ✅ | نمودار یوزکیس، روابط include/extend، مرز سیستم |
 | [`uml/class.md`](./uml/class.md) | ✅ | نمودار کلاس دامنه + سرویس‌های منطقی |
 | [`uml/sequence-quiz.md`](./uml/sequence-quiz.md) | ✅ | توالی ارسال کوییز، نمره‌دهی سمت سرور، XP و پت |
 | [`uml/sequence-ai-tutor.md`](./uml/sequence-ai-tutor.md) | ✅ | توالی Tutor با cache، سقف هزینه، guardrail و fallback (طرح آینده) |
-| [`database.md`](./database.md) | ✅ v1.1 | ERD، جدول‌های Sprint 2، ناورداها، ایندکس و migration |
-| [`decisions.md`](./decisions.md) | ✅ | ۳۰ ADR (پلتفرم، دیتابیس، ORM، Auth، LLM، تعیین سطح، مرور، AI تألیف، پت و حالت زنده، …) |
-| [`architecture.md`](./architecture.md) | ✅ | لایه‌ها، جریان ثبت پاسخ، تعیین سطح، مرور، AI، امنیت، تست |
+| [`database.md`](./database.md) | ✅ v1.2 | ERD، جدول‌های Sprint 2 تا 6، ناورداها، ایندکس و migration |
+| [`decisions.md`](./decisions.md) | ✅ | ۴۳ ADR (پلتفرم، دیتابیس، ORM، Auth، LLM، تعیین سطح، مرور، AI تألیف، پت و حالت زنده، شواهد و پروندهٔ بسته، …) |
+| [`architecture.md`](./architecture.md) | ✅ | لایه‌ها، جریان ثبت پاسخ، تعیین سطح، مرور، AI، امنیت، Sprint 6، تست |
 | [`sprint-1.md`](./sprint-1.md) | ✅ | محدوده، کارهای انجام‌شده، قواعد XP، DoD، دمو، ریسک‌ها |
 | [`sprint-2.md`](./sprint-2.md) | ✅ | چرخش نسخه، تعیین سطح، مرور، ۶ درس جدید، AI تألیف، تست و دمو |
 | [`ai.md`](./ai.md) | ✅ | مسئله/قرارداد/اعتبارسنجی/شکست/شاهد برای قابلیت‌های AI و مرز پیاده‌نشده‌ها |

@@ -14,6 +14,9 @@ export type SeedQuestion = {
   /** Quiz variant; 1 when omitted. All variants of a lesson need equal size. */
   variant?: number;
   options: SeedOption[];
+  /** Optional conceptual feedback seeded by authors. */
+  misconception?: string;
+  takeaway?: string;
   /** Only used by SHORT_TEXT questions in Sprint 1. */
   acceptedAnswers?: string[];
 };
@@ -66,6 +69,10 @@ export const course = {
           prompt: "کدام گزینه نمونهٔ «Scale Out» (مقیاس‌پذیری افقی) است؟",
           explanation:
             "Scale Out یعنی افزودن سرورهای بیشتر به مجموعه؛ Scale Up یعنی قوی‌ترکردن یک سرور.",
+          misconception:
+            "فکر می‌کنم Scale Out یعنی قوی‌ترکردن همان یک سرور فعلی.",
+          takeaway:
+            "Scale Out یعنی سرورهای بیشتر؛ Scale Up یعنی سرور قوی‌تر.",
           order: 1,
           options: [
             {
@@ -84,6 +91,10 @@ export const course = {
             "وقتی سیستم را افقی مقیاس می‌دهیم، کدام نیاز معمولاً جدی‌تر می‌شود؟",
           explanation:
             "با چند سرور، وضعیت کاربر نباید به یک سرور خاص گره بخورد؛ طراحی Stateless و Load Balancer لازم می‌شود.",
+          misconception:
+            "فکر می‌کنم در مقیاس افقی هم می‌توان نشست کاربر را روی یک سرور خاص نگه داشت.",
+          takeaway:
+            "در مقیاس افقی، نشست کاربر نباید به یک سرور گره بخورد.",
           order: 2,
           options: [
             {

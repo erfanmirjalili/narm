@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ProgressBar } from "@/components/progress-bar";
 import { PetAvatar, type PetReaction } from "@/components/pet-avatar";
 import { usePetLive } from "@/components/use-pet-live";
@@ -46,7 +46,13 @@ const CARE_BUTTON =
  * care actions and the bond-XP schedule. Species stays locked after SMALL, as
  * decided in ADR-029; the gallery explains that instead of hiding the choice.
  */
-export function PetStudio({ initialView }: { initialView: PetView }) {
+export function PetStudio({
+  initialView,
+  petMistake = null,
+}: {
+  initialView: PetView;
+  petMistake?: ReactNode;
+}) {
   const [view, setView] = useState(initialView);
   const [bubble, setBubble] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -187,6 +193,8 @@ export function PetStudio({ initialView }: { initialView: PetView }) {
           </>
         }
       />
+
+      {petMistake}
 
       <section className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
         <div
