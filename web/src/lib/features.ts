@@ -10,12 +10,17 @@ import "server-only";
  * migration.
  */
 
-export type FeatureName = "caseFiles" | "petMistakes" | "conceptualFeedback";
+export type FeatureName =
+  | "caseFiles"
+  | "petMistakes"
+  | "conceptualFeedback"
+  | "arena";
 
 const ENV_KEYS: Record<FeatureName, string> = {
   caseFiles: "FEATURE_CASE_FILES",
   petMistakes: "FEATURE_PET_MISTAKES",
   conceptualFeedback: "FEATURE_CONCEPTUAL_FEEDBACK",
+  arena: "FEATURE_ARENA",
 };
 
 const DISABLED_VALUES = new Set(["false", "0", "off", "no"]);

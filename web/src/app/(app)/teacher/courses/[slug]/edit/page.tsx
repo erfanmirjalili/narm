@@ -10,6 +10,7 @@ import {
   SparklesIcon,
 } from "@/components/icons";
 import { SectionHeader } from "@/components/ui";
+import { QUESTION_TYPE_LABELS, isTextQuestion } from "@/domain/question-types";
 import {
   addLessonAction,
   addQuestionAction,
@@ -93,12 +94,12 @@ export default async function EditCoursePage({
         />
         <div className="relative flex flex-wrap items-start justify-between gap-5">
           <div className="min-w-0 max-w-2xl">
-            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-widest text-brand-ink">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold text-brand-ink">
               <span className="size-1.5 rounded-full bg-brand" />
               پنل معلم · ویرایش دوره
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl font-black leading-tight text-ink sm:text-3xl">
+              <h1 className="text-2xl font-bold leading-tight text-ink sm:text-3xl">
                 {course.title}
               </h1>
               <span
@@ -130,7 +131,7 @@ export default async function EditCoursePage({
               <input type="hidden" name="slug" value={course.slug} />
               <button
                 type="submit"
-                className="rounded-2xl bg-brand px-5 py-2.5 text-sm font-black text-on-brand shadow-[0_16px_34px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:bg-brand-strong"
+                className="rounded-2xl bg-brand px-5 py-2.5 text-sm font-bold text-on-brand shadow-[0_16px_34px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:bg-brand-strong"
               >
                 ارسال برای بازبینی
               </button>
@@ -185,7 +186,7 @@ export default async function EditCoursePage({
           <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand/25">
             <SparklesIcon className="size-4" />
           </span>
-          <h2 className="text-lg font-black text-ink">مشخصات دوره</h2>
+          <h2 className="text-lg font-bold text-ink">مشخصات دوره</h2>
         </div>
         <form action={updateCourseAction} className="relative mt-4 space-y-4">
           <input type="hidden" name="courseId" value={course.id} />
@@ -246,7 +247,7 @@ export default async function EditCoursePage({
                   className="absolute inset-y-0 start-0 w-1 bg-gradient-to-b from-brand to-accent opacity-70"
                 />
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <h3 className="text-base font-black text-ink">
+                  <h3 className="text-base font-bold text-ink">
                     {lesson.order}. {lesson.title}
                   </h3>
                   <span
@@ -271,6 +272,9 @@ export default async function EditCoursePage({
                         className="rounded-2xl border border-line bg-surface-2/45 px-4 py-3 text-xs text-ink-soft"
                       >
                         <p className="text-sm font-bold leading-6 text-ink">
+                          <span className="me-2 rounded-full border border-line bg-surface px-2 py-0.5 text-[10px] font-bold text-muted">
+                            {QUESTION_TYPE_LABELS[question.type]}
+                          </span>
                           {question.prompt}
                         </p>
                         {question.options.length > 0 ? (
@@ -290,10 +294,30 @@ export default async function EditCoursePage({
                             ))}
                           </ul>
                         ) : (
-                          <p className="mt-1.5 text-muted">
-                            پاسخ کوتاه · پذیرفته‌شده:{" "}
-                            {question.acceptedAnswers.join("، ")}
-                          </p>
+                          <div className="mt-1.5 space-y-1 text-muted">
+                            {question.acceptedAnswers.length > 0 ? (
+                              <p>
+                                {question.type === "FILL_BLANK"
+                                  ? "پاسخ‌های جای خالی: "
+                                  : "پاسخ‌های پذیرفته‌شده: "}
+                                {question.acceptedAnswers.join("، ")}
+                              </p>
+                            ) : null}
+                            {question.keyConcepts.length > 0 ? (
+                              <p>
+                                مفاهیم کلیدی:{" "}
+                                {question.keyConcepts
+                                  .map((concept) => concept.split("|")[0]?.trim())
+                                  .filter(Boolean)
+                                  .join("، ")}
+                              </p>
+                            ) : null}
+                            {isTextQuestion(question.type) &&
+                            question.acceptedAnswers.length === 0 &&
+                            question.keyConcepts.length === 0 ? (
+                              <p>بدون پاسخ یا مفهوم کلیدی ثبت‌شده</p>
+                            ) : null}
+                          </div>
                         )}
                       </li>
                     ))}
@@ -325,12 +349,14 @@ export default async function EditCoursePage({
                           نوع سؤال
                           <select
                             name="type"
+                            aria-label="نوع سؤال"
                             defaultValue="SINGLE_CHOICE"
                             className={inputClass}
                           >
                             <option value="SINGLE_CHOICE">چندگزینه‌ای</option>
                             <option value="TRUE_FALSE">درست / نادرست</option>
-                            <option value="SHORT_TEXT">پاسخ کوتاه</option>
+                            <option value="FILL_BLANK">جاخالی (___ در صورت سؤال)</option>
+                            <option value="SHORT_TEXT">توضیح کوتاه</option>
                           </select>
                         </label>
 
@@ -389,7 +415,7 @@ export default async function EditCoursePage({
                         </label>
 
                         <label className={miniLabelClass}>
-                          پاسخ‌های پذیرفته‌شده (برای پاسخ کوتاه؛ هر خط یک پاسخ)
+                          پاسخ‌های پذیرفته‌شده (برای جاخالی یا پاسخ دقیق؛ هر خط یک پاسخ)
                           <textarea
                             name="acceptedAnswers"
                             rows={2}
@@ -398,9 +424,26 @@ export default async function EditCoursePage({
                         </label>
                       </div>
 
+                      <label className={miniLabelClass}>
+                        مفاهیم کلیدی توضیح کوتاه (اختیاری؛ هر خط یک مفهوم با قالب
+                        «برچسب|معادل۱|معادل۲»)
+                        <textarea
+                          name="keyConcepts"
+                          rows={3}
+                          dir="rtl"
+                          placeholder={"مثلاً:\nمنبع اصلی|دیتابیس|database\nتاخیر|latency|کندی"}
+                          className={`${inputClass} font-normal`}
+                        />
+                      </label>
+                      <p className="text-[11px] leading-6 text-muted">
+                        در سؤال جاخالی حتماً سه زیرخط (___) در متن سؤال بگذار. برای
+                        «توضیح کوتاه» می‌توانی به‌جای پاسخ دقیق، مفاهیم کلیدی را وارد
+                        کنی تا پاسخ learner با وجود همهٔ آن‌ها درست حساب شود.
+                      </p>
+
                       <button
                         type="submit"
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-xs font-black text-on-brand shadow-sm transition hover:bg-brand-strong"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-xs font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
                       >
                         <CheckIcon className="size-3.5" />
                         افزودن سؤال
@@ -417,7 +460,7 @@ export default async function EditCoursePage({
 
         {editable ? (
           <details className="group rounded-[2rem] border border-dashed border-brand/40 bg-gradient-to-bl from-brand-soft/60 via-surface to-surface p-5 shadow-card open:border-solid">
-            <summary className="flex cursor-pointer list-none items-center gap-2.5 text-sm font-black text-brand-ink">
+            <summary className="flex cursor-pointer list-none items-center gap-2.5 text-sm font-bold text-brand-ink">
               <span
                 aria-hidden="true"
                 className="grid size-8 place-items-center rounded-xl bg-brand text-base leading-none text-on-brand shadow-sm transition group-open:rotate-45"
@@ -474,7 +517,7 @@ export default async function EditCoursePage({
               </label>
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-5 py-2.5 text-xs font-black text-on-brand shadow-sm transition hover:bg-brand-strong"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-5 py-2.5 text-xs font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
               >
                 <CheckIcon className="size-3.5" />
                 افزودن درس

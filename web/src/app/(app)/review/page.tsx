@@ -46,7 +46,7 @@ export default async function ReviewPage() {
           <span className="relative mx-auto grid size-16 place-items-center rounded-2xl bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand/25">
             <SparklesIcon className="size-7" />
           </span>
-          <p className="relative mt-4 text-base font-black text-ink">
+          <p className="relative mt-4 text-base font-bold text-ink">
             هنوز سؤال کافی برای مرور نداری.
           </p>
           <p className="relative mx-auto mt-2 max-w-xl text-sm leading-7 text-muted">
@@ -61,10 +61,10 @@ export default async function ReviewPage() {
                 key={index}
                 aria-hidden="true"
                 className={`h-2 flex-1 rounded-full ${
-                  index < selection.eligibleCount
-                    ? "bg-gradient-to-l from-brand to-accent"
-                    : "bg-surface-3"
-                }`}
+ index < selection.eligibleCount
+ ? "bg-gradient-to-l from-brand to-accent"
+ : "bg-surface-3"
+ }`}
               />
             ))}
           </div>
@@ -90,8 +90,8 @@ export default async function ReviewPage() {
         description={
           <>
             {fa(selection.questions.length)} سؤال از اشتباه‌های {fa(selection.windowDays)} روز
-            گذشته. هر سؤال فقط یک بار XP مرور می‌دهد؛ بعد از آن می‌توانی برای تمرین دوباره
-            مرور کنی.
+            گذشته. {fa(selection.dueCount)} سؤال امروز موعد مرور فاصله‌دار دارد و بقیه برای
+            تمرین آزادند؛ هر سؤال فقط یک بار XP مرور می‌دهد.
           </>
         }
         actions={backLink}
@@ -100,6 +100,7 @@ export default async function ReviewPage() {
       <ReviewRunner
         questions={selection.questions}
         windowDays={selection.windowDays}
+        dueCount={selection.dueCount}
       />
     </div>
   );

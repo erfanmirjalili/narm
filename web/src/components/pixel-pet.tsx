@@ -1,10 +1,10 @@
 import { PET_SPECIES_META, type PetSpecies } from "@/domain/pet";
 
 /**
- * Inline pixel-art companions for the corner panel. Every species shares one
- * 48×40 grid so the three choices look the same size. Faces and limbs change
- * with the pose; there are no images, GIFs or animation libraries, and the
- * whole thing respects `prefers-reduced-motion` through CSS.
+ * Inline pixel-art companions for the pet cards and navigation avatar. Every
+ * species shares one 48×40 grid so the three choices look the same size. Faces
+ * and limbs change with the pose; there are no images, GIFs or animation
+ * libraries.
  */
 
 export type PixelPetPose = "idle" | "happy" | "sleeping";
@@ -253,29 +253,3 @@ function Cat({ pose }: { pose: PixelPetPose }) {
   );
 }
 
-/** Small pixel heart for the streak row; an empty one stays visible at 0. */
-export function PixelHeart({ filled }: { filled: boolean }) {
-  const color = filled ? "#ff4b5c" : "#7e8b9e";
-  return (
-    <svg
-      viewBox="0 0 9 8"
-      width="10"
-      height="9"
-      shapeRendering="crispEdges"
-      aria-hidden="true"
-    >
-      <g fill={color}>
-        <rect x="1" y="0" width="3" height="2" />
-        <rect x="5" y="0" width="3" height="2" />
-        <rect x="0" y="2" width="9" height="2" />
-        <rect x="1" y="4" width="7" height="1" />
-        <rect x="2" y="5" width="5" height="1" />
-        <rect x="3" y="6" width="3" height="1" />
-        <rect x="4" y="7" width="1" height="1" />
-      </g>
-      {filled ? (
-        <rect x="1" y="1" width="1" height="1" fill="#ff9aa5" />
-      ) : null}
-    </svg>
-  );
-}

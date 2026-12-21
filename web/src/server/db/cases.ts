@@ -441,7 +441,12 @@ export async function getCasesPageData(
 
   const orderedEligible = eligibleIds.filter((id) => {
     const row = byId.get(id);
-    return Boolean(row && row.type !== "SHORT_TEXT" && row.options.length >= 2);
+    return Boolean(
+    row &&
+      row.type !== "SHORT_TEXT" &&
+      row.type !== "FILL_BLANK" &&
+      row.options.length >= 2,
+  );
   });
 
   const selectedIds = new Set(orderedEligible.slice(0, 8));

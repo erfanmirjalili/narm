@@ -15,7 +15,11 @@ import { verifyPassword } from "./password";
  *   `requireUser()` / `requireRole()` which re-reads the user from the database.
  */
 export const authConfig = {
-  trustHost: true,
+  // Host trust is left to Auth.js defaults instead of hardcoding `true`:
+  // development trusts the request host, production trusts it only when a
+  // canonical origin (`AUTH_URL`, defaulted from NEXT_PUBLIC_APP_URL in
+  // `src/auth.ts`), `AUTH_TRUST_HOST`, or the Vercel platform opts in. A
+  // spoofed Host header therefore cannot drive auth callbacks in production.
   session: {
     strategy: "jwt",
     maxAge: 60 * 60 * 24 * 7,

@@ -98,10 +98,10 @@ export default async function AiUsagePage({ searchParams }: AiUsagePageProps) {
               href={`/admin/ai-usage?days=${value}`}
               aria-current={active ? "page" : undefined}
               className={`rounded-full border px-4 py-2 text-xs font-bold transition ${
-                active
-                  ? "border-brand bg-brand text-on-brand shadow-sm"
-                  : "border-line bg-surface text-muted hover:border-brand/40 hover:bg-brand-soft hover:text-brand-ink"
-              }`}
+ active
+ ? "border-brand bg-brand text-on-brand shadow-sm"
+ : "border-line bg-surface text-muted hover:border-brand/40 hover:bg-brand-soft hover:text-brand-ink"
+ }`}
             >
               {fa(value)} روز
             </Link>
@@ -139,7 +139,7 @@ export default async function AiUsagePage({ searchParams }: AiUsagePageProps) {
             <div>
               <h2
                 id="ai-settings-heading"
-                className="text-lg font-black text-ink"
+                className="text-lg font-bold text-ink"
               >
                 تنظیمات سهمیه و کلیدهای قابلیت
               </h2>
@@ -234,7 +234,7 @@ export default async function AiUsagePage({ searchParams }: AiUsagePageProps) {
           <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4 md:col-span-2">
             <button
               type="submit"
-              className="rounded-2xl bg-brand px-5 py-2.5 text-sm font-black text-on-brand shadow-sm transition hover:bg-brand-strong"
+              className="rounded-2xl bg-brand px-5 py-2.5 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
             >
               ذخیرهٔ تنظیمات
             </button>
@@ -288,7 +288,7 @@ export default async function AiUsagePage({ searchParams }: AiUsagePageProps) {
                   <Icon className="size-4" />
                 </span>
               </div>
-              <p className="mt-3 text-2xl font-black text-ink" dir="ltr">
+              <p className="mt-3 text-2xl font-bold text-ink" dir="ltr">
                 {card.value}
               </p>
             </div>
@@ -298,7 +298,7 @@ export default async function AiUsagePage({ searchParams }: AiUsagePageProps) {
 
       <section className="rounded-[2rem] border border-line bg-surface p-5 shadow-card sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span className="font-black text-ink">نرخ موفقیت پاسخ‌ها</span>
+          <span className="font-bold text-ink">نرخ موفقیت پاسخ‌ها</span>
           <span className="text-xs text-muted">
             {fa(successCount)} موفق · {fa(overview.statusCounts.INVALID ?? 0)}{" "}
             نامعتبر · {fa(overview.statusCounts.ERROR ?? 0)} خطا
@@ -371,12 +371,12 @@ export default async function AiUsagePage({ searchParams }: AiUsagePageProps) {
                 <span
                   aria-hidden="true"
                   className={`absolute inset-y-0 start-0 w-1 ${
-                    row.blockedAt ? "bg-danger" : "bg-gradient-to-b from-brand to-accent"
-                  }`}
+ row.blockedAt ? "bg-danger" : "bg-gradient-to-b from-brand to-accent"
+ }`}
                 />
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-black text-ink">
+                    <p className="truncate text-sm font-bold text-ink">
                       {row.name ?? "بدون نام"}{" "}
                       <span className="font-normal text-muted" dir="ltr">
                         ({row.email})
@@ -474,12 +474,12 @@ export default async function AiUsagePage({ searchParams }: AiUsagePageProps) {
                     <td className="px-3.5 py-3">
                       <span
                         className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                          row.status === "OK"
-                            ? "bg-accent-soft text-accent-ink"
-                            : row.status === "ERROR"
-                              ? "bg-danger-soft text-danger-ink"
-                              : "bg-warn-soft text-warn-ink"
-                        }`}
+ row.status === "OK"
+ ? "bg-accent-soft text-accent-ink"
+ : row.status === "ERROR"
+ ? "bg-danger-soft text-danger-ink"
+ : "bg-warn-soft text-warn-ink"
+ }`}
                       >
                         {STATUS_LABELS[row.status] ?? row.status}
                       </span>

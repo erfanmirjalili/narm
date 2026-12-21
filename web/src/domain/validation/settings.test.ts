@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { settingsSchema } from "./settings";
+import { changePasswordSchema, settingsSchema } from "./settings";
 
 const valid = {
   name: "  نگار  ",
@@ -67,4 +67,48 @@ describe("settingsSchema", () => {
       ).toBe(false);
     },
   );
+});
+
+const passwordInput = {
+  currentPassword: "old-password-1405",
+  newPassword: "new-password-1405",
+  confirmPassword: "new-password-1405",
+};
+
+describe("changePasswordSchema", () => {
+  it("accepts a matching new password within bounds", () => {
+    expect(changePasswordSchema.safeParse(passwordInput).success).toBe(true);
+  });
+
+  it("rejects a short new password", () => {
+    const result = changePasswordSchema.safeParse({
+      ...passwordInput,
+      newPassword: "short",
+      confirmPassword: "short",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects mismatched confirmation", () => {
+    const result = changePasswordSchema.safeParse({
+      ...passwordInput,
+      confirmPassword: "another-password-1405",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.path).toEqual(["confirmPassword"]);
+    }
+  });
+
+  it("rejects reusing the current password", () => {
+    const result = changePasswordSchema.safeParse({
+      ...passwordInput,
+      newPassword: passwordInput.currentPassword,
+      confirmPassword: passwordInput.currentPassword,
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.path).toEqual(["newPassword"]);
+    }
+  });
 });

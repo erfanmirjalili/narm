@@ -23,7 +23,7 @@ export default function AppError({
         <span className="relative mx-auto grid size-14 place-items-center rounded-2xl bg-danger-soft text-2xl ring-1 ring-inset ring-danger/25">
           ⚠️
         </span>
-        <h1 className="relative mt-4 text-xl font-black text-danger-ink">
+        <h1 className="relative mt-4 text-xl font-bold text-danger-ink">
           مشکلی پیش آمد
         </h1>
         <p className="relative mx-auto mt-2 max-w-md text-sm leading-7 text-danger-ink/90">
@@ -33,7 +33,7 @@ export default function AppError({
         <button
           type="button"
           onClick={reset}
-          className="relative mt-5 rounded-2xl bg-danger px-5 py-2.5 text-sm font-black text-on-danger shadow-sm transition hover:-translate-y-0.5 hover:brightness-105"
+          className="relative mt-5 rounded-2xl bg-danger px-5 py-2.5 text-sm font-bold text-on-danger shadow-sm transition hover:-translate-y-0.5 hover:brightness-105"
         >
           تلاش دوباره
         </button>

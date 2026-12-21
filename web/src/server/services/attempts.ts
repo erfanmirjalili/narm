@@ -139,6 +139,7 @@ async function loadLesson(
           misconception: true,
           takeaway: true,
           acceptedAnswers: true,
+          keyConcepts: true,
           variant: true,
           options: { select: { id: true, isCorrect: true } },
         },
@@ -678,7 +679,12 @@ export async function submitAttempt(input: {
         );
         const feedbackContext = {
           questionPrompt: question.prompt,
-          correctAnswers: question.acceptedAnswers,
+          correctAnswers:
+            question.acceptedAnswers.length > 0
+              ? question.acceptedAnswers
+              : (question.keyConcepts ?? [])
+                  .map((concept) => concept.split("|")[0]?.trim() ?? "")
+                  .filter((label) => label.length > 0),
           givenAnswer: submitted?.textAnswer?.trim() ?? "",
           isCorrect: perAnswerById.get(question.id)?.isCorrect ?? false,
           storedExplanation: question.explanation,

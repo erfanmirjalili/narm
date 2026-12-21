@@ -5,6 +5,7 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { QuizForm } from "@/components/quiz-form";
 import { XpAmount } from "@/components/xp-amount";
+import { ArchitectureMotif } from "@/components/architecture-motif";
 import { BookIcon, BoltIcon, CheckIcon, TargetIcon } from "@/components/icons";
 import { splitLessonContent } from "@/domain/lesson-content";
 import { getLessonForLearner } from "@/server/db/courses";
@@ -35,9 +36,15 @@ export default async function LessonPage({ params }: LessonPageProps) {
   const content = splitLessonContent(lesson.content);
   const hasStructuredContent =
     content.intro.length > 0 || content.sections.length > 0;
+  const plainWords = lesson.content
+    .replace(/[#>*`_\-[\]()]/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const readingMinutes = Math.max(2, Math.ceil(plainWords.length / 160));
 
   return (
-    <div className="mx-auto max-w-5xl space-y-7">
+    <div className="mx-auto max-w-4xl space-y-7">
       <nav aria-label="مسیر صفحه" className="flex flex-wrap items-center gap-2 text-xs text-muted">
         <Link href="/courses" className="transition hover:text-brand-ink">
           دوره‌ها
@@ -50,17 +57,21 @@ export default async function LessonPage({ params }: LessonPageProps) {
         <span className="text-ink-soft">{lesson.title}</span>
       </nav>
 
-      <header className="relative overflow-hidden rounded-[2rem] border border-line bg-surface p-6 shadow-card sm:p-8">
+      <header className="relative isolate overflow-hidden rounded-[2rem] border border-line bg-surface p-6 shadow-card sm:p-8">
+        <div
+          aria-hidden="true"
+          className="console-topline pointer-events-none absolute inset-x-0 top-0 h-px"
+        />
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -end-16 -top-20 size-56 rounded-full bg-brand/15 blur-3xl"
         />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-l from-brand via-brand-strong to-accent"
+        <ArchitectureMotif
+          variant="stack"
+          className="pointer-events-none absolute -end-10 -top-5 hidden h-[130%] w-auto text-brand/12 sm:block"
         />
         <div className="relative flex flex-wrap items-end justify-between gap-5">
-          <div className="min-w-0 max-w-3xl">
+          <div className="min-w-0 max-w-2xl">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-brand/25 bg-brand-soft px-3 py-1 text-[11px] font-bold text-brand-ink">
                 <BookIcon className="size-3.5" />
@@ -75,9 +86,14 @@ export default async function LessonPage({ params }: LessonPageProps) {
                 {lesson.questions.length.toLocaleString("fa-IR")} سؤال کوییز
               </span>
             </div>
-            <h1 className="mt-4 text-2xl font-black leading-tight text-ink sm:text-4xl">
+            <h1 className="mt-4 text-2xl font-bold leading-[1.5] text-ink sm:text-4xl">
               {lesson.title}
             </h1>
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+              <span>مطالعهٔ حدود {readingMinutes.toLocaleString("fa-IR")} دقیقه</span>
+              <span aria-hidden="true" className="size-1 rounded-full bg-line-strong" />
+              <span>بدون عجله بخوان؛ بعد از درس کوییز کوتاه است</span>
+            </p>
           </div>
 
           <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface-2/70 px-4 py-3">
@@ -92,64 +108,73 @@ export default async function LessonPage({ params }: LessonPageProps) {
         </div>
       </header>
 
-      <article className="relative overflow-hidden rounded-[2rem] border border-line bg-surface p-6 shadow-card sm:p-8">
-        {hasStructuredContent ? (
-          <div className="space-y-5">
-            {content.intro ? (
-              <aside className="relative overflow-hidden rounded-3xl border border-brand/25 bg-gradient-to-bl from-brand-soft via-surface-2 to-surface-2 p-5 sm:p-6">
-                <div aria-hidden="true" className="dot-grid pointer-events-none absolute inset-0 opacity-30" />
-                <p className="relative mb-2 inline-flex items-center gap-1.5 text-[11px] font-bold tracking-widest text-brand-ink">
-                  <span aria-hidden="true" className="size-1.5 rounded-full bg-brand" />
-                  در یک نگاه
-                </p>
-                <div className="lesson-content relative">
-                  <Markdown remarkPlugins={[remarkGfm]}>{content.intro}</Markdown>
-                </div>
-              </aside>
-            ) : null}
+      <article className="relative overflow-hidden rounded-[2rem] border border-line bg-surface p-5 shadow-card sm:p-10">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-l from-transparent via-line-strong to-transparent"
+        />
+        <div className="mx-auto max-w-[44rem]">
+          {hasStructuredContent ? (
+            <div className="space-y-7">
+              {content.intro ? (
+                <aside className="relative overflow-hidden rounded-3xl border border-brand/25 bg-gradient-to-bl from-brand-soft via-surface-2 to-surface-2 p-5 sm:p-6">
+                  <div aria-hidden="true" className="dot-grid pointer-events-none absolute inset-0 opacity-30" />
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-y-0 start-0 w-1 bg-gradient-to-b from-brand via-brand-strong to-accent"
+                  />
+                  <p className="relative mb-2 inline-flex items-center gap-1.5 text-[11px] font-bold text-brand-ink">
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-brand" />
+                    در یک نگاه
+                  </p>
+                  <div className="lesson-content relative">
+                    <Markdown remarkPlugins={[remarkGfm]}>{content.intro}</Markdown>
+                  </div>
+                </aside>
+              ) : null}
 
-            {content.sections.length > 0 ? (
-              <div className="grid gap-4 lg:grid-cols-2">
-                {content.sections.map((section, index) => (
-                  <section
-                    key={`${section.title}-${index}`}
-                    className={`group rounded-3xl border border-line bg-surface-2/60 p-5 transition hover:border-brand/35 hover:bg-surface-2 sm:p-6 ${
-                      content.sections.length === 1 ||
-                      (index === content.sections.length - 1 &&
-                        content.sections.length % 2 === 1)
-                        ? "lg:col-span-2"
-                        : ""
-                    }`}
-                  >
-                    <div className="flex items-start gap-3">
-                      <span
-                        aria-hidden="true"
-                        className="grid size-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand to-brand-ink text-xs font-black text-on-brand shadow-sm"
-                      >
-                        {(index + 1).toLocaleString("fa-IR")}
-                      </span>
-                      <h2 className="pt-1 text-base font-black leading-7 text-ink sm:text-lg">
-                        {section.title}
-                      </h2>
-                    </div>
-                    <div className="lesson-content mt-3 max-w-3xl">
-                      <Markdown remarkPlugins={[remarkGfm]}>{section.body}</Markdown>
-                    </div>
-                  </section>
-                ))}
-              </div>
-            ) : null}
-          </div>
-        ) : (
-          <div className="lesson-content">
-            <Markdown remarkPlugins={[remarkGfm]}>{lesson.content}</Markdown>
-          </div>
-        )}
+              {content.sections.length > 0 ? (
+                <div className="space-y-5">
+                  {content.sections.map((section, index) => (
+                    <section
+                      key={`${section.title}-${index}`}
+                      className="group relative rounded-3xl border border-line-soft bg-surface-2/45 p-5 transition hover:border-brand/30 hover:bg-surface-2/70 sm:p-7"
+                    >
+                      <div className="flex items-start gap-3.5">
+                        <span
+                          aria-hidden="true"
+                          className="grid size-9 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-xs font-bold text-on-brand shadow-[0_10px_22px_-12px_color-mix(in_srgb,var(--primary)_90%,transparent)]"
+                        >
+                          {(index + 1).toLocaleString("fa-IR")}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-bold text-muted">
+                            بخش {(index + 1).toLocaleString("fa-IR")}
+                          </p>
+                          <h2 className="mt-0.5 text-base font-bold leading-7 text-ink sm:text-lg">
+                            {section.title}
+                          </h2>
+                        </div>
+                      </div>
+                      <div className="lesson-content mt-4 sm:ps-[3.25rem]">
+                        <Markdown remarkPlugins={[remarkGfm]}>{section.body}</Markdown>
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <div className="lesson-content">
+              <Markdown remarkPlugins={[remarkGfm]}>{lesson.content}</Markdown>
+            </div>
+          )}
+        </div>
       </article>
 
       <section
         id="quiz"
-        className="relative overflow-hidden rounded-[2rem] border border-brand/30 bg-gradient-to-b from-surface-2 to-surface p-5 shadow-card sm:p-8"
+        className="relative isolate overflow-hidden rounded-[2rem] border border-brand/30 bg-gradient-to-b from-surface-2 to-surface p-5 shadow-card sm:p-8"
         aria-labelledby="quiz-heading"
       >
         <div
@@ -159,6 +184,10 @@ export default async function LessonPage({ params }: LessonPageProps) {
         <div
           aria-hidden="true"
           className="arcade-grid pointer-events-none absolute inset-x-0 top-0 h-28 opacity-20 [mask-image:linear-gradient(to_bottom,black,transparent)]"
+        />
+        <ArchitectureMotif
+          variant="network"
+          className="pointer-events-none absolute -bottom-8 -end-8 hidden h-44 w-auto text-brand/10 sm:block"
         />
         <h2 id="quiz-heading" className="sr-only">
           کوییز درس

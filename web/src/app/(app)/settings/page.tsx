@@ -5,14 +5,19 @@ import { AVATARS, TIME_ZONE_OPTIONS, isSupportedTimeZone } from "@/domain/settin
 import { AvatarArt } from "@/components/avatar-art";
 import { APP_TIME_ZONE } from "@/domain/local-day";
 import { getUserSettings } from "@/server/services/settings";
-import { updateSettingsAction } from "@/server/actions/settings";
+import { changePasswordAction, updateSettingsAction } from "@/server/actions/settings";
 import { PageHeader } from "@/components/ui";
-import { ClockIcon, PaletteIcon, PawIcon, SettingsIcon, UserIcon } from "@/components/icons";
+import { ClockIcon, LockIcon, PaletteIcon, PawIcon, SettingsIcon, UserIcon } from "@/components/icons";
 
 export const metadata: Metadata = { title: "تنظیمات" };
 
 type SettingsPageProps = {
-  searchParams: Promise<{ saved?: string; error?: string }>;
+  searchParams: Promise<{
+    saved?: string;
+    error?: string;
+    passwordChanged?: string;
+    passwordError?: string;
+  }>;
 };
 
 function fa(value: number): string {
@@ -63,7 +68,7 @@ function SectionCard({
           <Icon className="size-5" />
         </span>
         <div>
-          <h2 id={id} className="text-lg font-black text-ink">
+          <h2 id={id} className="text-lg font-bold text-ink">
             {title}
           </h2>
           <p className="mt-1 text-xs leading-6 text-muted">{description}</p>
@@ -79,7 +84,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
   const settings = await getUserSettings(user.id);
   if (!settings) redirect("/login");
 
-  const { saved, error } = await searchParams;
+  const { saved, error, passwordChanged, passwordError } = await searchParams;
   const currentTimeZone = isSupportedTimeZone(settings.timeZone)
     ? settings.timeZone
     : APP_TIME_ZONE;
@@ -299,11 +304,115 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
           </span>
           <button
             type="submit"
-            className="rounded-2xl bg-brand px-6 py-2.5 text-sm font-black text-on-brand shadow-sm transition hover:bg-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25"
+            className="rounded-2xl bg-brand px-6 py-2.5 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25"
           >
             ذخیرهٔ تنظیمات
           </button>
         </div>
+      </form>
+
+      <form
+        id="password"
+        action={changePasswordAction}
+        data-testid="password-form"
+        className="space-y-5"
+        noValidate
+      >
+        <SectionCard
+          id="password-title"
+          icon={LockIcon}
+          tone="accent"
+          title="تغییر رمز عبور"
+          description="رمز فعلی را برای تأیید وارد کن. رمز جدید حداقل ۸ کاراکتر باشد و بهتر است با رمز فعلی متفاوت و غیرقابل‌حدس باشد."
+        >
+          {passwordChanged ? (
+            <p
+              role="status"
+              className="mb-4 rounded-2xl bg-accent-soft px-4 py-3 text-sm font-semibold text-accent-ink ring-1 ring-inset ring-accent/25"
+            >
+              رمز عبور با موفقیت تغییر کرد.
+            </p>
+          ) : null}
+          {passwordError ? (
+            <p
+              role="alert"
+              className="mb-4 rounded-2xl bg-danger-soft px-4 py-3 text-sm font-medium text-danger-ink ring-1 ring-inset ring-danger/25"
+            >
+              {passwordError}
+            </p>
+          ) : null}
+
+          <div className="space-y-4">
+            <div>
+              <label
+                htmlFor="currentPassword"
+                className="mb-1.5 block text-xs font-bold text-ink-soft"
+              >
+                رمز عبور فعلی
+              </label>
+              <input
+                id="currentPassword"
+                name="currentPassword"
+                type="password"
+                required
+                maxLength={72}
+                autoComplete="current-password"
+                dir="ltr"
+                className={inputClass}
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="newPassword"
+                  className="mb-1.5 block text-xs font-bold text-ink-soft"
+                >
+                  رمز عبور جدید
+                </label>
+                <input
+                  id="newPassword"
+                  name="newPassword"
+                  type="password"
+                  required
+                  minLength={8}
+                  maxLength={72}
+                  autoComplete="new-password"
+                  dir="ltr"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="confirmPassword"
+                  className="mb-1.5 block text-xs font-bold text-ink-soft"
+                >
+                  تکرار رمز جدید
+                </label>
+                <input
+                  id="confirmPassword"
+                  name="confirmPassword"
+                  type="password"
+                  required
+                  minLength={8}
+                  maxLength={72}
+                  autoComplete="new-password"
+                  dir="ltr"
+                  className={inputClass}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-5 flex justify-end">
+            <button
+              type="submit"
+              className="rounded-2xl bg-brand px-6 py-2.5 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25"
+            >
+              تغییر رمز عبور
+            </button>
+          </div>
+        </SectionCard>
       </form>
     </div>
   );

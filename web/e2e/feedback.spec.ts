@@ -36,33 +36,50 @@ test("a short answer gets qualitative feedback and keeps its deterministic score
     page.getByRole("heading", { name: "کش (Caching)" }),
   ).toBeVisible();
 
-  // Variant one mixes choice questions with a TTL short answer.
+  // Variant one mixes choice questions with fill-blank and two short answers.
   const blocks = page.locator("fieldset");
   const count = await blocks.count();
-  expect(count).toBeGreaterThan(0);
+  expect(count).toBe(5);
 
   for (let index = 0; index < count; index += 1) {
     const block = blocks.nth(index);
     const radios = block.locator('input[type="radio"]');
     if ((await radios.count()) > 0) {
-      await radios.first().check();
+      const labels = block.locator("label");
+      const optionTexts = [];
+      for (let optionIndex = 0; optionIndex < (await labels.count()); optionIndex += 1) {
+        optionTexts.push((await labels.nth(optionIndex).innerText()).trim());
+      }
+      const correctText =
+        index === 0 ? "Cache Aside" : "نادرست";
+      const correctIndex = optionTexts.findIndex((text) => text.includes(correctText));
+      expect(correctIndex, `option ${correctText}`).toBeGreaterThanOrEqual(0);
+      await radios.nth(correctIndex).check();
+    } else if ((await block.locator("textarea").count()) > 0) {
+      if (index === 2) {
+        await block.getByLabel("توضیح کوتاه").fill("TTL");
+      } else {
+        await block
+          .getByLabel("توضیح کوتاه")
+          .fill("وقتی کش باطل یا منقضی نشود، داده کهنه می‌ماند.");
+      }
     } else {
-      await block.getByLabel("پاسخ کوتاه").fill("TTL");
+      await block.getByLabel("پاسخ جای خالی").fill("Write Through");
     }
   }
 
   await page.getByRole("button", { name: "ارسال پاسخ‌ها" }).click();
 
-  // The deterministic score is decided before the AI: 2 of 3 in this variant.
+  // The deterministic score is decided before the AI: 5 of 5 in this variant.
   const resultCard = page.locator("section[aria-live='polite']");
   await expect(resultCard.getByText(/نمرهٔ تو:/)).toBeVisible();
   await expect(resultCard.getByText(/XP گرفتی/)).toBeVisible();
 
   const feedback = page.getByTestId("short-answer-feedback");
-  await expect(feedback).toHaveCount(1);
-  await expect(feedback.getByText("بازخورد نوشتاری")).toBeVisible();
-  await expect(feedback).toContainText("قدم بعدی:");
-  await expect(feedback).not.toHaveText("");
+  await expect(feedback).toHaveCount(2);
+  await expect(feedback.first().getByText("بازخورد نوشتاری")).toBeVisible();
+  await expect(feedback.first()).toContainText("قدم بعدی:");
+  await expect(feedback.first()).not.toHaveText("");
 
   // Feedback was persisted with the answer, so replays and future views keep it.
   const user = await prisma.user.findUniqueOrThrow({
@@ -85,14 +102,15 @@ test("a short answer gets qualitative feedback and keeps its deterministic score
     },
   });
 
-  expect(attempt.score).toBe(2);
-  expect(attempt.maxScore).toBe(3);
+  expect(attempt.score).toBe(5);
+  expect(attempt.maxScore).toBe(5);
 
-  const shortAnswer = attempt.answers.find(
+  const shortAnswers = attempt.answers.filter(
     (answer) => answer.question.type === "SHORT_TEXT",
   );
-  expect(shortAnswer?.isCorrect).toBe(true);
-  expect(shortAnswer?.feedback).toMatchObject({
-    source: "ai",
-  });
+  expect(shortAnswers).toHaveLength(2);
+  for (const shortAnswer of shortAnswers) {
+    expect(shortAnswer.isCorrect).toBe(true);
+    expect(shortAnswer.feedback).toMatchObject({ source: "ai" });
+  }
 });

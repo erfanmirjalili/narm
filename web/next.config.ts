@@ -1,6 +1,27 @@
 import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV === "development";
+const isProduction = process.env.NODE_ENV === "production";
+
+// Absolute URLs (Open Graph cards, public share links, auth callbacks) must be
+// built from a configured origin. Failing the production build when it is
+// missing prevents shipping a deployment that would fall back to the spoofable
+// request Host header. Local dev and the test mocks keep working without it.
+if (isProduction) {
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  let validAppUrl = false;
+  try {
+    const parsed = new URL(appUrl ?? "");
+    validAppUrl = parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    validAppUrl = false;
+  }
+  if (!validAppUrl) {
+    throw new Error(
+      "NEXT_PUBLIC_APP_URL must be set to an absolute http(s) URL for production builds (for example https://narm.example).",
+    );
+  }
+}
 
 // CSP without per-request nonces (Next.js docs, "Without Nonces"). All pages are
 // dynamically rendered already, but the root layout also renders the static
@@ -19,6 +40,7 @@ const contentSecurityPolicy = [
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
+  ...(isProduction ? ["upgrade-insecure-requests"] : []),
 ].join("; ");
 
 const securityHeaders = [
@@ -27,6 +49,7 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  { key: "X-DNS-Prefetch-Control", value: "off" },
 ];
 
 if (process.env.NODE_ENV === "production") {
@@ -41,11 +64,6 @@ const nextConfig: NextConfig = {
   // follow-up. Applied to every path including API and static assets.
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
-  },
-  // The floating corner pet lives at the bottom-left; move the dev-only
-  // Next.js indicator to the other corner so they never overlap.
-  devIndicators: {
-    position: "bottom-right",
   },
   // Cache Components / PPR stays off during Sprint 1: every page is
   // session-dependent, and `cookies()` inside a prerendered shell adds

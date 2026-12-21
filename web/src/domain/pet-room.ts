@@ -1,9 +1,9 @@
 /**
- * Corner-pet scene rules — pure and read-only.
+ * Companion scene rules — pure and read-only.
  *
- * The small pixel panel follows the learner's own time zone (the same zone that
- * defines streaks), shows one heart per streak day and lets the pet sleep after
- * three quiet days. Nothing here writes XP, streak, care or quest data.
+ * The scene helper follows the learner's own time zone (the same zone that
+ * defines streaks) and lets the pet sleep after three quiet days. Nothing here
+ * writes XP, streak, care or quest data.
  */
 
 import { localDayKey, localHour } from "@/domain/local-day";

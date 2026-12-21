@@ -83,7 +83,7 @@ export function PetMistakeCard({
           </p>
           <h2
             id="pet-mistake-title"
-            className="mt-2 text-lg font-black text-ink sm:text-xl"
+            className="mt-2 text-lg font-bold text-ink sm:text-xl"
           >
             پت امروز یک باور اشتباه را با اطمینان می‌گوید
           </h2>
@@ -129,16 +129,16 @@ export function PetMistakeCard({
                 <label
                   key={option.id}
                   className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-sm transition has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-accent/20 ${
-                    view.answered
-                      ? isCorrectOption
-                        ? "border-accent/60 bg-accent-soft font-bold text-accent-ink"
-                        : isWrongChosen
-                          ? "border-danger/60 bg-danger-soft text-danger-ink"
-                          : "border-line bg-surface opacity-65"
-                      : isChosen
-                        ? "border-accent/60 bg-accent-soft font-bold text-accent-ink"
-                        : "border-line bg-surface-2/40 text-ink-soft hover:border-accent/45 hover:bg-accent-soft/40 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:checked]:font-bold has-[:checked]:text-accent-ink"
-                  } ${view.answered ? "cursor-default" : ""}`}
+ view.answered
+ ? isCorrectOption
+ ? "border-accent/60 bg-accent-soft font-bold text-accent-ink"
+ : isWrongChosen
+ ? "border-danger/60 bg-danger-soft text-danger-ink"
+ : "border-line bg-surface opacity-65"
+ : isChosen
+ ? "border-accent/60 bg-accent-soft font-bold text-accent-ink"
+ : "border-line bg-surface-2/40 text-ink-soft hover:border-accent/45 hover:bg-accent-soft/40 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:checked]:font-bold has-[:checked]:text-accent-ink"
+ } ${view.answered ? "cursor-default" : ""}`}
                 >
                   <input
                     type="radio"
@@ -175,7 +175,7 @@ export function PetMistakeCard({
             type="submit"
             data-testid="pet-mistake-submit"
             disabled={pending}
-            className="inline-flex items-center gap-2 rounded-2xl bg-accent px-5 py-2.5 text-sm font-black text-on-accent shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-2xl bg-accent px-5 py-2.5 text-sm font-bold text-on-accent shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {pending ? "در حال ثبت…" : "ثبت پاسخ امروز"}
           </button>
@@ -183,12 +183,12 @@ export function PetMistakeCard({
           <div
             aria-live="polite"
             className={`rounded-2xl border px-4 py-4 text-sm ${
-              wasCorrect
-                ? "border-accent/40 bg-accent-soft text-accent-ink"
-                : "border-danger/40 bg-danger-soft text-danger-ink"
-            }`}
+ wasCorrect
+ ? "border-accent/40 bg-accent-soft text-accent-ink"
+ : "border-danger/40 bg-danger-soft text-danger-ink"
+ }`}
           >
-            <p className="flex items-center gap-2 font-black">
+            <p className="flex items-center gap-2 font-bold">
               {wasCorrect ? (
                 <>
                   <span className="grid size-6 place-items-center rounded-full bg-accent text-on-accent">

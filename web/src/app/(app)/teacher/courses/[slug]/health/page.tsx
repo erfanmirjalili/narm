@@ -129,7 +129,7 @@ export default async function CourseHealthPage({ params }: HealthPageProps) {
                 <UsersIcon className="size-4" />
               </span>
             </div>
-            <p className="mt-3 text-2xl font-black text-ink" dir="ltr">
+            <p className="mt-3 text-2xl font-bold text-ink" dir="ltr">
               {fa(view.enrolled)}
             </p>
           </div>
@@ -145,7 +145,7 @@ export default async function CourseHealthPage({ params }: HealthPageProps) {
                 <BoltIcon className="size-4" />
               </span>
             </div>
-            <p className="mt-3 text-2xl font-black text-ink" dir="ltr">
+            <p className="mt-3 text-2xl font-bold text-ink" dir="ltr">
               {fa(view.activeLast7Days)}
             </p>
           </div>
@@ -161,7 +161,7 @@ export default async function CourseHealthPage({ params }: HealthPageProps) {
                 <TargetIcon className="size-4" />
               </span>
             </div>
-            <p className="mt-3 text-2xl font-black text-ink" dir="ltr">
+            <p className="mt-3 text-2xl font-bold text-ink" dir="ltr">
               {percentLabel(view.averageScorePercent)}
             </p>
           </div>
@@ -178,7 +178,7 @@ export default async function CourseHealthPage({ params }: HealthPageProps) {
             </div>
             <p className="mt-3">
               <span
-                className={`inline-block rounded-full px-3 py-1 text-sm font-black ring-1 ring-inset ${HEALTH_TONES[health.level]}`}
+                className={`inline-block rounded-full px-3 py-1 text-sm font-bold ring-1 ring-inset ${HEALTH_TONES[health.level]}`}
               >
                 {health.label}
               </span>
@@ -253,8 +253,8 @@ export default async function CourseHealthPage({ params }: HealthPageProps) {
                           <div className="h-2 w-20 overflow-hidden rounded-full bg-surface-2">
                             <div
                               className={`h-full rounded-full ${
-                                rate !== null && rate < 50 ? "bg-warn" : "bg-accent"
-                              }`}
+ rate !== null && rate < 50 ? "bg-warn" : "bg-accent"
+ }`}
                               style={{ width: `${rate ?? 0}%` }}
                               role="presentation"
                             />
@@ -308,8 +308,8 @@ export default async function CourseHealthPage({ params }: HealthPageProps) {
               >
                 <div
                   className={`w-full rounded-t-md bg-gradient-to-t from-brand to-accent ${
-                    day.completed === 0 ? "opacity-20" : ""
-                  }`}
+ day.completed === 0 ? "opacity-20" : ""
+ }`}
                   style={{
                     height: `${Math.max(4, (day.completed / trendPeak) * 100)}%`,
                   }}

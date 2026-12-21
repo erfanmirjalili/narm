@@ -29,6 +29,9 @@ export default defineConfig({
     // must never make network calls. Values here win over `.env`.
     env: {
       ...process.env,
+      // Local production servers do not set AUTH_URL; pin the test origin so
+      // Auth.js trusts the canonical URL rather than the request Host header.
+      AUTH_URL: baseURL,
       LLM_PROVIDER: "mock",
       TUTOR_PROVIDER: "mock",
       FEEDBACK_PROVIDER: "mock",

@@ -2,10 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { settingsSchema } from "@/domain/validation/settings";
+import { changePasswordSchema, settingsSchema } from "@/domain/validation/settings";
 import { requireUser } from "@/server/auth/guards";
 import { field } from "@/server/actions/shared";
-import { saveUserSettings } from "@/server/services/settings";
+import {
+  changeUserPassword,
+  PasswordChangeError,
+  saveUserSettings,
+} from "@/server/services/settings";
 
 export async function updateSettingsAction(formData: FormData): Promise<void> {
   const user = await requireUser("/settings");
@@ -32,4 +36,41 @@ export async function updateSettingsAction(formData: FormData): Promise<void> {
   // these values, so the whole app shell is refreshed.
   revalidatePath("/", "layout");
   redirect("/settings?saved=1");
+}
+
+export async function changePasswordAction(formData: FormData): Promise<void> {
+  const user = await requireUser("/settings");
+
+  const parsed = changePasswordSchema.safeParse({
+    currentPassword: field(formData, "currentPassword"),
+    newPassword: field(formData, "newPassword"),
+    confirmPassword: field(formData, "confirmPassword"),
+  });
+
+  if (!parsed.success) {
+    const message =
+      parsed.error.issues[0]?.message ?? "رمز عبور جدید معتبر نیست.";
+    redirect(`/settings?passwordError=${encodeURIComponent(message)}#password`);
+  }
+
+  let failure: string | null = null;
+  try {
+    await changeUserPassword({
+      userId: user.id,
+      currentPassword: parsed.data.currentPassword,
+      newPassword: parsed.data.newPassword,
+    });
+  } catch (error) {
+    if (error instanceof PasswordChangeError) {
+      failure = error.message;
+    } else {
+      throw error;
+    }
+  }
+
+  if (failure) {
+    redirect(`/settings?passwordError=${encodeURIComponent(failure)}#password`);
+  }
+
+  redirect("/settings?passwordChanged=1#password");
 }

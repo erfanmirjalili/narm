@@ -82,7 +82,7 @@ export default async function FriendsPage({ searchParams }: FriendsPageProps) {
               <UsersIcon className="size-4" />
             </span>
           </div>
-          <p className="mt-2 text-2xl font-black tabular-nums text-ink">{fa(friends.length)}</p>
+          <p className="mt-2 text-2xl font-bold tabular-nums text-ink">{fa(friends.length)}</p>
           <p className="mt-1 text-[11px] text-muted">در لیدربورد هفتگی کنار تو هستند</p>
         </div>
         <div className="relative overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-card">
@@ -92,7 +92,7 @@ export default async function FriendsPage({ searchParams }: FriendsPageProps) {
               <span aria-hidden="true" className="text-base leading-none">📥</span>
             </span>
           </div>
-          <p className="mt-2 text-2xl font-black tabular-nums text-ink">{fa(incoming.length)}</p>
+          <p className="mt-2 text-2xl font-bold tabular-nums text-ink">{fa(incoming.length)}</p>
           <p className="mt-1 text-[11px] text-muted">
             {incoming.length > 0 ? "منتظر پاسخ تو هستند" : "درخواست جدیدی نداری"}
           </p>
@@ -104,7 +104,7 @@ export default async function FriendsPage({ searchParams }: FriendsPageProps) {
               <span aria-hidden="true" className="text-base leading-none">📤</span>
             </span>
           </div>
-          <p className="mt-2 text-2xl font-black tabular-nums text-ink">{fa(outgoing.length)}</p>
+          <p className="mt-2 text-2xl font-bold tabular-nums text-ink">{fa(outgoing.length)}</p>
           <p className="mt-1 text-[11px] text-muted">درخواست‌هایی که فرستاده‌ای</p>
         </div>
       </section>
@@ -116,7 +116,7 @@ export default async function FriendsPage({ searchParams }: FriendsPageProps) {
             <UserIcon className="size-5" />
           </span>
           <div>
-            <h2 className="text-lg font-black text-ink">افزودن دوست</h2>
+            <h2 className="text-lg font-bold text-ink">افزودن دوست</h2>
             <p className="mt-1 text-xs leading-6 text-muted">
               ایمیل حساب دوستت را دقیق وارد کن. فهرست کاربران قابل مرور نیست.
             </p>
@@ -135,7 +135,7 @@ export default async function FriendsPage({ searchParams }: FriendsPageProps) {
           />
           <button
             type="submit"
-            className="rounded-2xl bg-brand px-5 py-3 text-sm font-black text-on-brand shadow-sm transition hover:bg-brand-strong"
+            className="rounded-2xl bg-brand px-5 py-3 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
           >
             ارسال درخواست
           </button>
@@ -169,7 +169,7 @@ export default async function FriendsPage({ searchParams }: FriendsPageProps) {
                     />
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-black text-ink">
+                    <p className="truncate text-sm font-bold text-ink">
                       {displayName(request.other)}
                     </p>
                     <p className="truncate text-[11px] text-muted" dir="ltr">
@@ -242,7 +242,7 @@ export default async function FriendsPage({ searchParams }: FriendsPageProps) {
                 <div className="flex min-w-0 items-center gap-3">
                   <Avatar name={displayName(friend.other)} />
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-black text-ink">
+                    <p className="truncate text-sm font-bold text-ink">
                       {displayName(friend.other)}
                     </p>
                     <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">

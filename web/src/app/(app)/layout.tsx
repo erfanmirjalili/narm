@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { AppShell } from "@/components/app-shell";
-import { CornerPet } from "@/components/corner-pet";
 import { requireUser } from "@/server/auth/guards";
 import { getPetPresence } from "@/server/services/pet";
 import { isFeatureEnabled } from "@/lib/features";
@@ -14,8 +13,9 @@ export const metadata: Metadata = {
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  // Learners only: teachers and admins keep a clean console. A learner without
-  // a chosen pet gets `null` and sees no panel.
+  // Learners only: the chosen pet species feeds the small sidebar avatar.
+  // Teachers and admins keep a clean console; a learner without a chosen pet
+  // still gets the standard paw icon.
   const pet = user.role === "LEARNER" ? await getPetPresence(user) : null;
 
   return (
@@ -26,20 +26,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       >
         پرش به محتوای اصلی
       </a>
-      <AppShell user={user} caseFilesEnabled={isFeatureEnabled("caseFiles")}>
+      <AppShell
+        user={user}
+        caseFilesEnabled={isFeatureEnabled("caseFiles")}
+        petSpecies={pet?.species ?? null}
+      >
         <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
           {children}
         </main>
       </AppShell>
-      {pet ? (
-        <CornerPet
-          species={pet.species}
-          streak={pet.streak}
-          scene={pet.scene}
-          asleep={pet.asleep}
-          timeZone={pet.timeZone}
-        />
-      ) : null}
     </div>
   );
 }

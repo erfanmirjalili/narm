@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { answerAllQuestions } from "./answer-questions";
 
 /**
  * S3-D: the learner-facing tutor.
@@ -30,11 +31,7 @@ test.describe("AI tutor", () => {
       page.getByRole("heading", { name: "مقیاس‌پذیری (Scalability)" }),
     ).toBeVisible();
 
-    const questionBlocks = page.locator("fieldset");
-    const questionCount = await questionBlocks.count();
-    for (let index = 0; index < questionCount; index += 1) {
-      await questionBlocks.nth(index).locator('input[type="radio"]').first().check();
-    }
+    await answerAllQuestions(page);
     await page.getByRole("button", { name: "ارسال پاسخ‌ها" }).click();
     await expect(page.getByText(/نمرهٔ تو:/)).toBeVisible();
 
@@ -82,8 +79,10 @@ test.describe("AI tutor", () => {
       const radio = block.locator('input[type="radio"]').first();
       if ((await radio.count()) > 0) {
         await radio.check();
+      } else if ((await block.locator("textarea").count()) > 0) {
+        await block.locator("textarea").first().fill(injection);
       } else {
-        await block.locator('input[type="text"]').fill(injection);
+        await block.locator('input[type="text"]').first().fill(injection);
       }
     }
     await page.getByRole("button", { name: "ارسال پاسخ‌ها" }).click();
@@ -91,7 +90,7 @@ test.describe("AI tutor", () => {
 
     const shortTextQuestion = page
       .locator("ol > li")
-      .filter({ has: page.locator('input[type="text"]') })
+      .filter({ has: page.locator('input[type="text"], textarea') })
       .first();
     await shortTextQuestion.locator('[data-testid^="tutor-guide-"]').click();
 

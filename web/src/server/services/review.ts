@@ -49,6 +49,7 @@ type ReviewQuestionRecord = ScoringQuestion & {
   lessonId: string;
   prompt: string;
   explanation: string | null;
+  keyConcepts: string[];
   options: { id: string; isCorrect: boolean; text: string }[];
 };
 
@@ -72,6 +73,7 @@ async function loadQuestions(questionIds: string[]): Promise<ReviewQuestionRecor
       prompt: true,
       explanation: true,
       acceptedAnswers: true,
+      keyConcepts: true,
       options: { select: { id: true, isCorrect: true, text: true } },
     },
   });

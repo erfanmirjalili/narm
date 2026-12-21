@@ -41,9 +41,13 @@ test.beforeAll(async () => {
       cwd: process.cwd(),
       env: {
         ...process.env,
+        // This second server listens on its own origin, so pin Auth.js to it
+        // rather than letting it fall back to the NEXT_PUBLIC_APP_URL origin.
+        AUTH_URL: base,
         FEATURE_CASE_FILES: "false",
         FEATURE_PET_MISTAKES: "0",
         FEATURE_CONCEPTUAL_FEEDBACK: "off",
+        FEATURE_ARENA: "false",
         LLM_PROVIDER: "mock",
         TUTOR_PROVIDER: "mock",
         FEEDBACK_PROVIDER: "mock",
@@ -207,6 +211,18 @@ test("disabled flags hide Sprint 6 UI and APIs without deleting existing data", 
       }"]`,
     )
     .check();
+  // The remaining blocks are text questions; the server requires an answer
+  // for every question of the served variant.
+  const questionBlocks = page.locator("fieldset");
+  const questionCount = await questionBlocks.count();
+  for (let index = 2; index < questionCount; index += 1) {
+    const block = questionBlocks.nth(index);
+    if ((await block.locator("textarea").count()) > 0) {
+      await block.locator("textarea").first().fill("پاسخ آزمایشی");
+    } else {
+      await block.locator('input[type="text"]').first().fill("پاسخ آزمایشی");
+    }
+  }
   await page.getByRole("button", { name: "ارسال پاسخ‌ها" }).click();
   await expect(page.getByText(/نمرهٔ تو:/)).toBeVisible();
   await expect(page.getByText(/XP گرفتی/)).toBeVisible();
@@ -220,7 +236,7 @@ test("disabled flags hide Sprint 6 UI and APIs without deleting existing data", 
     await prisma.learningEvidence.count({
       where: { userId: user.id, source: "QUIZ_ATTEMPT" },
     }),
-  ).toBe(3);
+  ).toBe(5);
 
   // Existing rows survived the disabled flag and no reverse migration was needed.
   expect(
@@ -241,4 +257,35 @@ test("disabled flags hide Sprint 6 UI and APIs without deleting existing data", 
     select: { xp: true },
   });
   expect(after.xp).toBeGreaterThanOrEqual(12);
+});
+
+test("disabled Arena flag hides the landing entry and returns 404 on every Arena route", async ({
+  page,
+}) => {
+  await page.goto(`${base}/`);
+  await expect(page.getByTestId("landing-arena")).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "آرنای نارم" }),
+  ).toHaveCount(0);
+
+  for (const route of [
+    "/arena",
+    "/arena/last-ticket",
+    "/arena/result/last-ticket/v1-0000",
+    "/arena/result/last-ticket/v1-0000/card?format=og",
+  ]) {
+    const response = await page.goto(`${base}${route}`);
+    expect(response?.status(), route).toBe(404);
+    if (!route.includes("/card")) {
+      await expect(
+        page.getByRole("heading", { name: "این صفحه پیدا نشد" }),
+      ).toBeVisible();
+    }
+  }
+
+  // A valid result card is still blocked while the flag is off.
+  const card = await page.request.get(
+    `${base}/arena/result/last-ticket/v1-0000/card?format=og`,
+  );
+  expect(card.status()).toBe(404);
 });

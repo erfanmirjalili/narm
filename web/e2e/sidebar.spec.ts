@@ -21,6 +21,8 @@ test.describe("desktop right rail", () => {
     await expect(page.getByTestId("app-menu-button")).toBeHidden();
     await expect(page.getByTestId("app-sidebar-toggle")).toHaveCount(0);
     await expect(page.getByTestId("header-xp")).toBeVisible();
+    // Profile identity and XP live in the header; the rail is navigation-only.
+    await expect(rail.locator("svg[data-avatar]")).toHaveCount(0);
 
     for (const name of ["دوره‌ها", "پیشرفت من", "مرور", "دوستان", "لیدربورد", "پت من"]) {
       await expect(rail.getByRole("link", { name, exact: true })).toBeVisible();
@@ -113,6 +115,7 @@ test.describe("mobile drawer", () => {
     const drawer = page.getByTestId("app-mobile-drawer");
     await expect(drawer).toBeVisible();
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(drawer.locator("svg[data-avatar]")).toHaveCount(0);
 
     const box = await drawer.boundingBox();
     expect(box).not.toBeNull();

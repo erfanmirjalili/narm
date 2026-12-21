@@ -28,7 +28,11 @@ test("review serves recent mistakes, pays once and stays useful for practice", a
     select: { id: true },
   });
   const questions = await prisma.question.findMany({
-    where: { variant: 1, lesson: { course: { status: "PUBLISHED" } } },
+    where: {
+      variant: 1,
+      type: { in: ["SINGLE_CHOICE", "TRUE_FALSE"] },
+      lesson: { course: { status: "PUBLISHED" } },
+    },
     orderBy: [{ lesson: { order: "asc" } }, { order: "asc" }],
     take: 3,
     select: {

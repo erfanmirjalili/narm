@@ -11,7 +11,7 @@ import {
 export type CaseQuestionData = {
   id: string;
   lessonId: string;
-  type: "SINGLE_CHOICE" | "TRUE_FALSE" | "SHORT_TEXT";
+  type: "SINGLE_CHOICE" | "TRUE_FALSE" | "FILL_BLANK" | "SHORT_TEXT";
   prompt: string;
   explanation: string | null;
   takeaway: string | null;
@@ -24,7 +24,7 @@ export type CaseQuestionData = {
 export type CaseStageView = {
   stage: CaseStageValue;
   prompt: string;
-  questionType: "SINGLE_CHOICE" | "TRUE_FALSE" | "SHORT_TEXT";
+  questionType: "SINGLE_CHOICE" | "TRUE_FALSE" | "FILL_BLANK" | "SHORT_TEXT";
   questionId: string;
   /** 1-based attempt number for this stage. */
   attempt: number;

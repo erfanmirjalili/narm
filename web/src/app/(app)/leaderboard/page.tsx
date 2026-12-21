@@ -94,7 +94,7 @@ export default async function LeaderboardPage() {
               <CrownIcon className="size-4" />
             </span>
           </div>
-          <p className="relative mt-2 truncate text-lg font-black text-ink">
+          <p className="relative mt-2 truncate text-lg font-bold text-ink">
             {leader ? leader.name : "هنوز رتبه‌ای نیست"}
           </p>
           <p className="relative mt-1 text-xs text-muted">
@@ -119,7 +119,7 @@ export default async function LeaderboardPage() {
               <TrophyIcon className="size-4" />
             </span>
           </div>
-          <p className="relative mt-2 text-2xl font-black tabular-nums text-ink">
+          <p className="relative mt-2 text-2xl font-bold tabular-nums text-ink">
             {board.viewer ? `#${fa(board.viewer.rank)}` : "—"}
           </p>
           <p className="relative mt-1 text-xs text-muted">
@@ -140,7 +140,7 @@ export default async function LeaderboardPage() {
               <BoltIcon className="size-4" />
             </span>
           </div>
-          <p className="relative mt-2 text-2xl font-black tabular-nums text-accent-ink">
+          <p className="relative mt-2 text-2xl font-bold tabular-nums text-accent-ink">
             <XpAmount amount={board.viewer?.xp ?? 0} />
           </p>
           <p className="relative mt-1 text-xs text-muted">
@@ -187,7 +187,7 @@ export default async function LeaderboardPage() {
                   <FlameIcon className="size-5" />
                 </span>
                 <div>
-                  <p className="text-sm font-black text-ink">جدول زندهٔ دوستان</p>
+                  <p className="text-sm font-bold text-ink">جدول زندهٔ دوستان</p>
                   <p className="mt-0.5 text-[11px] text-muted">
                     {weekLabel(board.week.start, board.week.end, user.timeZone)}
                   </p>
@@ -228,18 +228,18 @@ export default async function LeaderboardPage() {
                       data-testid={`leaderboard-row-${entry.userId}`}
                       aria-current={entry.isViewer ? "true" : undefined}
                       className={`border-b border-line transition last:border-0 ${
-                        entry.isViewer
-                          ? "bg-brand-soft/70 shadow-[inset_4px_0_0_var(--primary)]"
-                          : "hover:bg-surface-2/50"
-                      }`}
+ entry.isViewer
+ ? "bg-brand-soft/70 shadow-[inset_4px_0_0_var(--primary)]"
+ : "hover:bg-surface-2/50"
+ }`}
                     >
                       <td className="px-5 py-3.5">
                         <span
-                          className={`inline-grid size-9 place-items-center rounded-xl text-xs font-black ${
-                            medal
-                              ? medal.ring
-                              : "bg-surface-2 text-ink-soft ring-1 ring-inset ring-line"
-                          }`}
+                          className={`inline-grid size-9 place-items-center rounded-xl text-xs font-bold ${
+ medal
+ ? medal.ring
+ : "bg-surface-2 text-ink-soft ring-1 ring-inset ring-line"
+ }`}
                         >
                           {medal ? medal.label : fa(entry.rank)}
                         </span>
@@ -249,15 +249,15 @@ export default async function LeaderboardPage() {
                           <Avatar name={entry.name} size="sm" />
                           <span className="truncate font-bold text-ink">{entry.name}</span>
                           {entry.isViewer ? (
-                            <span className="rounded-full bg-brand px-2.5 py-0.5 text-[10px] font-black text-on-brand">
+                            <span className="rounded-full bg-brand px-2.5 py-0.5 text-[10px] font-bold text-on-brand">
                               تو
                             </span>
                           ) : null}
                           {entry.rank <= 3 ? (
                             <span
                               className={`hidden rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ring-inset sm:inline ${
-                                medal?.badge ?? ""
-                              }`}
+ medal?.badge ?? ""
+ }`}
                             >
                               {entry.rank === 1 ? "قهرمان هفته" : entry.rank === 2 ? "نایب‌قهرمان" : "سوم"}
                             </span>
@@ -270,7 +270,7 @@ export default async function LeaderboardPage() {
                         </span>
                       </td>
                       <td className="px-5 py-3.5 text-end">
-                        <span className="inline-flex items-center gap-1 font-black tabular-nums text-accent-ink">
+                        <span className="inline-flex items-center gap-1 font-bold tabular-nums text-accent-ink">
                           <BoltIcon className="size-3.5" />
                           {entry.xp}
                         </span>
@@ -285,18 +285,18 @@ export default async function LeaderboardPage() {
           {viewerOutsideTop && board.viewer ? (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-brand/25 bg-brand-soft/60 px-5 py-4">
               <span className="flex items-center gap-2.5 text-sm">
-                <span className="inline-grid size-9 place-items-center rounded-xl bg-surface text-xs font-black tabular-nums text-ink-soft ring-1 ring-inset ring-line">
+                <span className="inline-grid size-9 place-items-center rounded-xl bg-surface text-xs font-bold tabular-nums text-ink-soft ring-1 ring-inset ring-line">
                   {fa(board.viewer.rank)}
                 </span>
                 <Avatar name={board.viewer.name} size="sm" />
                 <span className="font-bold text-ink">{board.viewer.name}</span>
-                <span className="rounded-full bg-brand px-2.5 py-0.5 text-[10px] font-black text-on-brand">
+                <span className="rounded-full bg-brand px-2.5 py-0.5 text-[10px] font-bold text-on-brand">
                   تو
                 </span>
               </span>
               <span
                 data-testid="viewer-rank"
-                className="text-sm font-black tabular-nums text-accent-ink"
+                className="text-sm font-bold tabular-nums text-accent-ink"
               >
                 <XpAmount amount={board.viewer.xp} />
               </span>

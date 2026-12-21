@@ -1,11 +1,12 @@
 import type { ComponentType, ReactNode } from "react";
+import { ArchitectureMotif } from "@/components/architecture-motif";
 
 type IconType = ComponentType<{ className?: string }>;
 
 /**
- * Shared page intro used by every signed-in surface. One calm, bright panel
- * with an eyebrow chip, a bold title and optional actions — the Dreams LMS
- * structure, dressed with the arcade accent tokens.
+ * Shared page intro used by every signed-in surface. The architecture motif
+ * echoes the product's system-design subject while staying quiet enough for
+ * dense admin/teacher pages that reuse the same primitive.
  */
 export function PageHeader({
   eyebrow,
@@ -21,22 +22,30 @@ export function PageHeader({
   icon?: IconType;
 }) {
   return (
-    <header className="relative overflow-hidden rounded-3xl border border-line bg-surface p-6 shadow-card sm:p-8">
+    <header className="relative isolate overflow-hidden rounded-[2rem] border border-line bg-surface p-6 shadow-card sm:p-8">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -end-20 -top-24 size-64 rounded-full bg-brand/15 blur-3xl"
+        className="console-topline pointer-events-none absolute inset-x-0 top-0 h-px"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-24 -start-10 size-48 rounded-full bg-accent/10 blur-3xl"
+        className="pointer-events-none absolute -end-24 -top-28 size-72 rounded-full bg-brand/15 blur-3xl"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 end-0 hidden w-1/2 dot-grid opacity-50 [mask-image:linear-gradient(to_left,black,transparent)] sm:block"
+        className="pointer-events-none absolute -bottom-28 -start-14 size-56 rounded-full bg-accent/10 blur-3xl"
+      />
+      <ArchitectureMotif
+        variant="network"
+        className="pointer-events-none absolute -end-10 -top-6 hidden h-[125%] w-auto text-brand/15 sm:block"
+      />
+      <div
+        aria-hidden="true"
+        className="dot-grid pointer-events-none absolute inset-y-0 end-0 hidden w-1/2 opacity-30 [mask-image:linear-gradient(to_left,black,transparent)] sm:block"
       />
       <div className="relative flex flex-wrap items-end justify-between gap-5">
         <div className="min-w-0 max-w-2xl">
-          <p className="inline-flex items-center gap-2 rounded-full border border-brand/25 bg-brand-soft px-3 py-1 text-[11px] font-bold tracking-widest text-brand-ink">
+          <p className="eyebrow inline-flex items-center gap-2 rounded-full border border-brand/25 bg-brand-soft/85 px-3 py-1 text-[11px] font-bold text-brand-ink">
             {Icon ? (
               <Icon className="size-3.5" />
             ) : (
@@ -44,7 +53,7 @@ export function PageHeader({
             )}
             {eyebrow}
           </p>
-          <h1 className="mt-3 text-2xl font-black leading-tight text-ink sm:text-[2rem]">
+          <h1 className="mt-3 text-2xl font-bold leading-[1.45] text-ink sm:text-[2rem]">
             {title}
           </h1>
           {description ? (
@@ -58,8 +67,9 @@ export function PageHeader({
 }
 
 /**
- * Small section heading with a gradient tick. Keeps the title as the heading
- * text only (meta / actions live beside it) so accessible names stay exact.
+ * Small section heading with a layered gradient tick. Keeps the title as the
+ * heading text only (meta / actions live beside it) so accessible names stay
+ * exact.
  */
 export function SectionHeader({
   id,
@@ -79,10 +89,15 @@ export function SectionHeader({
       <div className="flex items-center gap-2.5">
         <span
           aria-hidden="true"
-          className="h-5 w-1.5 rounded-full bg-gradient-to-b from-brand to-accent"
-        />
-        {Icon ? <Icon className="size-4 text-brand" /> : null}
-        <h2 id={id} className="text-lg font-black text-ink">
+          className="relative grid h-5 w-5 shrink-0 place-items-center rounded-lg bg-brand-soft ring-1 ring-inset ring-brand/25"
+        >
+          {Icon ? (
+            <Icon className="size-3 text-brand-ink" />
+          ) : (
+            <span className="size-1.5 rounded-full bg-gradient-to-br from-brand to-accent" />
+          )}
+        </span>
+        <h2 id={id} className="text-lg font-bold text-ink">
           {title}
         </h2>
       </div>

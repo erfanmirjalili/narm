@@ -4,6 +4,7 @@ import { listPublishedCourses } from "@/server/db/courses";
 import { requireUser } from "@/server/auth/guards";
 import { ProgressBar } from "@/components/progress-bar";
 import { BookIcon, CheckIcon, SparklesIcon } from "@/components/icons";
+import { CourseCover } from "@/components/course-cover";
 import { PageHeader, SectionHeader } from "@/components/ui";
 
 export const metadata: Metadata = {
@@ -67,42 +68,33 @@ export default async function CoursesPage() {
                 >
                   <Link
                     href={`/courses/${course.slug}`}
-                    className="group relative flex h-full flex-col overflow-hidden rounded-[2rem] border border-line bg-surface shadow-card transition motion-safe:hover:-translate-y-1 hover:border-brand/45 hover:shadow-pop"
+                    className="surface-lift group relative flex h-full flex-col overflow-hidden rounded-[2rem] border border-line bg-surface shadow-card hover:border-brand/45"
                   >
-                    <div
-                      aria-hidden="true"
-                      className="relative h-24 overflow-hidden bg-gradient-to-bl from-brand/35 via-surface-2 to-surface-2"
+                    <CourseCover
+                      slug={course.slug}
+                      title={course.title}
+                      lessonCount={course.lessonCount}
+                      indexLabel={faNumber(index + 1).padStart(2, "۰")}
+                    />
+                    <span
+                      className={`absolute end-5 top-5 z-10 rounded-full px-3 py-1 text-[11px] font-bold shadow-soft ring-1 ring-inset backdrop-blur ${
+ done
+ ? "bg-accent-soft text-accent-ink ring-accent/30"
+ : started
+ ? "bg-warn-soft text-warn-ink ring-warn/30"
+ : "bg-surface-glass text-ink-soft ring-line"
+ }`}
                     >
-                      <div className="arcade-grid absolute inset-0 opacity-30" />
-                      <div className="absolute -end-8 -top-12 size-36 rounded-full bg-brand/25 blur-2xl" />
-                      <span className="absolute -bottom-3 start-2 text-[5.5rem] font-black leading-none text-ink/5">
-                        {String(index + 1).padStart(2, "0")}
-                      </span>
-                      <div className="relative flex h-full items-center justify-between gap-3 px-5">
-                        <span className="grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-on-brand shadow-[0_12px_30px_-12px_color-mix(in_srgb,var(--primary)_80%,transparent)] transition motion-safe:group-hover:-rotate-3 group-hover:scale-105">
-                          <BookIcon className="size-6" />
-                        </span>
-                        <span
-                          className={`rounded-full px-3 py-1 text-[11px] font-bold ring-1 ring-inset ${
-                            done
-                              ? "bg-accent-soft text-accent-ink ring-accent/30"
-                              : started
-                                ? "bg-warn-soft text-warn-ink ring-warn/30"
-                                : "bg-surface text-muted ring-line"
-                          }`}
-                        >
-                          {done
-                            ? "تمام شد ✓"
-                            : started
-                              ? "در حال یادگیری"
-                              : "تازه · شروع‌نشده"}
-                        </span>
-                      </div>
-                    </div>
+                      {done
+                        ? "تمام شد ✓"
+                        : started
+                          ? "در حال یادگیری"
+                          : "تازه · شروع‌نشده"}
+                    </span>
 
                     <div className="flex flex-1 flex-col p-5 sm:p-6">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-lg font-black leading-8 text-ink transition group-hover:text-brand-ink">
+                        <h2 className="text-lg font-bold leading-8 text-ink transition group-hover:text-brand-ink">
                           {course.title}
                         </h2>
                         <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[11px] font-semibold text-ink-soft ring-1 ring-inset ring-line">
@@ -120,7 +112,7 @@ export default async function CoursesPage() {
                               ? `${faNumber(course.completedCount)} از ${faNumber(course.lessonCount)} درس کامل شده`
                               : "هنوز درسی را شروع نکرده‌ای"}
                           </span>
-                          <span className="font-black tabular-nums text-ink">{faNumber(percent)}٪</span>
+                          <span className="font-bold tabular-nums text-ink">{faNumber(percent)}٪</span>
                         </div>
                         <ProgressBar
                           value={percent}
@@ -137,10 +129,10 @@ export default async function CoursesPage() {
                         </span>
                         <span
                           className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                            started
-                              ? "bg-accent-soft text-accent-ink group-hover:bg-accent group-hover:text-on-accent"
-                              : "bg-brand text-on-brand group-hover:bg-brand-strong"
-                          }`}
+ started
+ ? "bg-accent-soft text-accent-ink group-hover:bg-accent group-hover:text-on-accent"
+ : "bg-brand text-on-brand group-hover:bg-brand-strong"
+ }`}
                         >
                           {started ? (
                             done ? (

@@ -23,7 +23,7 @@ export function ShareResult({ attemptId }: { attemptId: string }) {
 
   return (
     <div className="mt-5 rounded-2xl border border-dashed border-line-strong bg-surface/75 p-4">
-      <p className="text-sm font-black text-ink">نتیجه‌ات را به اشتراک بگذار</p>
+      <p className="text-sm font-bold text-ink">نتیجه‌ات را به اشتراک بگذار</p>
       <p className="mt-1.5 text-xs leading-6 text-muted">
         این صفحهٔ نتیجه عمومی است و هر کسی با لینک آن را می‌بیند. به‌طور پیش‌فرض
         فقط نام کوچک تو نشان داده می‌شود و لینک بعد از ۳۰ روز خودش بسته می‌شود.

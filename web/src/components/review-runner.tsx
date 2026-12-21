@@ -6,10 +6,12 @@ import { useMemo, useRef, useState } from "react";
 import { CheckIcon, SparklesIcon, TargetIcon, XIcon } from "@/components/icons";
 import { ProgressBar } from "@/components/progress-bar";
 import { XpAmount } from "@/components/xp-amount";
+import { isTextQuestion, type QuestionTypeValue } from "@/domain/question-types";
+import { QuestionPrompt, QuestionTypeBadge } from "@/components/question-prompt";
 
 export type ReviewQuestion = {
   id: string;
-  type: "SINGLE_CHOICE" | "TRUE_FALSE" | "SHORT_TEXT";
+  type: QuestionTypeValue;
   prompt: string;
   options: { id: string; text: string }[];
 };
@@ -47,7 +49,7 @@ type Draft = {
 const emptyDraft: Draft = { optionId: null, textAnswer: "" };
 
 function isAnswered(question: ReviewQuestion, draft: Draft): boolean {
-  if (question.type === "SHORT_TEXT") return draft.textAnswer.trim().length > 0;
+  if (isTextQuestion(question.type)) return draft.textAnswer.trim().length > 0;
   return Boolean(draft.optionId);
 }
 
@@ -58,9 +60,11 @@ function fa(value: number): string {
 export function ReviewRunner({
   questions,
   windowDays,
+  dueCount,
 }: {
   questions: ReviewQuestion[];
   windowDays: number;
+  dueCount: number;
 }) {
   const router = useRouter();
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
@@ -110,7 +114,7 @@ export function ReviewRunner({
     try {
       const answers = questions.map((question) => {
         const draft = drafts[question.id] ?? emptyDraft;
-        return question.type === "SHORT_TEXT"
+        return isTextQuestion(question.type)
           ? { questionId: question.id, textAnswer: draft.textAnswer.trim() }
           : { questionId: question.id, optionId: draft.optionId };
       });
@@ -173,10 +177,11 @@ export function ReviewRunner({
             <SparklesIcon className="size-5" />
           </span>
           <div>
-            <h2 className="text-lg font-black text-ink">مرور اشتباه‌های اخیر</h2>
+            <h2 className="text-lg font-bold text-ink">مرور اشتباه‌های اخیر</h2>
             <p className="mt-0.5 text-xs leading-6 text-muted">
-              {fa(questions.length)} سؤال از اشتباه‌های {fa(windowDays)} روز گذشته. XP هر سؤال
-              فقط یک بار پرداخت می‌شود؛ تکرار مرور برای تمرین است.
+              {fa(questions.length)} سؤال از اشتباه‌های {fa(windowDays)} روز گذشته.{" "}
+              {fa(dueCount)} سؤال امروز موعد مرور فاصله‌دار دارد؛ بقیه برای تمرین آزادند. XP هر
+              سؤال فقط یک بار پرداخت می‌شود.
             </p>
           </div>
         </div>
@@ -204,10 +209,10 @@ export function ReviewRunner({
         <section
           aria-live="polite"
           className={`relative overflow-hidden rounded-[2rem] border p-5 shadow-card sm:p-6 ${
-            result.xp.levelUp
-              ? "border-accent/45 bg-gradient-to-bl from-accent-soft via-surface to-surface"
-              : "border-brand/35 bg-gradient-to-bl from-brand-soft via-surface to-surface"
-          }`}
+ result.xp.levelUp
+ ? "border-accent/45 bg-gradient-to-bl from-accent-soft via-surface to-surface"
+ : "border-brand/35 bg-gradient-to-bl from-brand-soft via-surface to-surface"
+ }`}
         >
           <div
             aria-hidden="true"
@@ -224,7 +229,7 @@ export function ReviewRunner({
                 aria-label={`${fa(scorePercent)}٪ پاسخ درست`}
               >
                 <div className="grid size-full place-items-center rounded-full bg-surface text-center leading-none shadow-[inset_0_0_0_1px_var(--border)]">
-                  <span className="text-2xl font-black text-ink">{fa(result.score)}</span>
+                  <span className="text-2xl font-bold text-ink">{fa(result.score)}</span>
                   <span className="mt-1 text-[10px] font-semibold text-muted">
                     از {fa(result.maxScore)}
                   </span>
@@ -232,8 +237,8 @@ export function ReviewRunner({
               </div>
               <div className="min-w-0">
                 <p className="text-sm text-muted">
-                  نتیجهٔ مرور: <strong className="text-base font-black text-ink">{result.score}</strong>{" "}
-                  از <strong className="text-base font-black text-ink">{result.maxScore}</strong>{" "}
+                  نتیجهٔ مرور: <strong className="text-base font-bold text-ink">{result.score}</strong>{" "}
+                  از <strong className="text-base font-bold text-ink">{result.maxScore}</strong>{" "}
                   درست
                 </p>
                 <p className="mt-1.5 text-sm leading-7 text-ink-soft">
@@ -252,9 +257,9 @@ export function ReviewRunner({
             </div>
             <div className="shrink-0 rounded-2xl border border-line bg-surface/85 px-4 py-3 text-center shadow-sm">
               <p className="text-[10px] font-semibold text-muted">سطح تو</p>
-              <p className="mt-0.5 text-2xl font-black leading-none text-ink">{fa(result.xp.level)}</p>
+              <p className="mt-0.5 text-2xl font-bold leading-none text-ink">{fa(result.xp.level)}</p>
               {result.xp.levelUp ? (
-                <p className="mt-2 rounded-full bg-accent px-3 py-1 text-[11px] font-black text-on-accent">
+                <p className="mt-2 rounded-full bg-accent px-3 py-1 text-[11px] font-bold text-on-accent">
                   سطح جدید! 🎉
                 </p>
               ) : (
@@ -281,68 +286,94 @@ export function ReviewRunner({
             <li
               key={question.id}
               className={`relative overflow-hidden rounded-3xl border bg-surface p-5 shadow-card transition sm:p-6 ${
-                missing
-                  ? "border-danger/60 ring-2 ring-danger/15"
-                  : answer
-                    ? answer.isCorrect
-                      ? "border-accent/45"
-                      : "border-danger/40"
-                    : "border-line hover:border-line-strong"
-              }`}
+ missing
+ ? "border-danger/60 ring-2 ring-danger/15"
+ : answer
+ ? answer.isCorrect
+ ? "border-accent/45"
+ : "border-danger/40"
+ : "border-line hover:border-line-strong"
+ }`}
             >
               <span
                 aria-hidden="true"
                 className={`absolute inset-y-0 start-0 w-1 ${
-                  missing
-                    ? "bg-danger"
-                    : answer
-                      ? answer.isCorrect
-                        ? "bg-accent"
-                        : "bg-danger"
-                      : "bg-gradient-to-b from-accent to-brand"
-                }`}
+ missing
+ ? "bg-danger"
+ : answer
+ ? answer.isCorrect
+ ? "bg-accent"
+ : "bg-danger"
+ : "bg-gradient-to-b from-accent to-brand"
+ }`}
               />
               <fieldset disabled={pending || Boolean(result)}>
                 <legend className="w-full pe-1 text-sm font-bold leading-7 text-ink sm:text-base">
                   <span
-                    className={`me-2.5 inline-grid size-7 place-items-center rounded-xl text-xs font-black ${
-                      answer
-                        ? answer.isCorrect
-                          ? "bg-accent-soft text-accent-ink"
-                          : "bg-danger-soft text-danger-ink"
-                        : "bg-accent-soft text-accent-ink"
-                    }`}
+                    className={`me-2.5 inline-grid size-7 place-items-center rounded-xl text-xs font-bold ${
+ answer
+ ? answer.isCorrect
+ ? "bg-accent-soft text-accent-ink"
+ : "bg-danger-soft text-danger-ink"
+ : "bg-accent-soft text-accent-ink"
+ }`}
                   >
                     {fa(index + 1)}
                   </span>
-                  {question.prompt}
+                  <QuestionTypeBadge type={question.type} />
+                  <span className="ms-2 inline align-middle">
+                    <QuestionPrompt prompt={question.prompt} type={question.type} />
+                  </span>
                 </legend>
 
-                {question.type === "SHORT_TEXT" ? (
-                  <input
-                    type="text"
-                    value={draft.textAnswer}
-                    onChange={(event) =>
-                      updateDraft(question.id, { textAnswer: event.target.value })
-                    }
-                    placeholder="پاسخ کوتاه…"
-                    aria-label="پاسخ کوتاه"
-                    className="mt-4 w-full rounded-2xl border border-line bg-surface-2/50 px-4 py-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-4 focus:ring-brand/15 disabled:bg-surface-2 disabled:text-muted"
-                  />
+                {isTextQuestion(question.type) ? (
+                  question.type === "FILL_BLANK" ? (
+                    <div className="mt-4 space-y-2">
+                      <input
+                        type="text"
+                        value={draft.textAnswer}
+                        onChange={(event) =>
+                          updateDraft(question.id, { textAnswer: event.target.value })
+                        }
+                        placeholder="پاسخ جای خالی را بنویس…"
+                        aria-label="پاسخ جای خالی"
+                        className="w-full rounded-2xl border border-line bg-surface-2/50 px-4 py-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-4 focus:ring-brand/15 disabled:bg-surface-2 disabled:text-muted"
+                      />
+                      <p className="text-xs leading-6 text-muted">
+                        فقط پاسخ جای خالی را بنویس؛ تفاوت حروف کوچک و بزرگ یا فاصله‌های اضافه مهم نیست.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="mt-4 space-y-2">
+                      <textarea
+                        value={draft.textAnswer}
+                        onChange={(event) =>
+                          updateDraft(question.id, { textAnswer: event.target.value })
+                        }
+                        rows={3}
+                        placeholder="با کلمات خودت توضیح بده…"
+                        aria-label="توضیح کوتاه"
+                        className="min-h-24 w-full resize-y rounded-2xl border border-line bg-surface-2/50 px-4 py-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-4 focus:ring-brand/15 disabled:bg-surface-2 disabled:text-muted"
+                      />
+                      <p className="text-xs leading-6 text-muted">
+                        مفاهیم کلیدی را در پاسخ بیاور؛ نمره‌دهی قطعی و بر اساس مفاهیم پاسخ است.
+                      </p>
+                    </div>
+                  )
                 ) : (
                   <div className="mt-4 grid gap-2.5">
                     {question.options.map((option) => (
                       <label
                         key={option.id}
                         className={`flex cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-sm text-ink-soft transition has-[:checked]:border-brand has-[:checked]:bg-brand-soft has-[:checked]:font-bold has-[:checked]:text-brand-ink ${
-                          answer
-                            ? option.id === answer.correctOptionId
-                              ? "border-accent/60 bg-accent-soft font-bold text-accent-ink"
-                              : option.id === answer.givenOptionId
-                                ? "border-danger/60 bg-danger-soft text-danger-ink"
-                                : "border-line bg-surface opacity-65"
-                            : "border-line bg-surface-2/40 hover:border-brand/40 hover:bg-brand-soft/40"
-                        }`}
+ answer
+ ? option.id === answer.correctOptionId
+ ? "border-accent/60 bg-accent-soft font-bold text-accent-ink"
+ : option.id === answer.givenOptionId
+ ? "border-danger/60 bg-danger-soft text-danger-ink"
+ : "border-line bg-surface opacity-65"
+ : "border-line bg-surface-2/40 hover:border-brand/40 hover:bg-brand-soft/40"
+ }`}
                       >
                         <input
                           type="radio"
@@ -367,12 +398,12 @@ export function ReviewRunner({
               {answer ? (
                 <div
                   className={`mt-5 rounded-2xl border px-4 py-4 text-sm ${
-                    answer.isCorrect
-                      ? "border-accent/40 bg-accent-soft text-accent-ink"
-                      : "border-danger/40 bg-danger-soft text-danger-ink"
-                  }`}
+ answer.isCorrect
+ ? "border-accent/40 bg-accent-soft text-accent-ink"
+ : "border-danger/40 bg-danger-soft text-danger-ink"
+ }`}
                 >
-                  <p className="flex items-center gap-1.5 font-black">
+                  <p className="flex items-center gap-1.5 font-bold">
                     {answer.isCorrect ? (
                       <>
                         <span className="grid size-6 place-items-center rounded-full bg-accent text-on-accent">
@@ -416,7 +447,7 @@ export function ReviewRunner({
           <>
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-2 rounded-2xl bg-brand px-5 py-3 text-sm font-black text-on-brand shadow-sm transition hover:bg-brand-strong"
+              className="inline-flex items-center gap-2 rounded-2xl bg-brand px-5 py-3 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
             >
               بازگشت به پیشرفت من
               <span aria-hidden="true">←</span>
@@ -433,7 +464,7 @@ export function ReviewRunner({
           <button
             type="submit"
             disabled={pending}
-            className="inline-flex items-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-black text-on-brand shadow-sm transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
           >
             <TargetIcon className="size-4" />
             {pending ? "در حال ثبت…" : "ارسال پاسخ‌های مرور"}

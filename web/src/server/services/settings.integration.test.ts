@@ -2,7 +2,12 @@ import "dotenv/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import type { SettingsInput } from "@/domain/validation/settings";
-import { getUserSettings, saveUserSettings } from "./settings";
+import { hashPassword, verifyPassword } from "@/server/auth/password";
+import {
+  changeUserPassword,
+  getUserSettings,
+  saveUserSettings,
+} from "./settings";
 
 /**
  * S4-C profile persistence against PostgreSQL: defaults for users without a
@@ -128,5 +133,58 @@ describe.skipIf(!hasDatabase)("user settings (integration)", () => {
     await expect(
       prisma.userSetting.findUnique({ where: { userId: ids.cleanUser } }),
     ).resolves.toBeNull();
+  });
+
+  it("changes the password only after verifying the current one", async () => {
+    const user = await prisma.user.create({
+      data: {
+        email: `settings-password-${suffix}@narm.test`,
+        passwordHash: await hashPassword("old-password-1405"),
+      },
+      select: { id: true },
+    });
+
+    await expect(
+      changeUserPassword({
+        userId: user.id,
+        currentPassword: "wrong-password-1405",
+        newPassword: "new-password-1405",
+      }),
+    ).rejects.toMatchObject({ code: "invalid", message: "رمز فعلی درست نیست." });
+
+    const unchanged = await prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { passwordHash: true },
+    });
+    expect(await verifyPassword("old-password-1405", unchanged.passwordHash!)).toBe(
+      true,
+    );
+
+    await changeUserPassword({
+      userId: user.id,
+      currentPassword: "old-password-1405",
+      newPassword: "new-password-1405",
+    });
+
+    const changed = await prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { passwordHash: true },
+    });
+    expect(await verifyPassword("new-password-1405", changed.passwordHash!)).toBe(
+      true,
+    );
+    expect(await verifyPassword("old-password-1405", changed.passwordHash!)).toBe(
+      false,
+    );
+  });
+
+  it("rejects password changes for accounts without a credentials hash", async () => {
+    await expect(
+      changeUserPassword({
+        userId: ids.user,
+        currentPassword: "old-password-1405",
+        newPassword: "new-password-1405",
+      }),
+    ).rejects.toMatchObject({ code: "not_found" });
   });
 });

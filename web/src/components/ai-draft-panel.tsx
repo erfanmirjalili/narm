@@ -75,7 +75,7 @@ export function AiDraftPanel({ lessonId }: { lessonId: string }) {
             <SparklesIcon className="size-4" />
           </span>
           <div>
-            <p className="text-sm font-black text-ink">پیش‌نویس سؤال با AI</p>
+            <p className="text-sm font-bold text-ink">پیش‌نویس سؤال با AI</p>
             <p className="mt-1 text-[11px] leading-5 text-muted">
               پیشنهاد است؛ تا وقتی خودت ذخیره نکنی چیزی نوشته نمی‌شود و دوره
               منتشر نمی‌شود.
@@ -144,7 +144,7 @@ export function AiDraftPanel({ lessonId }: { lessonId: string }) {
             data-testid={`ai-draft-save-${lessonId}`}
             onClick={() => void save()}
             disabled={pending !== null}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-xs font-black text-on-brand shadow-sm transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-xs font-bold text-on-brand shadow-sm transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
           >
             <CheckIcon className="size-3.5" />
             {pending === "save" ? "در حال ذخیره…" : "ذخیرهٔ پیش‌نویس"}

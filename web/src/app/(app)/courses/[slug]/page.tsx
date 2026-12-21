@@ -5,6 +5,7 @@ import { XpBar } from "@/components/xp-bar";
 import { ProgressBar } from "@/components/progress-bar";
 import { XpAmount } from "@/components/xp-amount";
 import { BookIcon, CheckIcon, LockIcon, TargetIcon } from "@/components/icons";
+import { ArchitectureMotif } from "@/components/architecture-motif";
 import { SectionHeader } from "@/components/ui";
 import { getCourseDetail } from "@/server/db/courses";
 import { requireUser } from "@/server/auth/guards";
@@ -51,7 +52,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
         <span className="text-ink-soft">{course.title}</span>
       </nav>
 
-      <header className="relative overflow-hidden rounded-[2rem] bg-inverse-bg p-6 text-inverse-text shadow-2xl ring-1 ring-inverse-border sm:p-8">
+      <header className="relative isolate overflow-hidden rounded-[2rem] bg-inverse-bg p-6 text-inverse-text shadow-2xl ring-1 ring-inverse-border sm:p-8">
         <div aria-hidden="true" className="arcade-grid pointer-events-none absolute inset-0 opacity-45" />
         <div
           aria-hidden="true"
@@ -61,6 +62,14 @@ export default async function CoursePage({ params }: CoursePageProps) {
           aria-hidden="true"
           className="pointer-events-none absolute -bottom-28 -start-16 size-72 rounded-full bg-inverse-glow-success blur-3xl"
         />
+        <ArchitectureMotif
+          variant="stack"
+          className="pointer-events-none absolute -end-8 -top-6 hidden h-[125%] w-auto text-inverse-brand/20 sm:block"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-l from-transparent via-inverse-brand/70 to-transparent"
+        />
 
         <div className="relative flex flex-wrap items-start justify-between gap-7">
           <div className="min-w-0 max-w-2xl flex-1">
@@ -68,8 +77,8 @@ export default async function CoursePage({ params }: CoursePageProps) {
               <TargetIcon className="size-3.5" />
               مسیر طراحی سیستم
             </span>
-            <h1 className="mt-3 text-2xl font-black leading-snug sm:text-4xl">{course.title}</h1>
-            <p className="mt-3 text-sm leading-8 text-inverse-text-soft">
+            <h1 className="mt-3 text-2xl font-bold leading-snug sm:text-4xl">{course.title}</h1>
+            <p className="mt-3 max-w-xl text-sm leading-8 text-inverse-text-soft">
               {course.description ?? "توضیحی برای این دوره ثبت نشده است."}
             </p>
 
@@ -95,26 +104,30 @@ export default async function CoursePage({ params }: CoursePageProps) {
             </div>
           </div>
 
-          <div className="w-full max-w-xs rounded-3xl bg-inverse-surface p-4 ring-1 ring-inset ring-inverse-border backdrop-blur">
-            <div className="flex items-center gap-2 text-[11px] font-bold text-inverse-muted">
+          <div className="relative w-full max-w-xs overflow-hidden rounded-3xl bg-inverse-surface p-4 ring-1 ring-inset ring-inverse-border backdrop-blur">
+            <div
+              aria-hidden="true"
+              className="dot-grid pointer-events-none absolute inset-0 opacity-20"
+            />
+            <div className="relative flex items-center gap-2 text-[11px] font-bold text-inverse-muted">
               <span className="grid size-7 place-items-center rounded-lg bg-inverse-brand/20 text-inverse-brand">
                 <BookIcon className="size-3.5" />
               </span>
               وضعیت یادگیرنده
             </div>
-            <div className="mt-3">
+            <div className="relative mt-3">
               <XpBar xp={user.xp} level={user.level} size="full" inverse />
             </div>
             {course.lessons.length > 0 && nextLesson ? (
               <>
                 <Link
                   href={`/courses/${course.slug}/lessons/${nextLesson.slug}`}
-                  className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-accent px-4 py-3 text-center text-sm font-black text-on-accent shadow-[0_14px_34px_-16px_color-mix(in_srgb,var(--success)_85%,transparent)] transition hover:brightness-105"
+                  className="relative mt-4 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-accent px-4 py-3 text-center text-sm font-bold text-on-accent shadow-[0_14px_34px_-16px_color-mix(in_srgb,var(--success)_85%,transparent)] transition hover:brightness-105"
                 >
                   {completedCount === 0 ? "شروع دوره" : "ادامهٔ یادگیری"}
                   <span aria-hidden="true">←</span>
                 </Link>
-                <p className="mt-2 truncate text-center text-[10px] text-inverse-muted">
+                <p className="relative mt-2 truncate text-center text-[10px] text-inverse-muted">
                   درس بعدی: {nextLesson.title}
                 </p>
               </>
@@ -140,7 +153,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
           <input type="hidden" name="courseId" value={course.id} />
           <button
             type="submit"
-            className="rounded-2xl bg-warn px-5 py-2.5 text-sm font-black text-on-warning shadow-sm transition hover:brightness-105"
+            className="rounded-2xl bg-warn px-5 py-2.5 text-sm font-bold text-on-warning shadow-sm transition hover:brightness-105"
           >
             ثبت‌نام در دوره
           </button>
@@ -169,21 +182,21 @@ export default async function CoursePage({ params }: CoursePageProps) {
                   <Link
                     href={`/courses/${course.slug}/lessons/${lesson.slug}`}
                     className={`group flex items-center gap-4 rounded-3xl border p-4 transition sm:p-5 ${
-                      isCurrent
-                        ? "border-brand/60 bg-gradient-to-l from-brand-soft/80 via-surface to-surface shadow-card motion-safe:hover:-translate-y-0.5 hover:border-brand hover:shadow-pop"
-                        : isFuture
-                          ? "border-line bg-surface-2/50 hover:border-line-strong hover:bg-surface-2"
-                          : "border-line bg-surface/80 hover:border-accent/50 hover:bg-surface hover:shadow-card"
-                    }`}
+ isCurrent
+ ? "border-brand/60 bg-gradient-to-l from-brand-soft/80 via-surface to-surface shadow-card motion-safe:hover:-translate-y-0.5 hover:border-brand hover:shadow-pop"
+ : isFuture
+ ? "border-line bg-surface-2/50 hover:border-line-strong hover:bg-surface-2"
+ : "border-line bg-surface/80 hover:border-accent/50 hover:bg-surface hover:shadow-card"
+ }`}
                   >
                     <span
-                      className={`relative z-10 grid size-11 shrink-0 place-items-center rounded-2xl text-sm font-black shadow-sm ${
-                        isCurrent
-                          ? "bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-on-brand ring-4 ring-brand/15"
-                          : lesson.completed
-                            ? "bg-accent-soft text-accent-ink ring-2 ring-accent/35"
-                            : "bg-surface text-muted ring-1 ring-inset ring-line-strong"
-                      }`}
+                      className={`relative z-10 grid size-11 shrink-0 place-items-center rounded-2xl text-sm font-bold shadow-sm ${
+ isCurrent
+ ? "bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-on-brand ring-4 ring-brand/15"
+ : lesson.completed
+ ? "bg-accent-soft text-accent-ink ring-2 ring-accent/35"
+ : "bg-surface text-muted ring-1 ring-inset ring-line-strong"
+ }`}
                       aria-label={
                         lesson.completed
                           ? "کامل‌شده"
@@ -198,13 +211,13 @@ export default async function CoursePage({ params }: CoursePageProps) {
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-2">
                         <span
-                          className={`font-black leading-7 ${
-                            isCurrent
-                              ? "text-ink"
-                              : lesson.completed
-                                ? "text-ink-soft"
-                                : "text-muted"
-                          }`}
+                          className={`font-bold leading-7 ${
+ isCurrent
+ ? "text-ink"
+ : lesson.completed
+ ? "text-ink-soft"
+ : "text-muted"
+ }`}
                         >
                           {lesson.title}
                         </span>
@@ -238,7 +251,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
                         مرور
                       </span>
                     ) : isCurrent ? (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-brand px-3.5 py-2 text-xs font-black text-on-brand shadow-sm transition group-hover:bg-brand-strong">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-brand px-3.5 py-2 text-xs font-bold text-on-brand shadow-sm transition group-hover:bg-brand-strong">
                         شروع
                         <span aria-hidden="true">←</span>
                       </span>

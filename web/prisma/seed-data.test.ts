@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { RULES, xpForLevel } from "../src/domain/gamification/rules";
+import { normalizeAnswer } from "../src/domain/scoring";
+import {
+  hasBlankMarker,
+  parseKeyConcepts,
+} from "../src/domain/question-types";
 import { course, placementQuestions, type SeedQuestion } from "./seed-data";
 
 function variantGroups(questions: SeedQuestion[]) {
@@ -61,12 +66,40 @@ describe("seed content invariants", () => {
         expect(question.prompt.trim(), `${label} prompt`).not.toBe("");
         expect(question.explanation.trim(), `${label} explanation`).not.toBe("");
 
-        if (question.type === "SHORT_TEXT") {
+        if (question.type === "SHORT_TEXT" || question.type === "FILL_BLANK") {
           expect(question.options, `${label} options`).toHaveLength(0);
+          const accepted = (question.acceptedAnswers ?? []).filter(
+            (answer) => answer.trim().length > 0,
+          );
+          const rawConcepts = (question.keyConcepts ?? []).filter(
+            (concept) => concept.trim().length > 0,
+          );
+          const concepts = parseKeyConcepts(rawConcepts);
+
           expect(
-            question.acceptedAnswers?.filter((answer) => answer.trim().length > 0),
-            `${label} accepted answers`,
-          ).not.toHaveLength(0);
+            accepted.length + concepts.length,
+            `${label} answer key`,
+          ).toBeGreaterThan(0);
+
+          if (question.type === "FILL_BLANK") {
+            expect(hasBlankMarker(question.prompt), `${label} blank marker`).toBe(
+              true,
+            );
+            expect(accepted.length, `${label} accepted answers`).toBeGreaterThan(0);
+            expect(rawConcepts, `${label} no concepts`).toHaveLength(0);
+          } else if (rawConcepts.length > 0) {
+            expect(concepts.length, `${label} concept format`).toBe(
+              rawConcepts.length,
+            );
+            expect(
+              concepts.every((concept) =>
+                concept.synonyms.some(
+                  (synonym) => normalizeAnswer(synonym).length >= 2,
+                ),
+              ),
+              `${label} concept synonyms`,
+            ).toBe(true);
+          }
         } else {
           const correct = question.options.filter((option) => option.isCorrect);
           expect(correct, `${label} correct options`).toHaveLength(1);
@@ -77,6 +110,21 @@ describe("seed content invariants", () => {
             Array.from({ length: question.options.length }, (_, index) => index + 1),
           );
         }
+      }
+    }
+  });
+
+  it("gives every quiz variant a fill-in-the-blank and a short-answer question", () => {
+    for (const lesson of course.lessons) {
+      const groups = variantGroups(lesson.questions);
+      for (const [variant, questions] of groups) {
+        const types = new Set(questions.map((question) => question.type));
+        expect(types.has("FILL_BLANK"), `${lesson.slug} v${variant} fill blank`).toBe(
+          true,
+        );
+        expect(types.has("SHORT_TEXT"), `${lesson.slug} v${variant} short text`).toBe(
+          true,
+        );
       }
     }
   });
@@ -102,6 +150,26 @@ describe("seed content invariants", () => {
     for (const slug of expected) {
       expect(slugs.has(slug), slug).toBe(true);
     }
+  });
+
+  it("includes the six advanced system design lessons", () => {
+    const slugs = new Set(course.lessons.map((lesson) => lesson.slug));
+    const expected = [
+      "api-gateway",
+      "observability",
+      "distributed-transactions",
+      "security-auth",
+      "realtime-systems",
+      "search-personalization",
+    ];
+
+    expect(course.lessons.length).toBeGreaterThanOrEqual(16);
+    for (const slug of expected) {
+      expect(slugs.has(slug), slug).toBe(true);
+    }
+    expect(
+      course.lessons.reduce((sum, lesson) => sum + lesson.questions.length, 0),
+    ).toBeGreaterThanOrEqual(66);
   });
 
   it("makes level 3 reachable from the seeded content", () => {

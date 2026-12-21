@@ -1,4 +1,5 @@
 import { QuestionType } from "@prisma/client";
+import { QUESTION_TYPE_ADDITIONS } from "./seed-data-expansion";
 
 export type SeedOption = {
   text: string;
@@ -17,8 +18,10 @@ export type SeedQuestion = {
   /** Optional conceptual feedback seeded by authors. */
   misconception?: string;
   takeaway?: string;
-  /** Only used by SHORT_TEXT questions in Sprint 1. */
+  /** Correct answers for FILL_BLANK and legacy exact-match SHORT_TEXT. */
   acceptedAnswers?: string[];
+  /** `label|synonym|synonym` concept groups for concept-based SHORT_TEXT. */
+  keyConcepts?: string[];
 };
 
 export type SeedLesson = {
@@ -41,7 +44,7 @@ export type SeedPlacementQuestion = {
   options: SeedOption[];
 };
 
-export const course = {
+const baseCourse = {
   slug: "system-design-basics",
   title: "مبانی طراحی سیستم",
   description:
@@ -821,7 +824,541 @@ Rate Limiting جلوی سوءاستفاده و فشار بیش از حد را م
         },
       ],
     },
+    {
+      slug: "api-gateway",
+      title: "API Gateway و طراحی API",
+      order: 11,
+      xpReward: 10,
+      content: `# API Gateway و طراحی API
+
+**API Gateway** نقطهٔ ورود واحد به سرویس‌های پشت‌سرور است: مسیریابی، احراز هویت، محدودسازی نرخ و جمع‌کردن پاسخ چند سرویس را یک‌جا انجام می‌دهد و سرویس‌ها را از جزئیات بیرونی جدا می‌کند.
+
+## انتخاب سبک API
+
+- **REST:** ساده، مبتنی بر منابع و HTTP؛ کش‌پذیری خوبی دارد.
+- **GraphQL:** کلاینت دقیقاً فیلدهای موردنیازش را می‌خواهد و از over-fetching جلوگیری می‌کند؛ اما کش‌کردن و پیچیدگی کوئری‌ها را باید مدیریت کرد.
+- **gRPC:** قرارداد سخت‌گیرانه و کارایی بالا برای ارتباط سرویس‌به‌سرویس.
+
+## صفحه‌بندی و نسخه‌بندی
+
+- **Offset/Limit** برای مجموعه‌های کوچک و ثابت ساده است؛ در داده‌های بزرگ و در حال تغییر می‌تواند رکورد تکراری یا جاافتاده بدهد.
+- **Cursor Pagination** با نشانگر آخرین آیتم، عبور پایدار از صفحات بزرگ را ممکن می‌کند.
+- تغییرات ناسازگار API را با **Versioning** مدیریت کن و برای عملیات نوشتنی **Idempotency Key** در نظر بگیر.`,
+      questions: [
+        {
+          type: QuestionType.SINGLE_CHOICE,
+          prompt: "مهم‌ترین نقش API Gateway در معماری میکروسرویس چیست؟",
+          explanation:
+            "API Gateway یک نقطهٔ ورود واحد می‌سازد و دغدغه‌های مشترک مثل مسیریابی، احراز هویت، محدودسازی نرخ و تجمیع پاسخ را از سرویس‌های داخلی جدا می‌کند.",
+          misconception:
+            "فکر می‌کنم API Gateway باید منطق کسب‌وکار همهٔ سرویس‌ها را داخل خودش داشته باشد.",
+          takeaway:
+            "API Gateway برای دغدغه‌های عرضی و مسیریابی است، نه تکرار منطق کسب‌وکار سرویس‌ها.",
+          order: 1,
+          options: [
+            {
+              text: "نقطهٔ ورود واحد برای مسیریابی، احراز هویت و اعمال قوانین مشترک",
+              isCorrect: true,
+              order: 1,
+            },
+            { text: "ذخیره‌سازی دائمی همهٔ داده‌های کاربران", isCorrect: false, order: 2 },
+            { text: "جایگزینی کامل دیتابیس هر سرویس", isCorrect: false, order: 3 },
+            { text: "اجرای منطق کسب‌وکار اختصاصی هر سرویس", isCorrect: false, order: 4 },
+          ],
+        },
+        {
+          type: QuestionType.TRUE_FALSE,
+          prompt:
+            "برای داده‌های بزرگ و در حال تغییر، Cursor Pagination معمولاً پایدارتر از Offset Pagination است.",
+          explanation:
+            "در Offset Pagination با افزوده‌شدن یا حذف رکوردها، آیتم‌ها بین صفحات جابه‌جا می‌شوند؛ Cursor با نشانگر آخرین آیتم از این مشکل جلوگیری می‌کند.",
+          misconception:
+            "فکر می‌کنم Offset/Limit همیشه برای هر حجم داده و هر نرخ تغییری بهترین انتخاب است.",
+          takeaway:
+            "در داده‌های بزرگ و پویا، Cursor Pagination از تکرار یا جاافتادن رکورد جلوگیری می‌کند.",
+          order: 2,
+          options: [
+            { text: "درست", isCorrect: true, order: 1 },
+            { text: "نادرست", isCorrect: false, order: 2 },
+          ],
+        },
+        {
+          type: QuestionType.SINGLE_CHOICE,
+          variant: 2,
+          prompt: "کدام مورد مزیت اصلی GraphQL نسبت به REST است؟",
+          explanation:
+            "در GraphQL کلاینت مجموعهٔ فیلدهای موردنیازش را مشخص می‌کند و پاسخ اضافه دریافت نمی‌کند؛ در عوض کش‌کردن و محدودسازی پیچیدگی کوئری‌ها چالش می‌شود.",
+          order: 1,
+          options: [
+            {
+              text: "کلاینت فقط فیلدهای موردنیازش را می‌خواهد و از over-fetching کم می‌کند",
+              isCorrect: true,
+              order: 1,
+            },
+            { text: "همهٔ پاسخ‌ها را خودکار در CDN کش می‌کند", isCorrect: false, order: 2 },
+            { text: "به دیتابیس رابطه‌ای نیاز ندارد", isCorrect: false, order: 3 },
+            { text: "همیشه از HTTP/2 سریع‌تر است", isCorrect: false, order: 4 },
+          ],
+        },
+        {
+          type: QuestionType.TRUE_FALSE,
+          variant: 2,
+          prompt: "منطق کسب‌وکار اصلی هر سرویس باید داخل API Gateway تکرار شود.",
+          explanation:
+            "Gateway قرار است دغدغه‌های عرضی را یک‌جا کند؛ گذاشتن منطق کسب‌وکار در آن باعث گلوگاه، کوپلینگ شدید و سختی استقرار می‌شود.",
+          order: 2,
+          options: [
+            { text: "درست", isCorrect: false, order: 1 },
+            { text: "نادرست", isCorrect: true, order: 2 },
+          ],
+        },
+      ],
+    },
+    {
+      slug: "observability",
+      title: "مشاهده‌پذیری و پایش (Observability)",
+      order: 12,
+      xpReward: 10,
+      content: `# مشاهده‌پذیری (Observability)
+
+مشاهده‌پذیری یعنی بتوانی از روی خروجی سیستم بفهمی «چرا» رفتاری رخ داده است؛ نه فقط «چه چیزی» خراب شده.
+
+## سه ستون اصلی
+
+- **Logs:** رویدادهای متنی با ساختار مشخص و Request ID برای پیگیری.
+- **Metrics:** اعداد تجمیع‌شدنی مثل نرخ خطا، تأخیر p95 و نرخ درخواست.
+- **Traces:** مسیر یک درخواست در چند سرویس با Spanهای والد و فرزند.
+
+## از پایش تا هدف
+
+- **SLI** شاخص قابل‌اندازه‌گیری کیفیت است؛ مثل «۹۹٪ درخواست‌ها زیر ۳۰۰ میلی‌ثانیه».
+- **SLO** هدف داخلی برای همان شاخص است و **Error Budget** نشان می‌دهد چقدر می‌توان خطا داشت.
+- هشدار را روی **علائم قابل‌مشاهده برای کاربر** (مثل نرخ خطای بالا یا مصرف بودجهٔ خطا) بگذار، نه روی هر جهش کوچک CPU که باعث خستگی هشدار می‌شود.`,
+      questions: [
+        {
+          type: QuestionType.SINGLE_CHOICE,
+          prompt: "کدام ابزار مسیر یک درخواست را در چندین سرویس به‌صورت یکپارچه دنبال می‌کند؟",
+          explanation:
+            "Distributed Tracing با Spanهای والد و فرزند مسیر یک درخواست را از ورودی تا دیتابیس و سرویس‌های میانی نشان می‌دهد.",
+          misconception:
+            "فکر می‌کنم فقط لاگ‌های متنی برای ردیابی مسیر یک درخواست در چند سرویس کافی‌اند.",
+          takeaway:
+            "Trace مسیر درخواست بین سرویس‌ها را می‌بیند؛ Logs و Metrics مکمل آن‌اند.",
+          order: 1,
+          options: [
+            { text: "Distributed Tracing", isCorrect: true, order: 1 },
+            { text: "داشبورد CPU سرورها", isCorrect: false, order: 2 },
+            { text: "فایل پیکربندی Load Balancer", isCorrect: false, order: 3 },
+            { text: "کش مرورگر", isCorrect: false, order: 4 },
+          ],
+        },
+        {
+          type: QuestionType.TRUE_FALSE,
+          prompt: "هشداردادن روی هر افزایش کوچک CPU بهترین راه جلوگیری از خستگی هشدار است.",
+          explanation:
+            "هشدارهای زیاد و کم‌اهمیت باعث نادیده‌گرفتن هشدارها می‌شوند؛ هشدارها باید روی علائم مهم و قابل‌مشاهده برای کاربر مثل نقض SLO تنظیم شوند.",
+          order: 2,
+          options: [
+            { text: "درست", isCorrect: false, order: 1 },
+            { text: "نادرست", isCorrect: true, order: 2 },
+          ],
+        },
+        {
+          type: QuestionType.SINGLE_CHOICE,
+          variant: 2,
+          prompt: "SLI چه چیزی را توصیف می‌کند؟",
+          explanation:
+            "SLI یک شاخص قابل‌اندازه‌گیری از کیفیت سرویس از دید کاربر است؛ مثل نرخ موفقیت درخواست‌ها یا تأخیر صدک ۹۵.",
+          order: 1,
+          options: [
+            {
+              text: "شاخص قابل‌اندازه‌گیری کیفیت از دید کاربر، مثل نرخ موفقیت یا تأخیر",
+              isCorrect: true,
+              order: 1,
+            },
+            { text: "نوعی دیتابیس توزیع‌شده", isCorrect: false, order: 2 },
+            { text: "حداکثر تعداد سرورهای مجاز", isCorrect: false, order: 3 },
+            { text: "الگوریتم رمزنگاری ارتباطات", isCorrect: false, order: 4 },
+          ],
+        },
+        {
+          type: QuestionType.TRUE_FALSE,
+          variant: 2,
+          prompt: "داشتن Request ID و لاگ ساختاریافته برای همبستگی رویدادها بین سرویس‌ها کمک می‌کند.",
+          explanation:
+            "وقتی یک شناسهٔ درخواست در همهٔ سرویس‌ها منتقل و در لاگ‌های ساختاریافته ثبت شود، می‌توان رویدادهای یک درخواست را کنار هم دید.",
+          order: 2,
+          options: [
+            { text: "درست", isCorrect: true, order: 1 },
+            { text: "نادرست", isCorrect: false, order: 2 },
+          ],
+        },
+      ],
+    },
+    {
+      slug: "distributed-transactions",
+      title: "تراکنش‌های توزیع‌شده و Saga",
+      order: 13,
+      xpReward: 10,
+      content: `# تراکنش‌های توزیع‌شده و Saga
+
+وقتی یک عملیات از چند سرویس یا چند دیتابیس عبور می‌کند، ACID محلی کافی نیست و باید دربارهٔ سازگاری توزیع‌شده تصمیم گرفت.
+
+## دو راه رایج
+
+- **Two-Phase Commit (2PC):** هماهنگ‌کننده اول از همه می‌پرسد «آماده‌ای؟» و بعد همه را commit یا rollback می‌کند. سازگاری قوی می‌دهد، ولی در برابر خرابی هماهنگ‌کننده شکننده است و قفل‌ها را طولانی نگه می‌دارد.
+- **Saga:** تراکنش را به چند تراکنش محلی کوچک می‌شکند و هر مرحله در صورت شکست، با یک **تراکنش جبرانی** اثر مراحل قبلی را برمی‌گرداند. سازگاری نهایی (Eventual Consistency) می‌دهد و برای سیستم‌های پرمعامله مناسب‌تر است.
+
+## الگوهای کمکی
+
+- **Outbox Pattern:** رویداد را در همان تراکنش دیتابیس ذخیره کن تا ارسال پیام و commit اتمیک شوند.
+- **Idempotency:** مصرف‌کننده باید بتواند پیام تکراری را بدون ساخت دادهٔ تکراری پردازش کند.`,
+      questions: [
+        {
+          type: QuestionType.SINGLE_CHOICE,
+          prompt:
+            "چرا در سیستم‌های توزیع‌شده با ترافیک بالا، الگوی Saga به 2PC ترجیح داده می‌شود؟",
+          explanation:
+            "Saga به‌جای قفل‌کردن طولانی منابع و وابستگی به هماهنگ‌کننده، از تراکنش‌های محلی کوتاه و جبران منطقی استفاده می‌کند و دسترس‌پذیری را بالا می‌برد.",
+          misconception:
+            "فکر می‌کنم برای هر تراکنش توزیع‌شده حتماً باید همهٔ منابع را تا پایان کار قفل کرد.",
+          takeaway:
+            "Saga با تراکنش‌های محلی و جبران خطا، قفل طولانی و تک‌نقطهٔ شکست 2PC را کنار می‌گذارد.",
+          order: 1,
+          options: [
+            {
+              text: "قفل طولانی و وابستگی به هماهنگ‌کننده را حذف می‌کند و با تراکنش‌های محلی و جبرانی پیش می‌رود",
+              isCorrect: true,
+              order: 1,
+            },
+            { text: "هیچ خطایی در میانهٔ کار رخ نمی‌دهد", isCorrect: false, order: 2 },
+            { text: "نیازی به Idempotency ندارد", isCorrect: false, order: 3 },
+            { text: "همهٔ سرویس‌ها را در یک دیتابیس ادغام می‌کند", isCorrect: false, order: 4 },
+          ],
+        },
+        {
+          type: QuestionType.TRUE_FALSE,
+          prompt:
+            "2PC همیشه برای سیستم‌هایی که باید حتی هنگام قطعی هماهنگ‌کننده در دسترس بمانند بهترین گزینه است.",
+          explanation:
+            "در 2PC اگر هماهنگ‌کننده پس از مرحلهٔ آماده‌سازی از کار بیفتد، شرکت‌کنندگان بلاتکلیف و قفل‌شده می‌مانند؛ به همین دلیل برای دسترس‌پذیری بالا گزینهٔ مناسبی نیست.",
+          order: 2,
+          options: [
+            { text: "درست", isCorrect: false, order: 1 },
+            { text: "نادرست", isCorrect: true, order: 2 },
+          ],
+        },
+        {
+          type: QuestionType.SINGLE_CHOICE,
+          variant: 2,
+          prompt: "تراکنش جبرانی (Compensating Transaction) در Saga چه کاری انجام می‌دهد؟",
+          explanation:
+            "وقتی مرحله‌ای شکست می‌خورد، Saga مراحل موفق قبلی را با عملیات جبرانی منطقی خنثی می‌کند؛ مثل آزادکردن ظرفیت رزروشده یا برگرداندن مبلغ.",
+          order: 1,
+          options: [
+            {
+              text: "اثر یک مرحلهٔ قبلی را با یک عملیات معکوس منطقی خنثی می‌کند",
+              isCorrect: true,
+              order: 1,
+            },
+            { text: "همهٔ رکوردهای دیتابیس را قفل می‌کند", isCorrect: false, order: 2 },
+            { text: "پیام‌های صف را برای همیشه حذف می‌کند", isCorrect: false, order: 3 },
+            { text: "تراکنش را به‌جای کاربر تکرار می‌کند", isCorrect: false, order: 4 },
+          ],
+        },
+        {
+          type: QuestionType.TRUE_FALSE,
+          variant: 2,
+          prompt:
+            "Outbox Pattern کمک می‌کند بین commit دیتابیس و انتشار پیام در صف، رویداد از دست نرود.",
+          explanation:
+            "در Outbox، رویداد در همان تراکنش دیتابیس کنار تغییر داده ذخیره می‌شود و انتشاردهنده بعداً آن را به صف می‌فرستد؛ پس یا هر دو ثبت می‌شوند یا هیچ‌کدام.",
+          order: 2,
+          options: [
+            { text: "درست", isCorrect: true, order: 1 },
+            { text: "نادرست", isCorrect: false, order: 2 },
+          ],
+        },
+      ],
+    },
+    {
+      slug: "security-auth",
+      title: "امنیت، احراز هویت و مجوزدهی",
+      order: 14,
+      xpReward: 10,
+      content: `# امنیت، احراز هویت و مجوزدهی
+
+**احراز هویت (Authentication)** می‌گوید «تو کیستی؟» و **مجوزدهی (Authorization)** می‌گوید «چه کاری اجازه داری؟». این دو را از هم جدا نگه دار.
+
+## ورود و توکن
+
+- **OAuth 2.0** استاندارد واگذاری دسترسی است و **OpenID Connect (OIDC)** یک لایهٔ هویتی روی آن می‌افزاید تا ورود کاربر و گرفتن ID Token استاندارد شود.
+- **JWT** امضاشده است، نه رمزگذاری‌شده؛ محتوای آن برای هر کسی که توکن را ببیند خواناست. پس هرگز دادهٔ حساس در Payload آن نگذار.
+- Session سمت سرور قابل ابطال فوری است؛ JWTهای کوتاه‌عمر به همراه امکان ابطال یا Refresh Token چرخشی تعادل خوبی بین مقیاس‌پذیری و کنترل می‌سازند.
+
+## اصول کاربردی
+
+- **اصل کمترین اختیار:** هر سرویس و کاربر فقط حداقل دسترسی لازم را بگیرد.
+- **TLS** برای همهٔ ارتباطات و **هش کردن رمز عبور** با الگوریتم کند مثل bcrypt یا Argon2.
+- کلیدها و رمزها را در متغیر محیطی یا Secret Manager نگه دار، نه در کد یا لاگ.`,
+      questions: [
+        {
+          type: QuestionType.SINGLE_CHOICE,
+          prompt: "OpenID Connect چه چیزی را به OAuth 2.0 اضافه می‌کند؟",
+          explanation:
+            "OIDC یک لایهٔ هویتی استاندارد روی OAuth 2.0 است که ID Token و ادعاهای هویت کاربر را برای ورود یکپارچه فراهم می‌کند.",
+          misconception:
+            "فکر می‌کنم OAuth 2.0 به‌تنهایی برای ورود کاربر و اثبات هویت او کافی است.",
+          takeaway:
+            "OAuth برای واگذاری دسترسی است؛ OIDC هویت کاربر را روی آن استاندارد می‌کند.",
+          order: 1,
+          options: [
+            {
+              text: "لایهٔ هویتی و استاندارد برای ورود کاربر و دریافت ID Token با ادعاهای هویت",
+              isCorrect: true,
+              order: 1,
+            },
+            { text: "رمزنگاری کامل همهٔ ترافیک بدون TLS", isCorrect: false, order: 2 },
+            { text: "حذف نیاز به مجوزدهی در سرویس‌ها", isCorrect: false, order: 3 },
+            { text: "ذخیره‌سازی رمز عبور کاربران به‌صورت متن ساده", isCorrect: false, order: 4 },
+          ],
+        },
+        {
+          type: QuestionType.TRUE_FALSE,
+          prompt: "Payload یک JWT به‌طور پیش‌فرض رمزگذاری می‌شود و بدون کلید نمی‌توان آن را خواند.",
+          explanation:
+            "JWT معمولاً فقط امضا می‌شود تا دستکاری تشخیص داده شود؛ Payload با Base64Url قابل خواندن است. برای محرمانگی باید رمزنگاری جداگانه (مثل JWE) یا TLS استفاده کرد.",
+          misconception:
+            "فکر می‌کنم چون JWT امضا دارد، محتوایش هم مخفی و رمزگذاری‌شده است.",
+          takeaway:
+            "JWT امضاشده خواناست؛ دادهٔ حساس را در Payload نگذار.",
+          order: 2,
+          options: [
+            { text: "درست", isCorrect: false, order: 1 },
+            { text: "نادرست", isCorrect: true, order: 2 },
+          ],
+        },
+        {
+          type: QuestionType.SINGLE_CHOICE,
+          variant: 2,
+          prompt: "اگر بخواهی دسترسی یک کاربر را همان لحظه باطل کنی، کدام طراحی مطمئن‌تر است؟",
+          explanation:
+            "JWT بدون بررسی سمت سرور تا زمان انقضا معتبر می‌ماند؛ نشست سمت سرور یا توکن کوتاه‌عمر با امکان ابطال و Refresh Token چرخشی کنترل بیشتری می‌دهد.",
+          order: 1,
+          options: [
+            {
+              text: "نشست سمت سرور یا توکن کوتاه‌عمر همراه با سازوکار ابطال و Refresh چرخشی",
+              isCorrect: true,
+              order: 1,
+            },
+            { text: "JWT با عمر یک‌ساله بدون امکان ابطال", isCorrect: false, order: 2 },
+            { text: "ذخیرهٔ نقش کاربر در کوکی بدون امضا", isCorrect: false, order: 3 },
+            { text: "گذاشتن رمز عبور در Query String", isCorrect: false, order: 4 },
+          ],
+        },
+        {
+          type: QuestionType.TRUE_FALSE,
+          variant: 2,
+          prompt:
+            "اصل کمترین اختیار یعنی هر سرویس فقط همان دسترسی‌هایی را داشته باشد که برای کارش لازم است.",
+          explanation:
+            "با محدودکردن دسترسی‌ها به حداقل لازم، اثر یک سرویس یا توکن لو رفته به همان دامنهٔ محدود باقی می‌ماند.",
+          order: 2,
+          options: [
+            { text: "درست", isCorrect: true, order: 1 },
+            { text: "نادرست", isCorrect: false, order: 2 },
+          ],
+        },
+      ],
+    },
+    {
+      slug: "realtime-systems",
+      title: "سیستم‌های بلادرنگ و WebSocket",
+      order: 15,
+      xpReward: 10,
+      content: `# سیستم‌های بلادرنگ و WebSocket
+
+وقتی کاربر باید بدون تازه‌سازی دستی تغییرات را ببیند، باید روش انتقال مناسب را انتخاب کرد.
+
+- **Polling:** کلاینت مرتب درخواست می‌زند؛ ساده است ولی تأخیر و درخواست‌های بی‌فایده دارد.
+- **Long Polling:** سرور درخواست را تا رسیدن داده یا پایان مهلت باز نگه می‌دارد؛ سازگاری خوبی با پروکسی‌ها دارد.
+- **Server-Sent Events (SSE):** جریان یک‌طرفهٔ سرور به کلاینت روی HTTP برای اعلان و فید؛ ساده‌تر از WebSocket است.
+- **WebSocket:** اتصال دوطرفه و کم‌سربار برای چت، بازی و همکاری هم‌زمان.
+
+## مقیاس‌پذیری و فشار
+
+- اتصال‌های باز باید بین نودها هماهنگ شوند؛ معمولاً با **Pub/Sub** (مثل Redis Pub/Sub یا Kafka) و Load Balancer مناسب.
+- در مقابل **Backpressure** تسلیم نشو: مصرف‌کنندهٔ کند نباید حافظهٔ سرور را پر کند؛ بافر محدود، سیاست حذف/قطع و پردازش ناهمگام لازم است.`,
+      questions: [
+        {
+          type: QuestionType.SINGLE_CHOICE,
+          prompt:
+            "برای ارسال یک‌طرفهٔ اعلان‌ها از سرور به مرورگر روی HTTP، کدام گزینه سبک‌ترین انتخاب است؟",
+          explanation:
+            "SSE یک جریان یک‌طرفهٔ سرور به کلاینت روی HTTP معمولی می‌سازد و برای اعلان و فید مناسب است؛ WebSocket برای ارتباط دوطرفه طراحی شده است.",
+          misconception:
+            "فکر می‌کنم برای هر به‌روزرسانی لحظه‌ای حتماً باید از WebSocket دوطرفه استفاده کرد.",
+          takeaway:
+            "برای جریان یک‌طرفهٔ سرور به کلاینت، SSE ساده‌تر و سبک‌تر است.",
+          order: 1,
+          options: [
+            { text: "Server-Sent Events (SSE)", isCorrect: true, order: 1 },
+            { text: "WebSocket دوطرفه", isCorrect: false, order: 2 },
+            { text: "درخواست‌های سنگین Polling", isCorrect: false, order: 3 },
+            { text: "FTP", isCorrect: false, order: 4 },
+          ],
+        },
+        {
+          type: QuestionType.TRUE_FALSE,
+          prompt:
+            "برای مقیاس‌دادن WebSocketها فقط کافی است چند نمونهٔ سرور پشت Load Balancer قرار گیرند و به Pub/Sub نیازی نیست.",
+          explanation:
+            "اگر کاربر A به نود ۱ وصل باشد و پیام کاربر B در نود ۲ پردازش شود، برای رساندن پیام به اتصال کاربر A نیاز به Pub/Sub یا لایهٔ هماهنگ‌سازی بین نودها داریم.",
+          order: 2,
+          options: [
+            { text: "درست", isCorrect: false, order: 1 },
+            { text: "نادرست", isCorrect: true, order: 2 },
+          ],
+        },
+        {
+          type: QuestionType.SINGLE_CHOICE,
+          variant: 2,
+          prompt: "Backpressure در سیستم‌های بلادرنگ چه مشکلی را حل می‌کند؟",
+          explanation:
+            "وقتی فرستنده سریع‌تر از مصرف‌کننده پیام می‌سازد، بدون Backpressure بافرها پر و حافظه سرور اشباع می‌شوند؛ بافر محدود و سیاست حذف/قطع یا کندکردن فرستنده لازم است.",
+          order: 1,
+          options: [
+            {
+              text: "جلوگیری از انباشت داده و مصرف بیش از حد حافظه وقتی مصرف‌کننده از فرستنده کندتر است",
+              isCorrect: true,
+              order: 1,
+            },
+            { text: "افزایش خودکار تعداد کاربران هم‌زمان", isCorrect: false, order: 2 },
+            { text: "حذف نیاز به احراز هویت اتصال", isCorrect: false, order: 3 },
+            { text: "تبدیل WebSocket به HTTP معمولی", isCorrect: false, order: 4 },
+          ],
+        },
+        {
+          type: QuestionType.TRUE_FALSE,
+          variant: 2,
+          prompt: "Long Polling درخواست را تا رسیدن داده یا پایان مهلت باز نگه می‌دارد.",
+          explanation:
+            "در Long Polling کلاینت درخواستی می‌فرستد و سرور آن را تا زمانی که داده‌ای آماده شود یا مهلت تمام شود باز نگه می‌دارد؛ سپس پاسخ می‌دهد و کلاینت دوباره درخواست می‌کند.",
+          order: 2,
+          options: [
+            { text: "درست", isCorrect: true, order: 1 },
+            { text: "نادرست", isCorrect: false, order: 2 },
+          ],
+        },
+      ],
+    },
+    {
+      slug: "search-personalization",
+      title: "جست‌وجو، ایندکس معکوس و پیشنهاد",
+      order: 16,
+      xpReward: 10,
+      content: `# جست‌وجو، ایندکس معکوس و پیشنهاد
+
+جست‌وجوی سریع روی متن به جای اسکن همهٔ رکوردها، از **ایندکس معکوس** استفاده می‌کند: نگاشت از هر واژه به فهرست مدارک یا مکان‌هایی که آن واژه در آن‌ها آمده است.
+
+## ساخت ایندکس و رتبه‌بندی
+
+- متن را **نرمال‌سازی** کن (حروف کوچک/بزرگ، یکسان‌سازی ی و ک عربی/فارسی، حذف نویسه‌های اضافه) و سپس با **Tokenization** به واژه بشکن.
+- برای رتبه‌بندی، الگوریتم‌هایی مثل **BM25** یا TF-IDF اهمیت واژه و کمیابی آن را در نظر می‌گیرند.
+- فیلترها (Facet) مثل دسته‌بندی و سطح، و کش‌کردن کوئری‌های پرتکرار تجربه را سریع‌تر می‌کنند.
+
+## پیشنهاددهی
+
+- **Collaborative Filtering** از رفتار کاربران مشابه استفاده می‌کند؛ **Content-based** از ویژگی‌های محتوا.
+- در **Cold Start** که کاربر یا آیتم تازه است و تاریخچه نداریم، سراغ محبوبیت، ویژگی‌های محتوا و پیشنهادهای عمومی برو.
+- جست‌وجو با \`%LIKE%\` روی دیتابیس برای میلیون‌ها سند مقیاس نمی‌گیرد؛ موتور جست‌وجوی اختصاصی مثل Elasticsearch/OpenSearch یا ایندکس FTS لازم است.`,
+      questions: [
+        {
+          type: QuestionType.SINGLE_CHOICE,
+          prompt: "ایندکس معکوس چه چیزی را نگه می‌دارد؟",
+          explanation:
+            "ایندکس معکوس از هر واژه به فهرست مدارک یا مکان‌هایی که آن واژه در آن‌ها آمده نگاشت می‌سازد تا جست‌وجو بدون اسکن کل متن سریع باشد.",
+          misconception:
+            "فکر می‌کنم موتور جست‌وجو برای هر کوئری کل متن همهٔ مدارک را می‌خواند.",
+          takeaway:
+            "ایندکس معکوس نگاشت «واژه ← مدارک» است و پایهٔ جست‌وجوی سریع متنی است.",
+          order: 1,
+          options: [
+            {
+              text: "نگاشت هر واژه به فهرست مدارک یا مکان‌هایی که آن واژه را دارند",
+              isCorrect: true,
+              order: 1,
+            },
+            { text: "نگاشت هر کاربر به رمز عبورش", isCorrect: false, order: 2 },
+            { text: "فهرست سرورهای فعال برای Load Balancing", isCorrect: false, order: 3 },
+            { text: "جدول کش مرورگر برای فایل‌های CSS", isCorrect: false, order: 4 },
+          ],
+        },
+        {
+          type: QuestionType.TRUE_FALSE,
+          prompt:
+            "استفاده از LIKE با الگوی «%واژه%» روی جدول بزرگ معمولاً بهترین راه مقیاس‌پذیر برای جست‌وجوی متنی است.",
+          explanation:
+            "الگوی %واژه% معمولاً باعث اسکن کامل جدول یا ایندکس می‌شود و در حجم بالا کند است؛ موتور جست‌وجوی اختصاصی یا ایندکس متن کامل (FTS) مناسب‌تر است.",
+          order: 2,
+          options: [
+            { text: "درست", isCorrect: false, order: 1 },
+            { text: "نادرست", isCorrect: true, order: 2 },
+          ],
+        },
+        {
+          type: QuestionType.SINGLE_CHOICE,
+          variant: 2,
+          prompt:
+            "در Cold Start برای کاربر تازه که تاریخچهٔ رفتاری ندارد، کدام رویکرد مناسب‌تر است؟",
+          explanation:
+            "وقتی تاریخچه نیست، Collaborative Filtering ضعیف عمل می‌کند؛ استفاده از محبوبیت، ویژگی‌های محتوا و پیشنهادهای عمومی نقطهٔ شروع بهتری است.",
+          order: 1,
+          options: [
+            {
+              text: "استفاده از محبوبیت، ویژگی‌های محتوا و پیشنهادهای عمومی",
+              isCorrect: true,
+              order: 1,
+            },
+            { text: "حدس‌زدن از روی ایمیل کاربر", isCorrect: false, order: 2 },
+            { text: "نمایش ندادن هیچ پیشنهادی به کاربر", isCorrect: false, order: 3 },
+            { text: "کپی‌کردن پروفایل یک کاربر دیگر", isCorrect: false, order: 4 },
+          ],
+        },
+        {
+          type: QuestionType.TRUE_FALSE,
+          variant: 2,
+          prompt:
+            "نرمال‌سازی متن جست‌وجو (مثل یکسان‌سازی ی و ک عربی/فارسی و حذف فاصله‌های اضافه) به بهبود بازیابی کمک می‌کند.",
+          explanation:
+            "نرمال‌سازی فاصلهٔ نوشتاری را کم می‌کند و باعث می‌شود شکل‌های مختلف یک واژه به یک توکن یکسان در ایندکس و کوئری تبدیل شوند.",
+          order: 2,
+          options: [
+            { text: "درست", isCorrect: true, order: 1 },
+            { text: "نادرست", isCorrect: false, order: 2 },
+          ],
+        },
+      ],
+    },
   ] satisfies SeedLesson[],
+};
+
+/** The seeded course plus Phase-1 fill-in-the-blank and short-answer items. */
+export const course: {
+  slug: string;
+  title: string;
+  description: string;
+  status: string;
+  lessons: SeedLesson[];
+} = {
+  ...baseCourse,
+  lessons: baseCourse.lessons.map((lesson) => ({
+    ...lesson,
+    questions: [
+      ...lesson.questions,
+      ...(QUESTION_TYPE_ADDITIONS[lesson.slug] ?? []),
+    ],
+  })),
 };
 
 /**

@@ -34,3 +34,29 @@ export const settingsSchema = z
   });
 
 export type SettingsInput = z.infer<typeof settingsSchema>;
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z
+      .string()
+      .min(1, "رمز فعلی را وارد کن.")
+      .max(72, "رمز عبور نباید بیش از ۷۲ کاراکتر باشد."),
+    newPassword: z
+      .string()
+      .min(8, "رمز عبور جدید باید حداقل ۸ کاراکتر باشد.")
+      .max(72, "رمز عبور جدید نباید بیش از ۷۲ کاراکتر باشد."),
+    confirmPassword: z
+      .string()
+      .min(1, "تکرار رمز جدید را وارد کن.")
+      .max(72, "تکرار رمز عبور نباید بیش از ۷۲ کاراکتر باشد."),
+  })
+  .refine((value) => value.newPassword === value.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "تکرار رمز جدید با رمز یکسان نیست.",
+  })
+  .refine((value) => value.newPassword !== value.currentPassword, {
+    path: ["newPassword"],
+    message: "رمز جدید نباید با رمز فعلی یکی باشد.",
+  });
+
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

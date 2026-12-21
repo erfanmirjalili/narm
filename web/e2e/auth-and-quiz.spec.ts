@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { answerAllQuestions } from "./answer-questions";
 
 const DEMO_PASSWORD = "narm-dev-1405";
 
@@ -43,13 +44,7 @@ test("register, complete a lesson, keep XP and sign out", async ({ page }) => {
   await page.getByRole("link", { name: /مقیاس‌پذیری/ }).first().click();
   await expect(page.getByRole("heading", { name: "مقیاس‌پذیری (Scalability)" })).toBeVisible();
 
-  // Answer every question with its first option.
-  const questionBlocks = page.locator("fieldset");
-  const questionCount = await questionBlocks.count();
-  expect(questionCount).toBeGreaterThan(0);
-  for (let index = 0; index < questionCount; index += 1) {
-    await questionBlocks.nth(index).locator('input[type="radio"]').first().check();
-  }
+  await answerAllQuestions(page);
 
   await page.getByRole("button", { name: "ارسال پاسخ‌ها" }).click();
 

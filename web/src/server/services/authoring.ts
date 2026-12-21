@@ -279,6 +279,7 @@ export async function addQuestion(
         prompt: question.prompt,
         explanation: question.explanation,
         acceptedAnswers: question.acceptedAnswers,
+        keyConcepts: question.keyConcepts,
         variant: 1,
         order: (last._max.order ?? 0) + 1,
         options: { create: question.options },
@@ -483,6 +484,7 @@ export async function getTeacherCourse(slug: string, actor: AuthoringActor) {
               order: true,
               variant: true,
               acceptedAnswers: true,
+              keyConcepts: true,
               options: {
                 orderBy: { order: "asc" },
                 select: { id: true, text: true, isCorrect: true },

@@ -31,10 +31,10 @@ export function ProgressBar({
   return (
     <div
       className={`w-full overflow-hidden rounded-full ${
-        tone === "inverse"
-          ? "bg-inverse-surface-strong"
-          : "bg-surface-3 shadow-[inset_0_1px_2px_rgb(2_6_23/0.18)]"
-      } ${trackSizes[size]} ${className}`}
+ tone === "inverse"
+ ? "bg-inverse-surface-strong"
+ : "bg-surface-3 shadow-[inset_0_1px_2px_rgb(2_6_23/0.18)]"
+ } ${trackSizes[size]} ${className}`}
       role="progressbar"
       aria-label={label}
       aria-valuenow={percent}

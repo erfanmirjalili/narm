@@ -34,7 +34,7 @@ export default async function TeacherCoursesPage() {
         actions={
           <Link
             href="/teacher/courses/new"
-            className="inline-flex items-center gap-1.5 rounded-2xl bg-brand px-5 py-2.5 text-sm font-black text-on-brand shadow-[0_16px_34px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:-translate-y-0.5 hover:bg-brand-strong"
+            className="inline-flex items-center gap-1.5 rounded-2xl bg-brand px-5 py-2.5 text-sm font-bold text-on-brand shadow-[0_16px_34px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:-translate-y-0.5 hover:bg-brand-strong"
           >
             <span aria-hidden="true">+</span>
             دورهٔ جدید
@@ -51,7 +51,7 @@ export default async function TeacherCoursesPage() {
           <span className="relative mx-auto grid size-14 place-items-center rounded-2xl bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand/25">
             <BookIcon className="size-6" />
           </span>
-          <p className="relative mt-4 text-sm font-black text-ink">
+          <p className="relative mt-4 text-sm font-bold text-ink">
             هنوز دوره‌ای نساخته‌ای.
           </p>
           <p className="relative mx-auto mt-2 max-w-md text-sm leading-7 text-muted">
@@ -59,7 +59,7 @@ export default async function TeacherCoursesPage() {
           </p>
           <Link
             href="/teacher/courses/new"
-            className="relative mt-5 inline-flex items-center gap-2 rounded-2xl bg-brand px-5 py-2.5 text-sm font-black text-on-brand shadow-sm transition hover:bg-brand-strong"
+            className="relative mt-5 inline-flex items-center gap-2 rounded-2xl bg-brand px-5 py-2.5 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
           >
             <SparklesIcon className="size-4" />
             دورهٔ جدید
@@ -89,7 +89,7 @@ export default async function TeacherCoursesPage() {
                 <div className="relative flex items-start justify-between gap-3">
                   <Link
                     href={`/teacher/courses/${course.slug}/edit`}
-                    className="min-w-0 text-lg font-black leading-8 text-ink transition group-hover:text-brand-ink"
+                    className="min-w-0 text-lg font-bold leading-8 text-ink transition group-hover:text-brand-ink"
                   >
                     {course.title}
                   </Link>

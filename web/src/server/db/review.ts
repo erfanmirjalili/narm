@@ -6,12 +6,13 @@ import {
   REVIEW_MIN_QUESTIONS,
   REVIEW_WINDOW_DAYS,
   reviewWindowStart,
-  selectReviewQuestionIds,
+  selectSpacedReviewQuestionIds,
+  type ReviewHistoryAnswer,
 } from "@/domain/review";
 
 export type ReviewQuestionView = {
   id: string;
-  type: "SINGLE_CHOICE" | "TRUE_FALSE" | "SHORT_TEXT";
+  type: "SINGLE_CHOICE" | "TRUE_FALSE" | "FILL_BLANK" | "SHORT_TEXT";
   prompt: string;
   options: { id: string; text: string }[];
 };
@@ -20,23 +21,29 @@ export type ReviewSelection = {
   questions: ReviewQuestionView[];
   /** Distinct eligible questions in the window (before the 5-question cap). */
   eligibleCount: number;
+  /** Eligible questions whose spaced-review due moment has arrived. */
+  dueCount: number;
   windowDays: number;
   minQuestions: number;
   maxQuestions: number;
 };
 
 export type ReviewCandidateIds = {
-  /** Up to five questions to serve, newest first. */
+  /** Up to five questions to serve, spaced-review priority first. */
   questionIds: string[];
-  /** All distinct eligible questions in the window. */
+  /** All distinct eligible questions in the window, newest first. */
   eligibleIds: string[];
   eligibleCount: number;
+  /** Eligible questions whose spaced-review due moment has arrived. */
+  dueCount: number;
 };
 
 /**
  * Distinct questions the learner got wrong in the last 14 days, newest first.
  * A question can appear again after being reviewed correctly: practice stays
- * available, while the XP economy pays at most once per question.
+ * available, while the XP economy pays at most once per question. The served
+ * order follows the spaced-review schedule, but every eligible question stays
+ * valid for practice.
  */
 export async function getReviewCandidateIds(
   userId: string,
@@ -55,18 +62,56 @@ export async function getReviewCandidateIds(
     },
     orderBy: [{ attempt: { createdAt: "desc" } }, { question: { order: "asc" } }],
     take: 500,
-    select: { questionId: true },
+    select: {
+      questionId: true,
+      attempt: { select: { createdAt: true } },
+    },
   });
 
-  const eligibleIds = selectReviewQuestionIds(
-    wrongAnswers.map((answer) => answer.questionId),
-    Number.MAX_SAFE_INTEGER,
+  const lastWrongAtByQuestion = new Map<string, Date>();
+  for (const answer of wrongAnswers) {
+    if (!lastWrongAtByQuestion.has(answer.questionId)) {
+      lastWrongAtByQuestion.set(answer.questionId, answer.attempt.createdAt);
+    }
+  }
+  const eligibleIds = [...lastWrongAtByQuestion.keys()];
+
+  const historyByQuestion = new Map<string, ReviewHistoryAnswer[]>();
+  if (eligibleIds.length > 0) {
+    const reviewAnswers = await client.reviewAnswer.findMany({
+      where: {
+        questionId: { in: eligibleIds },
+        session: { userId },
+      },
+      orderBy: { session: { createdAt: "asc" } },
+      select: {
+        questionId: true,
+        isCorrect: true,
+        session: { select: { createdAt: true } },
+      },
+    });
+    for (const answer of reviewAnswers) {
+      const history = historyByQuestion.get(answer.questionId) ?? [];
+      history.push({ at: answer.session.createdAt, isCorrect: answer.isCorrect });
+      historyByQuestion.set(answer.questionId, history);
+    }
+  }
+
+  const prioritized = selectSpacedReviewQuestionIds(
+    eligibleIds.map((questionId) => ({
+      questionId,
+      lastWrongAt: lastWrongAtByQuestion.get(questionId)!,
+      reviewAnswers: historyByQuestion.get(questionId) ?? [],
+    })),
+    now,
+    REVIEW_MAX_QUESTIONS,
   );
 
   return {
-    questionIds: eligibleIds.slice(0, REVIEW_MAX_QUESTIONS),
+    questionIds: prioritized.questionIds,
     eligibleIds,
     eligibleCount: eligibleIds.length,
+    dueCount: prioritized.dueCount,
   };
 }
 
@@ -99,6 +144,7 @@ export async function getReviewSelection(
       .map((questionId) => byId.get(questionId))
       .filter((question): question is ReviewQuestionView => Boolean(question)),
     eligibleCount: candidates.eligibleCount,
+    dueCount: candidates.dueCount,
     windowDays: REVIEW_WINDOW_DAYS,
     minQuestions: REVIEW_MIN_QUESTIONS,
     maxQuestions: REVIEW_MAX_QUESTIONS,
@@ -107,6 +153,7 @@ export async function getReviewSelection(
 
 export type ReviewSummary = {
   eligibleCount: number;
+  dueCount: number;
   windowDays: number;
   minQuestions: number;
 };
@@ -119,6 +166,7 @@ export async function getReviewSummary(
   const candidates = await getReviewCandidateIds(userId, now);
   return {
     eligibleCount: candidates.eligibleCount,
+    dueCount: candidates.dueCount,
     windowDays: REVIEW_WINDOW_DAYS,
     minQuestions: REVIEW_MIN_QUESTIONS,
   };

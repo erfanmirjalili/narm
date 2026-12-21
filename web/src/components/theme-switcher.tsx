@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   DEFAULT_THEME_PREFERENCE,
+  isLightTheme,
   isThemePreference,
   resolveTheme,
   THEME_OPTIONS,
@@ -64,12 +65,13 @@ function getServerSnapshot(): string {
 
 function paintTheme(theme: ResolvedTheme) {
   const root = document.documentElement;
+  const light = isLightTheme(theme);
   root.setAttribute("data-theme", theme);
   // `dark` is kept on <html> for backwards compatibility with older tests and
   // any consumer that keys styling off it; the palette itself follows
   // `data-theme`.
-  root.classList.toggle("dark", theme !== "light");
-  root.style.colorScheme = theme === "light" ? "light" : "dark";
+  root.classList.toggle("dark", !light);
+  root.style.colorScheme = light ? "light" : "dark";
 }
 
 export function ThemeSwitcher({ className = "" }: { className?: string }) {
@@ -134,10 +136,10 @@ export function ThemeSwitcher({ className = "" }: { className?: string }) {
         aria-expanded={open}
         title="انتخاب تم"
         className={`flex size-9 items-center justify-center rounded-full border bg-surface transition ${
-          open
-            ? "border-brand/50 text-brand-ink ring-2 ring-brand/20"
-            : "border-line text-ink-soft hover:border-line-strong hover:bg-surface-2 hover:text-ink"
-        }`}
+ open
+ ? "border-brand/50 text-brand-ink ring-2 ring-brand/20"
+ : "border-line text-ink-soft hover:border-line-strong hover:bg-surface-2 hover:text-ink"
+ }`}
       >
         <PaletteIcon className="size-4" />
       </button>
@@ -146,9 +148,9 @@ export function ThemeSwitcher({ className = "" }: { className?: string }) {
         <div
           role="group"
           aria-label="انتخاب تم"
-          className="absolute end-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-3xl border border-line bg-surface p-2 shadow-pop"
+          className="absolute end-0 top-full z-40 mt-2 max-h-[min(70vh,26rem)] w-64 overflow-y-auto overscroll-contain rounded-3xl border border-line bg-surface p-2 shadow-pop"
         >
-          <p className="px-3 pb-1.5 pt-2 text-[11px] font-bold tracking-widest text-muted">
+          <p className="px-3 pb-1.5 pt-2 text-[11px] font-bold text-muted">
             ظاهر نارم
           </p>
           {THEME_OPTIONS.map((option) => {
@@ -161,16 +163,16 @@ export function ThemeSwitcher({ className = "" }: { className?: string }) {
                 onClick={() => choose(option.value)}
                 aria-pressed={selected}
                 className={`flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 py-2 text-sm transition ${
-                  selected
-                    ? "bg-brand-soft font-bold text-brand-ink"
-                    : "text-ink-soft hover:bg-surface-2 hover:text-ink"
-                }`}
+ selected
+ ? "bg-brand-soft font-bold text-brand-ink"
+ : "text-ink-soft hover:bg-surface-2 hover:text-ink"
+ }`}
               >
                 <span
                   aria-hidden="true"
                   className={`size-6 shrink-0 rounded-full border shadow-sm ring-2 ${
-                    selected ? "border-surface ring-brand/50" : "border-line-strong ring-transparent"
-                  }`}
+ selected ? "border-surface ring-brand/50" : "border-line-strong ring-transparent"
+ }`}
                   style={{ backgroundImage: option.swatch }}
                 />
                 <span className="flex-1 text-start">{option.label}</span>

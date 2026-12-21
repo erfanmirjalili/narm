@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { avatarFor, type AvatarKey } from "@/domain/settings/options";
 import type { SettingsInput } from "@/domain/validation/settings";
+import { hashPassword, verifyPassword } from "@/server/auth/password";
 
 /**
  * Profile and preference persistence for S4-C.
@@ -83,4 +84,55 @@ export async function saveUserSettings(
       update: preferences,
     }),
   ]);
+}
+
+export class PasswordChangeError extends Error {
+  constructor(
+    readonly code: "not_found" | "invalid",
+    message: string,
+  ) {
+    super(message);
+    this.name = "PasswordChangeError";
+  }
+}
+
+/**
+ * Changes a credentials account's password after verifying the current one.
+ * The session stays valid until it expires; hashing uses the shared bcrypt
+ * helper so password policy stays in one place.
+ */
+export async function changeUserPassword(input: {
+  userId: string;
+  currentPassword: string;
+  newPassword: string;
+}): Promise<void> {
+  const user = await prisma.user.findUnique({
+    where: { id: input.userId },
+    select: { passwordHash: true },
+  });
+
+  if (!user?.passwordHash) {
+    throw new PasswordChangeError(
+      "not_found",
+      "این حساب رمز عبور قابل تغییر ندارد.",
+    );
+  }
+
+  const currentValid = await verifyPassword(input.currentPassword, user.passwordHash);
+  if (!currentValid) {
+    throw new PasswordChangeError("invalid", "رمز فعلی درست نیست.");
+  }
+
+  if (await verifyPassword(input.newPassword, user.passwordHash)) {
+    throw new PasswordChangeError(
+      "invalid",
+      "رمز جدید نباید با رمز فعلی یکی باشد.",
+    );
+  }
+
+  const passwordHash = await hashPassword(input.newPassword);
+  await prisma.user.update({
+    where: { id: input.userId },
+    data: { passwordHash },
+  });
 }

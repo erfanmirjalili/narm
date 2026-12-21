@@ -49,10 +49,10 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
         aria-haspopup="true"
         aria-expanded={open}
         className={`flex items-center gap-2 rounded-full border bg-surface p-1 pe-2 text-sm transition ${
-          open
-            ? "border-brand/50 ring-2 ring-brand/20"
-            : "border-line hover:border-line-strong hover:bg-surface-2"
-        }`}
+ open
+ ? "border-brand/50 ring-2 ring-brand/20"
+ : "border-line hover:border-line-strong hover:bg-surface-2"
+ }`}
       >
         <span
           className="grid size-8 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-brand via-brand-strong to-brand-ink ring-2 ring-surface-2"
@@ -91,7 +91,7 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
                 <AvatarArt avatar={avatar.key} className="size-11" />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-sm font-black text-ink">{displayName}</p>
+                <p className="truncate text-sm font-bold text-ink">{displayName}</p>
                 <p className="truncate text-[11px] text-muted" dir="ltr">
                   {user.email}
                 </p>

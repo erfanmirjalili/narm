@@ -111,6 +111,7 @@ async function stageQuestionFromLegend(
     (question) =>
       question.id !== originalId &&
       question.type !== "SHORT_TEXT" &&
+      question.type !== "FILL_BLANK" &&
       question.options.length >= 2 &&
       legend.includes(question.prompt),
   );
@@ -487,13 +488,25 @@ test("quiz conceptual feedback shows takeaways, misconceptions and a direct case
   await page
     .locator(`input[type="radio"][value="${wrongOption(second).id}"]`)
     .check();
+  // The variant also contains fill-in-the-blank and short-answer questions;
+  // the server only commits an attempt when every question is answered.
+  const blocks = page.locator("fieldset");
+  const blockCount = await blocks.count();
+  for (let index = 2; index < blockCount; index += 1) {
+    const block = blocks.nth(index);
+    if ((await block.locator("textarea").count()) > 0) {
+      await block.locator("textarea").first().fill("پاسخ آزمایشی");
+    } else {
+      await block.locator('input[type="text"]').first().fill("پاسخ آزمایشی");
+    }
+  }
   await page.getByRole("button", { name: "ارسال پاسخ‌ها" }).click();
 
   await expect(page.getByText(/نمرهٔ تو:/)).toBeVisible();
   await expect(page.getByText(/XP گرفتی/)).toBeVisible();
 
   const feedback = page.getByTestId("concept-feedback");
-  await expect(feedback).toHaveCount(2);
+  await expect(feedback).toHaveCount(4);
   const firstFeedback = feedback.nth(0);
   const secondFeedback = feedback.nth(1);
   for (const block of [firstFeedback, secondFeedback]) {
@@ -505,6 +518,16 @@ test("quiz conceptual feedback shows takeaways, misconceptions and a direct case
   await expect(firstFeedback).toContainText(first.misconception!);
   await expect(secondFeedback).toContainText(second.takeaway!);
   await expect(secondFeedback).toContainText(second.misconception!);
+
+  // Fill-in-the-blank and short-answer mistakes explain the concept but never
+  // offer a closed case file; only objective choice questions are eligible.
+  for (const index of [2, 3] as const) {
+    const textFeedback = feedback.nth(index);
+    await expect(textFeedback).toContainText("برداشت کلیدی");
+    await expect(
+      textFeedback.getByRole("link", { name: /ساختن پرونده برای این اشتباه/ }),
+    ).toHaveCount(0);
+  }
 
   const perQuestionLink = secondFeedback.getByRole("link", {
     name: /ساختن پرونده برای این اشتباه/,
@@ -547,8 +570,13 @@ test("dashboard «امروز برای تو» aggregates one case card with ready
     select: { id: true },
   });
   const lesson = await loadLesson();
-  const questions = lesson.questions.slice(0, 3);
-  if (questions.length < 3) throw new Error("need three seeded questions");
+  const questions = lesson.questions
+    .filter(
+      (question) =>
+        question.type === "SINGLE_CHOICE" || question.type === "TRUE_FALSE",
+    )
+    .slice(0, 3);
+  if (questions.length < 3) throw new Error("need three seeded choice questions");
 
   const card = page.getByTestId("today-case-card");
   const expectPriority = async (priority: string) => {

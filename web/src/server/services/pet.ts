@@ -194,7 +194,7 @@ export async function getPetView(
   };
 }
 
-/** Everything the cosmetic corner panel needs; one small indexed query. */
+/** Companion presence used by the sidebar pet avatar; one small indexed query. */
 export type PetPresence = {
   species: PetSpecies;
   streak: number;
@@ -204,8 +204,8 @@ export type PetPresence = {
 };
 
 /**
- * Corner-pet presence for a signed-in learner. A missing `Pet` row means the
- * learner has not chosen a pet yet, so the panel does not render.
+ * Companion presence for a signed-in learner. A missing `Pet` row means the
+ * learner has not chosen a pet yet, so the sidebar keeps the default paw icon.
  */
 export async function getPetPresence(
   user: {

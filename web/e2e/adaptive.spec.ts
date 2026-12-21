@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { answerAllQuestions } from "./answer-questions";
 
 /**
  * S3-C: the adaptive path on the dashboard.
@@ -44,19 +45,14 @@ test.describe("adaptive path", () => {
       page.getByRole("heading", { name: "مقیاس‌پذیری (Scalability)" }),
     ).toBeVisible();
 
-    const questionBlocks = page.locator("fieldset");
-    const questionCount = await questionBlocks.count();
-    expect(questionCount).toBeGreaterThan(0);
-    for (let index = 0; index < questionCount; index += 1) {
-      await questionBlocks.nth(index).locator('input[type="radio"]').first().check();
-    }
+    await answerAllQuestions(page);
     await page.getByRole("button", { name: "ارسال پاسخ‌ها" }).click();
     await expect(page.getByText(/نمرهٔ تو:/)).toBeVisible();
 
     // 3. The chart now has real data and the top suggestion becomes the
     //    unfinished daily quest (or the lesson the learner just started when
-    //    no quest is pending). Two answers are still below the weak-topic
-    //    threshold, so that card keeps its empty state.
+    //    no quest is pending). The two choice questions are right and the two
+    //    text questions are wrong, so accuracy is exactly half — not weak.
     await page.goto("/dashboard");
     await expect(nextStep).toHaveAttribute("data-kind", /^(quest|continue)$/);
 

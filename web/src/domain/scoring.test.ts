@@ -146,3 +146,131 @@ describe("scoreAttempt", () => {
     expect(result.score).toBe(1);
   });
 });
+
+const fillQuestion: ScoringQuestion = {
+  id: "q6",
+  type: "FILL_BLANK",
+  options: [],
+  acceptedAnswers: ["Write Through", "نوشتن هم‌زمان"],
+};
+
+const conceptQuestion: ScoringQuestion = {
+  id: "q7",
+  type: "SHORT_TEXT",
+  options: [],
+  acceptedAnswers: [],
+  keyConcepts: [
+    "Stateless|بدون وضعیت|بی‌حالت",
+    "نشست|session|حافظه محلی",
+  ],
+};
+
+describe("fill-in-the-blank scoring", () => {
+  it("matches accepted answers with normalisation", () => {
+    const correct = scoreAttempt(
+      [fillQuestion],
+      [{ questionId: "q6", textAnswer: "  write-through! " }],
+    );
+    expect(correct.score).toBe(1);
+    expect(correct.perAnswer[0].isCorrect).toBe(true);
+    expect(correct.perAnswer[0].correctText).toBe("Write Through");
+
+    const persian = scoreAttempt(
+      [fillQuestion],
+      [{ questionId: "q6", textAnswer: "نوشتن هم زمان" }],
+    );
+    expect(persian.score).toBe(1);
+  });
+
+  it("rejects a wrong or empty blank answer", () => {
+    expect(
+      scoreAttempt([fillQuestion], [{ questionId: "q6", textAnswer: "Cache Aside" }])
+        .score,
+    ).toBe(0);
+    expect(
+      scoreAttempt([fillQuestion], [{ questionId: "q6", textAnswer: "   " }]).score,
+    ).toBe(0);
+  });
+
+  it("flags a fill-in-the-blank question without accepted answers", () => {
+    const broken: ScoringQuestion = {
+      id: "q8",
+      type: "FILL_BLANK",
+      options: [],
+      acceptedAnswers: ["   "],
+    };
+    const result = scoreAttempt([broken], [{ questionId: "q8", textAnswer: "x" }]);
+    expect(result.invalidQuestionIds).toEqual(["q8"]);
+    expect(result.score).toBe(0);
+  });
+});
+
+describe("concept-based short-answer scoring", () => {
+  it("requires every key concept, accepting any synonym", () => {
+    const result = scoreAttempt(
+      [conceptQuestion],
+      [
+        {
+          questionId: "q7",
+          textAnswer: "چون سرور بدون وضعيت است و نشست روی حافظه محلی نمی‌ماند",
+        },
+      ],
+    );
+    expect(result.score).toBe(1);
+    expect(result.perAnswer[0].isCorrect).toBe(true);
+    expect(result.perAnswer[0].correctText).toBe("Stateless، نشست");
+  });
+
+  it("rejects an answer that misses a key concept", () => {
+    const result = scoreAttempt(
+      [conceptQuestion],
+      [{ questionId: "q7", textAnswer: "سرور بدون وضعیت است" }],
+    );
+    expect(result.score).toBe(0);
+    expect(result.perAnswer[0].isCorrect).toBe(false);
+  });
+
+  it("uses a boundary match for short Latin acronyms", () => {
+    const acronym: ScoringQuestion = {
+      id: "q9",
+      type: "SHORT_TEXT",
+      options: [],
+      acceptedAnswers: [],
+      keyConcepts: ["CP|سازگاری", "AP|دسترس پذیری"],
+    };
+    expect(
+      scoreAttempt(
+        [acronym],
+        [{ questionId: "q9", textAnswer: "سیستم AP هنگام پارتیشن داده کهنه برمی‌گرداند" }],
+      ).score,
+    ).toBe(0);
+    expect(
+      scoreAttempt(
+        [acronym],
+        [{ questionId: "q9", textAnswer: "API برای سازگاری استفاده می‌شود" }],
+      ).score,
+    ).toBe(0);
+    expect(
+      scoreAttempt(
+        [acronym],
+        [{ questionId: "q9", textAnswer: "AP را برای سازگاری انتخاب می‌کنیم" }],
+      ).score,
+    ).toBe(1);
+  });
+
+  it("flags a malformed key concept configuration", () => {
+    const broken: ScoringQuestion = {
+      id: "q10",
+      type: "SHORT_TEXT",
+      options: [],
+      acceptedAnswers: [],
+      keyConcepts: ["|||"],
+    };
+    const result = scoreAttempt(
+      [broken],
+      [{ questionId: "q10", textAnswer: "هر پاسخی" }],
+    );
+    expect(result.invalidQuestionIds).toEqual(["q10"]);
+    expect(result.score).toBe(0);
+  });
+});

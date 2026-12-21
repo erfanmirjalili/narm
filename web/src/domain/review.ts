@@ -16,6 +16,81 @@ export const REVIEW_MIN_QUESTIONS = 3;
 export const REVIEW_MAX_QUESTIONS = 5;
 
 export const REVIEW_WINDOW_MS = REVIEW_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** After successful reviews, the same mistake is promoted at these gaps. */
+export const SPACED_REVIEW_INTERVALS_DAYS = [3, 7, 14] as const;
+
+export type ReviewHistoryAnswer = {
+  at: Date;
+  isCorrect: boolean;
+};
+
+export type SpacedReviewCandidate = {
+  questionId: string;
+  /** Most recent wrong lesson attempt for this question. */
+  lastWrongAt: Date;
+  /** All review answers for this question (any time, oldest first not required). */
+  reviewAnswers: readonly ReviewHistoryAnswer[];
+};
+
+/**
+ * Next due moment for a missed question. A fresh mistake is due immediately;
+ * after each correct review the gap grows (3, 7, then 14 days). A later wrong
+ * review resets the schedule to due now.
+ */
+export function spacedReviewDueAt(candidate: SpacedReviewCandidate): Date {
+  const history = candidate.reviewAnswers
+    .filter((answer) => answer.at.getTime() > candidate.lastWrongAt.getTime())
+    .slice()
+    .sort((a, b) => a.at.getTime() - b.at.getTime());
+
+  if (history.length === 0) return candidate.lastWrongAt;
+
+  const last = history[history.length - 1];
+  if (!last.isCorrect) return last.at;
+
+  let streak = 0;
+  for (let index = history.length - 1; index >= 0 && history[index].isCorrect; index -= 1) {
+    streak += 1;
+  }
+  const intervalDays =
+    SPACED_REVIEW_INTERVALS_DAYS[
+      Math.min(streak, SPACED_REVIEW_INTERVALS_DAYS.length) - 1
+    ];
+  return new Date(last.at.getTime() + intervalDays * DAY_MS);
+}
+
+/**
+ * Orders review candidates by spacing priority: most overdue first, then the
+ * original (newest-first) order for ties. Questions that are not due yet stay
+ * selectable for practice, but come after due ones.
+ */
+export function selectSpacedReviewQuestionIds(
+  candidates: readonly SpacedReviewCandidate[],
+  now: Date,
+  limit = REVIEW_MAX_QUESTIONS,
+): { questionIds: string[]; dueCount: number } {
+  const ranked = candidates
+    .map((candidate, index) => ({
+      questionId: candidate.questionId,
+      index,
+      dueAt: spacedReviewDueAt(candidate),
+    }))
+    .sort((a, b) => {
+      const byDue = a.dueAt.getTime() - b.dueAt.getTime();
+      return byDue !== 0 ? byDue : a.index - b.index;
+    });
+
+  const dueCount = ranked.filter(
+    (candidate) => candidate.dueAt.getTime() <= now.getTime(),
+  ).length;
+
+  return {
+    questionIds: ranked.slice(0, limit).map((candidate) => candidate.questionId),
+    dueCount,
+  };
+}
 
 export function reviewWindowStart(now: Date): Date {
   return new Date(now.getTime() - REVIEW_WINDOW_MS);

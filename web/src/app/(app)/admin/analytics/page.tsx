@@ -73,10 +73,10 @@ export default async function AdminAnalyticsPage({
               href={`/admin/analytics?days=${value}`}
               aria-current={active ? "page" : undefined}
               className={`rounded-full border px-4 py-2 text-xs font-bold transition ${
-                active
-                  ? "border-brand bg-brand text-on-brand shadow-sm"
-                  : "border-line bg-surface text-muted hover:border-brand/40 hover:bg-brand-soft hover:text-brand-ink"
-              }`}
+ active
+ ? "border-brand bg-brand text-on-brand shadow-sm"
+ : "border-line bg-surface text-muted hover:border-brand/40 hover:bg-brand-soft hover:text-brand-ink"
+ }`}
             >
               {fa(value)} روز
             </Link>
@@ -140,7 +140,7 @@ export default async function AdminAnalyticsPage({
                   <Icon className="size-4" />
                 </span>
               </div>
-              <p className="mt-3 text-2xl font-black text-ink" dir="ltr">
+              <p className="mt-3 text-2xl font-bold text-ink" dir="ltr">
                 {card.value}
               </p>
             </div>
@@ -299,8 +299,8 @@ export default async function AdminAnalyticsPage({
               >
                 <div
                   className={`w-full rounded-t-md bg-gradient-to-t from-brand to-accent ${
-                    day.users === 0 ? "opacity-20" : ""
-                  }`}
+ day.users === 0 ? "opacity-20" : ""
+ }`}
                   style={{
                     height: `${Math.max(4, (day.users / maxDailyUsers) * 100)}%`,
                   }}

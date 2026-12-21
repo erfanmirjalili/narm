@@ -19,7 +19,7 @@ export default function RootNotFound() {
         <span className="relative mx-auto grid size-20 place-items-center rounded-3xl bg-brand-soft text-4xl ring-1 ring-inset ring-brand/25">
           🧭
         </span>
-        <h1 className="relative mt-5 text-2xl font-black text-ink">
+        <h1 className="relative mt-5 text-2xl font-bold text-ink">
           این صفحه پیدا نشد
         </h1>
         <p className="relative mx-auto mt-3 max-w-md text-sm leading-7 text-muted">
@@ -29,7 +29,7 @@ export default function RootNotFound() {
         <div className="relative mt-7 flex flex-wrap justify-center gap-3">
           <Link
             href="/"
-            className="rounded-2xl bg-brand px-5 py-2.5 text-sm font-black text-on-brand shadow-sm transition hover:bg-brand-strong"
+            className="rounded-2xl bg-brand px-5 py-2.5 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
           >
             صفحهٔ اصلی
           </Link>

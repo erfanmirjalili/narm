@@ -89,6 +89,7 @@ async function main() {
           order: question.order,
           variant,
           acceptedAnswers: question.acceptedAnswers ?? [],
+          keyConcepts: question.keyConcepts ?? [],
         },
         create: {
           id: questionKey,
@@ -101,6 +102,7 @@ async function main() {
           order: question.order,
           variant,
           acceptedAnswers: question.acceptedAnswers ?? [],
+          keyConcepts: question.keyConcepts ?? [],
         },
       });
 

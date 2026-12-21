@@ -142,6 +142,39 @@ test.describe("authoring and moderation", () => {
     await expect(page.getByText("سؤال اضافه شد.")).toBeVisible();
     await expect(page.getByText("سود اصلی کش کردن پاسخ‌ها چیست؟")).toBeVisible();
 
+    // 3b. A fill-in-the-blank question with accepted answers and a
+    //     concept-graded short answer both round-trip through the form.
+    await page.locator("summary").filter({ hasText: "افزودن سؤال" }).first().click();
+    await page.getByLabel("نوع سؤال").selectOption("FILL_BLANK");
+    await page
+      .getByLabel("متن سؤال")
+      .fill("در الگوی ______ نوشتن هم‌زمان در کش و دیتابیس انجام می‌شود.");
+    await page.getByLabel("توضیح پاسخ").fill("Write Through نوشتن را هم‌زمان در هر دو لایه انجام می‌دهد.");
+    await page
+      .getByLabel(/پاسخ‌های پذیرفته‌شده/)
+      .fill("Write Through\nنوشتن هم‌زمان");
+    await page.getByRole("button", { name: "افزودن سؤال" }).click();
+    await expect(
+      page.getByText("در الگوی ______ نوشتن هم‌زمان در کش و دیتابیس انجام می‌شود."),
+    ).toBeVisible();
+
+    await page.locator("summary").filter({ hasText: "افزودن سؤال" }).first().click();
+    await page.getByLabel("نوع سؤال").selectOption("SHORT_TEXT");
+    await page
+      .getByLabel("متن سؤال")
+      .fill("چرا کش بدون باطل‌سازی می‌تواند دادهٔ کهنه نشان دهد؟");
+    await page
+      .getByLabel("توضیح پاسخ")
+      .fill("اگر ورودی کش بعد از نوشتن نسخهٔ جدید باطل یا منقضی نشود، دادهٔ قدیمی می‌ماند.");
+    await page
+      .getByLabel(/مفاهیم کلیدی توضیح کوتاه/)
+      .fill("کهنه|قدیمی|stale\nباطل|انقضا|حذف");
+    await page.getByRole("button", { name: "افزودن سؤال" }).click();
+    await expect(
+      page.getByText("چرا کش بدون باطل‌سازی می‌تواند دادهٔ کهنه نشان دهد؟"),
+    ).toBeVisible();
+    await expect(page.getByText(/مفاهیم کلیدی:.*کهنه/)).toBeVisible();
+
     // 4. Submit for review: the teacher may not edit afterwards.
     await page.getByRole("button", { name: "ارسال برای بازبینی" }).click();
     await expect(page.getByTestId("course-status")).toHaveText("در انتظار بازبینی");

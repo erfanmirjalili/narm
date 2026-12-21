@@ -15,6 +15,8 @@
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
+  --color-surface-glass: var(--surface-glass);
+  --color-line-soft: var(--line-soft);
   --color-ink: var(--text);
   --color-ink-soft: var(--text-soft);
   --color-muted: var(--text-muted);
@@ -54,11 +56,13 @@
   --color-inverse-glow-success: var(--inverse-glow-success);
   --color-overlay: var(--overlay);
 
-  --font-sans: "Vazirmatn", "Segoe UI", Tahoma, system-ui, sans-serif;
+  --font-sans: var(--font-vazirmatn), "Vazirmatn", "Segoe UI", Tahoma, system-ui, sans-serif;
 
   --shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.05) inset, 0 1px 2px rgb(2 6 23 / 0.12),
     0 18px 42px -26px rgb(2 6 23 / 0.45);
+  --shadow-soft: 0 1px 0 0 rgb(255 255 255 / 0.04) inset, 0 12px 30px -22px rgb(2 6 23 / 0.4);
   --shadow-pop: 0 24px 64px -20px rgb(2 6 23 / 0.55), 0 1px 0 0 rgb(255 255 255 / 0.05) inset;
+  --shadow-lift: 0 1px 0 0 rgb(255 255 255 / 0.07) inset, 0 30px 70px -30px rgb(2 6 23 / 0.58);
   --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--primary) 35%, transparent),
     0 18px 44px -18px color-mix(in srgb, var(--primary) 55%, transparent);
 }
@@ -79,6 +83,10 @@
 
   --border: #222d4f;
   --border-strong: #34426d;
+  --line-soft: rgb(255 255 255 / 0.06);
+  --surface-glass: rgb(13 20 40 / 0.78);
+  --grid-line: rgb(255 255 255 / 0.04);
+  --primary-glow: rgb(139 156 255 / 0.28);
 
   --primary: #8b9cff;
   --primary-strong: #aab6ff;
@@ -102,6 +110,11 @@
   --on-danger: #2b0c15;
 }
 
+/*
+ * Hidden light fallback. It is intentionally NOT offered in the theme picker:
+ * it only backs "system" when the OS asks for a light appearance. Contrast is
+ * still AA-verified because real users see it in that mode.
+ */
 [data-theme="light"] {
   color-scheme: light;
 
@@ -112,10 +125,15 @@
 
   --text: #121829;
   --text-soft: #344057;
-  --text-muted: #5b677f;
+  /* 5.91:1 on bg, 4.97:1 on surface-3 (AA at every elevation). */
+  --text-muted: #525d73;
 
-  --border: #e3dfd3;
-  --border-strong: #c9c3b3;
+  --border: #d7d1c2;
+  --border-strong: #bdb6a5;
+  --line-soft: rgb(18 24 41 / 0.06);
+  --surface-glass: rgb(255 255 255 / 0.82);
+  --grid-line: rgb(18 24 41 / 0.035);
+  --primary-glow: rgb(79 70 229 / 0.18);
 
   --primary: #4f46e5;
   --primary-strong: #4338ca;
@@ -123,17 +141,19 @@
   --primary-ink: #3730a3;
   --on-primary: #ffffff;
 
-  --success: #0e9f6e;
+  /* Semantic bases double as fills, icons and text; each is dark enough to
+     clear 4.5:1 on white, bg, surface-2 and surface-3 in this theme. */
+  --success: #046c4e;
   --success-soft: #e4f8ef;
   --success-ink: #05694a;
   --on-success: #ffffff;
 
-  --warning: #d97706;
+  --warning: #9a4a06;
   --warning-soft: #fff4dd;
   --warning-ink: #92400e;
-  --on-warning: #2a1400;
+  --on-warning: #ffffff;
 
-  --danger: #e11d48;
+  --danger: #be123c;
   --danger-soft: #fff0f3;
   --danger-ink: #be123c;
   --on-danger: #ffffff;
@@ -153,6 +173,10 @@
 
   --border: #1b4533;
   --border-strong: #2c6049;
+  --line-soft: rgb(237 249 242 / 0.06);
+  --surface-glass: rgb(10 31 22 / 0.78);
+  --grid-line: rgb(237 249 242 / 0.04);
+  --primary-glow: rgb(124 231 165 / 0.2);
 
   --primary: #7ce7a5;
   --primary-strong: #a5f0c0;
@@ -190,6 +214,10 @@
 
   --border: #35285d;
   --border-strong: #4b3a7d;
+  --line-soft: rgb(245 239 255 / 0.06);
+  --surface-glass: rgb(21 14 41 / 0.78);
+  --grid-line: rgb(245 239 255 / 0.04);
+  --primary-glow: rgb(199 146 255 / 0.24);
 
   --primary: #c792ff;
   --primary-strong: #dcb8ff;
@@ -210,6 +238,51 @@
   --danger: #ff8aa1;
   --danger-soft: #300f1c;
   --danger-ink: #ffb6c4;
+  --on-danger: #2b0c15;
+}
+
+/*
+ * "Pink" is a dark rose palette: plum-black surfaces with a warm rose primary.
+ * Contrast pairs are verified by `domain/theme-contrast.test.ts`.
+ */
+[data-theme="pink"] {
+  color-scheme: dark;
+
+  --bg: #170a12;
+  --surface: #1f0f1a;
+  --surface-2: #2a1523;
+  --surface-3: #371d2e;
+
+  --text: #fdf1f7;
+  --text-soft: #f0d4e3;
+  --text-muted: #c9a3b9;
+
+  --border: #4a283c;
+  --border-strong: #673a53;
+  --line-soft: rgb(253 241 247 / 0.06);
+  --surface-glass: rgb(31 15 26 / 0.78);
+  --grid-line: rgb(253 241 247 / 0.04);
+  --primary-glow: rgb(255 122 184 / 0.22);
+
+  --primary: #ff7ab8;
+  --primary-strong: #ffa3cf;
+  --primary-soft: #4a1833;
+  --primary-ink: #ffd0e6;
+  --on-primary: #2b0a1d;
+
+  --success: #3ee0a1;
+  --success-soft: #07291f;
+  --success-ink: #86f0c6;
+  --on-success: #052018;
+
+  --warning: #ffc857;
+  --warning-soft: #2c2108;
+  --warning-ink: #ffd98a;
+  --on-warning: #231704;
+
+  --danger: #ff5d77;
+  --danger-soft: #330b15;
+  --danger-ink: #ffb3c0;
   --on-danger: #2b0c15;
 }
 
@@ -266,6 +339,7 @@
 
 html {
   scroll-behavior: smooth;
+  letter-spacing: 0;
 }
 
 body {
@@ -273,11 +347,27 @@ body {
   min-height: 100vh;
   background-color: var(--bg);
   background-image:
-    radial-gradient(1100px 620px at 100% -8%, color-mix(in srgb, var(--primary) 13%, transparent), transparent 62%),
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px),
+    radial-gradient(1100px 620px at 100% -8%, color-mix(in srgb, var(--primary) 14%, transparent), transparent 62%),
     radial-gradient(900px 540px at 0% 0%, color-mix(in srgb, var(--success) 8%, transparent), transparent 58%);
+  background-size: 46px 46px, 46px 46px, auto, auto;
   background-attachment: fixed;
   color: var(--text);
-  font-family: var(--font-sans), sans-serif;
+  font-family: var(--font-vazirmatn), "Vazirmatn", "Segoe UI", Tahoma, system-ui, sans-serif;
+  font-feature-settings: "ss01" on;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+/* Persian labels read better with open spacing, never stretched tracking. */
+[lang="fa"] .eyebrow {
+  letter-spacing: 0;
 }
 
 /* ---------------------------------------------------------------------------
@@ -303,6 +393,132 @@ body {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+/* Living Learning Console primitives -------------------------------------- */
+.architecture-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--text) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--text) 7%, transparent) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+.glass-panel {
+  background: var(--surface-glass);
+  backdrop-filter: blur(18px) saturate(1.15);
+}
+
+.console-topline {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--primary) 70%, transparent) 22%,
+    color-mix(in srgb, var(--success) 70%, transparent) 55%,
+    transparent
+  );
+}
+
+.surface-lift {
+  box-shadow: var(--shadow-card);
+  transition:
+    transform 220ms ease,
+    border-color 220ms ease,
+    box-shadow 220ms ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .surface-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lift);
+  }
+}
+
+/* Subtle animated scan line used only on the hero art, never on content. */
+@keyframes scan-sweep {
+  0% {
+    transform: translateX(-60%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.8;
+  }
+  80% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateX(160%);
+    opacity: 0;
+  }
+}
+
+@keyframes drift-y {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes seal-in {
+  0% {
+    opacity: 0;
+    transform: scale(1.35) rotate(-12deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.94) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-4deg);
+  }
+}
+
+@keyframes sheen-pass {
+  0% {
+    transform: translateX(-130%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(230%) skewX(-18deg);
+  }
+}
+
+@keyframes node-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scan-sweep {
+    animation: scan-sweep 6.5s ease-in-out infinite;
+  }
+
+  .drift-y {
+    animation: drift-y 6s ease-in-out infinite;
+  }
+
+  .seal-in {
+    animation: seal-in 560ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+  }
+
+  .sheen-pass {
+    animation: sheen-pass 7s ease-in-out infinite;
+  }
+
+  .node-pulse {
+    animation: node-pulse 3.4s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
 }
 
 /* A soft floating loop for decorative hero art only. The reduced-motion rule
@@ -623,8 +839,17 @@ body {
 
 /* Minimal typography for lesson Markdown (no plugin needed). */
 .lesson-content {
-  line-height: 2;
+  line-height: 2.05;
   color: var(--ink-soft);
+  font-size: 0.975rem;
+}
+
+.lesson-content > :first-child {
+  margin-top: 0;
+}
+
+.lesson-content > :last-child {
+  margin-bottom: 0;
 }
 
 .lesson-content h1,
@@ -642,10 +867,13 @@ body {
 
 .lesson-content h2 {
   font-size: 1.25rem;
+  padding-inline-start: 0.85rem;
+  border-inline-start: 3px solid color-mix(in srgb, var(--primary) 70%, transparent);
 }
 
 .lesson-content h3 {
-  font-size: 1.1rem;
+  font-size: 1.08rem;
+  color: var(--brand-ink);
 }
 
 .lesson-content p {
@@ -683,18 +911,24 @@ body {
 .lesson-content code {
   background: var(--brand-soft);
   color: var(--brand-ink);
-  border-radius: 0.35rem;
-  padding: 0.15rem 0.35rem;
-  font-size: 0.9em;
+  border-radius: 0.4rem;
+  padding: 0.15rem 0.4rem;
+  font-size: 0.88em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  unicode-bidi: plaintext;
 }
 
 .lesson-content pre {
-  background: #050a14;
+  background: #060b17;
   color: #e2e8f0;
-  padding: 1rem;
-  border-radius: 0.75rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 1rem;
   overflow-x: auto;
-  margin-block: 1em;
+  margin-block: 1.1em;
+  line-height: 1.8;
+  direction: ltr;
+  text-align: left;
 }
 
 .lesson-content pre code {
@@ -704,267 +938,422 @@ body {
 }
 
 .lesson-content blockquote {
-  border-inline-start: 4px solid var(--line-strong);
-  padding-inline-start: 1rem;
-  color: var(--muted);
-  margin-block: 1em;
+  margin-block: 1.2em;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent);
+  border-inline-start: 3px solid var(--primary);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--primary-soft) 60%, var(--surface));
+  color: var(--ink-soft);
+}
+
+.lesson-content blockquote p {
+  margin-block: 0.3em;
 }
 
 .lesson-content table {
+  display: block;
   width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
   border-collapse: collapse;
-  margin-block: 1em;
-  font-size: 0.95rem;
+  margin-block: 1.2em;
+  font-size: 0.92rem;
 }
 
 .lesson-content th,
 .lesson-content td {
   border: 1px solid var(--line);
-  padding: 0.5rem 0.75rem;
+  padding: 0.55rem 0.8rem;
   text-align: right;
+  min-width: 7rem;
 }
 
 .lesson-content th {
   background: var(--surface-2);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.lesson-content td {
+  background: color-mix(in srgb, var(--surface) 85%, var(--surface-2));
+}
+
+.lesson-content hr {
+  border: 0;
+  border-top: 1px dashed var(--line-strong);
+  margin-block: 1.6em;
+}
+
+.lesson-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 1rem;
+}
+
+.lesson-content ul li::marker {
+  color: var(--primary);
 }
 
 /* ---------------------------------------------------------------------------
- * Corner pixel pet (S5)
- *
- * A small decorative panel fixed to the lower-left of learner pages. The
- * palette follows the learner's local day part (day/evening/night); the pet,
- * hearts and grass stay the same. `--app-rail` lets a future sidebar push the
- * panel away from the viewport edge without hardcoded offsets.
+ * Study pet room (Sprint 7): warm pixel-inspired study nook behind the pet.
  * ------------------------------------------------------------------------- */
-:root {
-  --app-rail: 0px;
+.pet-room {
+  --room-wall-top: color-mix(in srgb, var(--brand-soft) 62%, #f4e8d4);
+  --room-wall: #f2e4cf;
+  --room-wall-deep: #e2cfb5;
+  --room-floor: #c89b6a;
+  --room-floor-deep: #a97e54;
+  --room-frame: #70543f;
+  --room-frame-light: #f7ead7;
+  --room-sky-top: #9ed8ef;
+  --room-sky-bottom: #e7f5f2;
+  --room-sun: #ffd879;
+  --room-cloud: rgb(255 255 255 / 0.82);
+  --room-rug: color-mix(in srgb, var(--primary) 34%, #f2d7b6);
+  --room-rug-edge: color-mix(in srgb, var(--primary) 55%, #7d6a8f);
+  --room-shelf: #8c6548;
+  --room-leaf: #4f8f65;
+  --room-leaf-light: #76b586;
+  --room-pot: #c97b55;
+  --room-night-sky-top: #111a33;
+  --room-night-sky-bottom: #2a3259;
 }
 
-.corner-pet-anchor {
-  position: fixed;
-  z-index: 30;
-  left: calc(var(--app-rail, 0px) + 0.75rem);
-  bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+.pet-room[data-scene="night"] {
+  --room-wall-top: color-mix(in srgb, var(--brand-soft) 70%, #2a2134);
+  --room-wall: #2d2637;
+  --room-wall-deep: #201b2b;
+  --room-floor: #3b2f3d;
+  --room-floor-deep: #2c2230;
+  --room-frame: #191521;
+  --room-frame-light: #4b3d56;
+  --room-sky-top: var(--room-night-sky-top);
+  --room-sky-bottom: var(--room-night-sky-bottom);
+  --room-sun: transparent;
+  --room-cloud: rgb(190 200 245 / 0.16);
+  --room-rug: color-mix(in srgb, var(--primary) 36%, #3a2a4c);
+  --room-rug-edge: color-mix(in srgb, var(--primary) 62%, #15101f);
+  --room-shelf: #513c4b;
+  --room-leaf: #356b52;
+  --room-leaf-light: #4e8d6b;
+  --room-pot: #955d51;
 }
 
-@keyframes pet-bubble-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.pet-room-window {
+  position: absolute;
+  inset-inline-start: 8%;
+  top: 9%;
+  width: 30%;
+  max-width: 9.5rem;
+  aspect-ratio: 1 / 0.92;
+  border-radius: 14px 14px 8px 8px;
+  border: 6px solid var(--room-frame);
+  background: var(--room-frame);
+  box-shadow:
+    0 0 0 3px var(--room-frame-light),
+    0 10px 24px -14px rgb(30 20 10 / 0.45);
+  transition: background-color 500ms ease, border-color 500ms ease;
 }
 
-.corner-pet-bubble {
-  animation: pet-bubble-in 160ms ease-out;
+.pet-room-sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 7px;
+  background: linear-gradient(to bottom, var(--room-sky-top), var(--room-sky-bottom));
+  transition: background 500ms ease;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .corner-pet-bubble {
-    animation: none;
-  }
+.pet-room-sun,
+.pet-room-moon,
+.pet-room-star,
+.pet-room-cloud {
+  position: absolute;
+  transition: opacity 500ms ease;
 }
 
-@media (min-width: 640px) {
-  .corner-pet-anchor {
-    left: calc(var(--app-rail, 0px) + 1rem);
-    bottom: 1rem;
-  }
+.pet-room-sun {
+  inset-inline-end: 14%;
+  top: 13%;
+  width: 22%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--room-sun);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--room-sun) 35%, transparent);
 }
 
-.pixel-panel {
-  --px-sky: #263c3f;
-  --px-far: #2f4b47;
-  --px-mid: #1d3432;
-  --px-ground: #14241e;
-  --px-grass: #3d7a50;
-  --px-grass-dark: #22513a;
-  --px-star: #e8fff3;
-  --px-sun: #ffe08a;
-  --px-ray: #9ef0b6;
-  --px-firefly: #fde68a;
-  background-color: var(--px-sky);
-  image-rendering: pixelated;
-  transition: background-color 700ms ease;
-}
-
-.pixel-panel[data-scene="evening"] {
-  --px-sky: #2f2537;
-  --px-far: #3b3048;
-  --px-mid: #251e32;
-  --px-ground: #191322;
-  --px-grass: #55603f;
-  --px-grass-dark: #343b27;
-  --px-star: #ffe9c7;
-  --px-sun: #ffb86b;
-  --px-ray: #f0b27a;
-  --px-firefly: #fcd34d;
-}
-
-.pixel-panel[data-scene="night"] {
-  --px-sky: #0b1424;
-  --px-far: #152338;
-  --px-mid: #0a1526;
-  --px-ground: #080f1c;
-  --px-grass: #1f4a3a;
-  --px-grass-dark: #123026;
-  --px-star: #d9ffe8;
-  --px-sun: #ffffff;
-  --px-ray: #7dd3fc;
-  --px-firefly: #fde68a;
-}
-
-.pixel-stars,
-.pixel-fireflies,
-.pixel-rays,
-.pixel-sun {
-  transition: opacity 700ms ease;
-}
-
-.pixel-stars {
+.pet-room-moon {
+  inset-inline-end: 16%;
+  top: 12%;
+  width: 20%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #f5f1d8;
+  box-shadow: 0 0 0 5px rgb(245 241 216 / 0.12);
   opacity: 0;
 }
 
-.pixel-panel[data-scene="evening"] .pixel-stars {
-  opacity: 0.4;
-}
-
-.pixel-panel[data-scene="night"] .pixel-stars {
+.pet-room[data-scene="night"] .pet-room-moon {
   opacity: 1;
 }
 
-.pixel-fireflies {
+.pet-room[data-scene="night"] .pet-room-sun {
   opacity: 0;
 }
 
-.pixel-panel[data-scene="night"] .pixel-fireflies {
-  opacity: 1;
+.pet-room-star {
+  width: 3px;
+  height: 3px;
+  border-radius: 1px;
+  background: #fff8d9;
+  opacity: 0;
 }
 
-.pixel-sun {
+.pet-room[data-scene="night"] .pet-room-star {
+  opacity: 0.9;
+}
+
+.pet-room-star-a {
+  inset-inline-start: 14%;
+  top: 18%;
+}
+
+.pet-room-star-b {
+  inset-inline-start: 38%;
+  top: 32%;
+}
+
+.pet-room-star-c {
+  inset-inline-start: 58%;
+  top: 14%;
+}
+
+.pet-room-cloud {
+  height: 14%;
+  border-radius: 999px;
+  background: var(--room-cloud);
   opacity: 0.85;
 }
 
-.pixel-panel[data-scene="evening"] .pixel-sun {
-  opacity: 0.5;
+.pet-room-cloud-a {
+  inset-inline-start: 8%;
+  top: 46%;
+  width: 34%;
 }
 
-.pixel-panel[data-scene="night"] .pixel-sun {
-  opacity: 0;
+.pet-room-cloud-b {
+  inset-inline-start: 46%;
+  top: 62%;
+  width: 26%;
 }
 
-.pixel-rays {
-  opacity: 0.12;
+.pet-room[data-scene="night"] .pet-room-cloud {
+  opacity: 0.35;
 }
 
-.pixel-panel[data-scene="evening"] .pixel-rays {
-  opacity: 0.16;
+.pet-room-mullion-v {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 50%;
+  width: 4px;
+  margin-inline-start: -2px;
+  background: var(--room-frame);
+  transition: background-color 500ms ease;
 }
 
-.pixel-panel[data-scene="night"] .pixel-rays {
-  opacity: 0;
+.pet-room-mullion-h {
+  position: absolute;
+  inset-inline: 0;
+  top: 52%;
+  height: 4px;
+  margin-top: -2px;
+  background: var(--room-frame);
+  transition: background-color 500ms ease;
 }
 
-@keyframes pixel-bob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-2px);
-  }
+.pet-room-sill {
+  position: absolute;
+  inset-inline: -12%;
+  bottom: -11px;
+  height: 9px;
+  border-radius: 4px;
+  background: var(--room-frame);
+  box-shadow: 0 3px 0 var(--room-frame-light);
+  transition: background-color 500ms ease;
 }
 
-@keyframes pixel-hop {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  35% {
-    transform: translateY(-6px);
-  }
-  60% {
-    transform: translateY(0);
-  }
-  80% {
-    transform: translateY(-3px);
-  }
+.pet-room-shelf {
+  position: absolute;
+  inset-inline-end: 7%;
+  top: 18%;
+  width: 30%;
+  max-width: 9rem;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--room-shelf);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--room-shelf) 70%, black);
+  transition: background-color 500ms ease;
 }
 
-@keyframes pixel-shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  25% {
-    transform: translateX(-2px);
-  }
-  75% {
-    transform: translateX(2px);
-  }
+.pet-room-book {
+  position: absolute;
+  bottom: 10px;
+  width: 12%;
+  border-radius: 2px 2px 0 0;
 }
 
-@keyframes pixel-zzz {
-  0%,
-  100% {
-    opacity: 0;
-    transform: translateY(2px);
-  }
-  35%,
-  65% {
-    opacity: 1;
-    transform: translateY(-3px);
-  }
+.pet-room-book-a {
+  inset-inline-start: 6%;
+  height: 36px;
+  background: var(--primary);
 }
 
-@keyframes pixel-twinkle {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-  50% {
-    opacity: 1;
-  }
+.pet-room-book-b {
+  inset-inline-start: 20%;
+  height: 28px;
+  background: var(--success);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .pixel-pet-idle {
-    animation: pixel-bob 3.2s ease-in-out infinite;
-    transform-origin: center bottom;
-  }
+.pet-room-book-c {
+  inset-inline-start: 34%;
+  height: 42px;
+  background: var(--warning);
+}
 
-  .pixel-pet-happy {
-    animation: pixel-hop 0.75s ease-in-out 2;
-    transform-origin: center bottom;
-  }
+.pet-room-book-d {
+  inset-inline-start: 48%;
+  height: 30px;
+  background: color-mix(in srgb, var(--primary) 55%, var(--surface));
+}
 
-  .pixel-pet-fail {
-    animation: pixel-shake 0.5s ease-in-out 3;
-  }
+.pet-room-plant {
+  position: absolute;
+  inset-inline-end: 4%;
+  bottom: 10px;
+  width: 28%;
+  height: 52px;
+}
 
-  .pixel-pet-sleep {
-    animation: pixel-bob 5.2s ease-in-out infinite;
-    transform-origin: center bottom;
-  }
+.pet-room-pot {
+  position: absolute;
+  inset-inline: 22%;
+  bottom: 0;
+  height: 18px;
+  border-radius: 2px 2px 5px 5px;
+  background: var(--room-pot);
+}
 
-  .pixel-zzz {
-    animation: pixel-zzz 2.8s ease-in-out infinite;
-  }
+.pet-room-leaf {
+  position: absolute;
+  bottom: 16px;
+  width: 42%;
+  height: 24px;
+  border-radius: 80% 10% 80% 10%;
+  background: var(--room-leaf);
+}
 
-  .pixel-star {
-    animation: pixel-twinkle 2.6s ease-in-out infinite;
-  }
+.pet-room-leaf-a {
+  inset-inline-start: 4%;
+  transform: rotate(-22deg);
+}
+
+.pet-room-leaf-b {
+  inset-inline-end: 2%;
+  transform: rotate(24deg) scaleX(-1);
+  background: var(--room-leaf-light);
+}
+
+.pet-room-poster {
+  position: absolute;
+  inset-inline-start: 44%;
+  top: 14%;
+  width: 15%;
+  max-width: 4.5rem;
+  aspect-ratio: 1 / 1.25;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  justify-content: center;
+  padding: 7px;
+  border-radius: 5px;
+  border: 4px solid var(--room-frame-light);
+  background: color-mix(in srgb, var(--primary-soft) 55%, var(--room-wall));
+  box-shadow: 0 8px 16px -12px rgb(20 16 10 / 0.45);
+  transition: background-color 500ms ease, border-color 500ms ease;
+}
+
+.pet-room-poster span {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--primary);
+  opacity: 0.7;
+}
+
+.pet-room-poster span:nth-child(2) {
+  width: 68%;
+  background: var(--success);
+}
+
+.pet-room-poster span:nth-child(3) {
+  width: 44%;
+  background: var(--warning);
+}
+
+.pet-room-floor {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 28%;
+  background:
+    linear-gradient(to right, color-mix(in srgb, var(--room-floor-deep) 30%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--room-floor), var(--room-floor-deep));
+  background-size: 42px 100%, auto;
+  border-top: 4px solid var(--room-wall-deep);
+  transition: background 500ms ease, border-color 500ms ease;
+}
+
+.pet-room-rug {
+  position: absolute;
+  inset-inline: 14%;
+  bottom: 6%;
+  height: 16%;
+  border-radius: 50%;
+  background: var(--room-rug);
+  box-shadow:
+    0 0 0 5px var(--room-rug-edge),
+    0 0 0 9px color-mix(in srgb, var(--room-rug) 70%, transparent);
+  opacity: 0.85;
+  transition: background-color 500ms ease, box-shadow 500ms ease;
+}
+
+.pet-room-floor-light {
+  position: absolute;
+  inset-inline-start: 12%;
+  bottom: 3%;
+  width: 42%;
+  height: 8%;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--room-rug-edge) 60%, transparent);
+  opacity: 0.45;
+  filter: blur(10px);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pixel-panel,
-  .pixel-stars,
-  .pixel-fireflies,
-  .pixel-rays,
-  .pixel-sun {
+  .pet-room-window,
+  .pet-room-sky,
+  .pet-room-sun,
+  .pet-room-moon,
+  .pet-room-star,
+  .pet-room-cloud,
+  .pet-room-mullion-v,
+  .pet-room-mullion-h,
+  .pet-room-sill,
+  .pet-room-shelf,
+  .pet-room-poster,
+  .pet-room-floor,
+  .pet-room-rug {
     transition: none;
   }
 }

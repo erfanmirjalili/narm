@@ -17,7 +17,7 @@ export type PlacementViewData = {
   totalQuestions: number;
   currentQuestion: {
     id: string;
-    type: "SINGLE_CHOICE" | "TRUE_FALSE" | "SHORT_TEXT";
+    type: "SINGLE_CHOICE" | "TRUE_FALSE" | "FILL_BLANK" | "SHORT_TEXT";
     prompt: string;
     options: { id: string; text: string }[];
   } | null;
@@ -116,7 +116,7 @@ export function PlacementRunner({ initial }: { initial: PlacementViewData }) {
         </p>
         <Link
           href="/courses"
-          className="mt-5 inline-flex items-center gap-2 rounded-2xl bg-brand px-5 py-2.5 text-sm font-black text-on-brand shadow-sm transition hover:bg-brand-strong"
+          className="mt-5 inline-flex items-center gap-2 rounded-2xl bg-brand px-5 py-2.5 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
         >
           رفتن به دوره‌ها
           <span aria-hidden="true">←</span>
@@ -152,7 +152,7 @@ export function PlacementRunner({ initial }: { initial: PlacementViewData }) {
                 <SparklesIcon className="size-3.5" />
                 نتیجهٔ تعیین سطح
               </p>
-              <h2 className="mt-4 text-2xl font-black leading-snug sm:text-3xl">
+              <h2 className="mt-4 text-2xl font-bold leading-snug sm:text-3xl">
                 {score} از {maxScore} پاسخ درست
               </h2>
               <p className="mt-3 text-sm leading-7 text-inverse-text-soft">
@@ -170,7 +170,7 @@ export function PlacementRunner({ initial }: { initial: PlacementViewData }) {
               }}
             >
               <div className="grid size-full place-items-center rounded-full bg-inverse-bg text-center leading-none shadow-[inset_0_0_0_1px_var(--inverse-border)]">
-                <span className="text-2xl font-black">{fa(percentScore)}٪</span>
+                <span className="text-2xl font-bold">{fa(percentScore)}٪</span>
               </div>
             </div>
           </div>
@@ -181,12 +181,12 @@ export function PlacementRunner({ initial }: { initial: PlacementViewData }) {
                 <TargetIcon className="size-3.5 text-inverse-brand" />
                 درس پیشنهادی برای شروع
               </p>
-              <p className="mt-2 text-lg font-black text-inverse-text">
+              <p className="mt-2 text-lg font-bold text-inverse-text">
                 {recommendedLesson.title}
               </p>
               <Link
                 href={`/courses/${recommendedLesson.courseSlug}/lessons/${recommendedLesson.slug}`}
-                className="mt-4 inline-flex items-center gap-2 rounded-2xl bg-accent px-5 py-2.5 text-sm font-black text-on-accent shadow-sm transition hover:brightness-105"
+                className="mt-4 inline-flex items-center gap-2 rounded-2xl bg-accent px-5 py-2.5 text-sm font-bold text-on-accent shadow-sm transition hover:brightness-105"
               >
                 <BoltIcon className="size-4" />
                 شروع از این درس
@@ -238,7 +238,7 @@ export function PlacementRunner({ initial }: { initial: PlacementViewData }) {
               <TargetIcon className="size-3.5" />
               تعیین سطح اختیاری
             </p>
-            <h2 className="mt-3 text-xl font-black text-ink sm:text-2xl">
+            <h2 className="mt-3 text-xl font-bold text-ink sm:text-2xl">
               از کجا شروع کنم؟
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-7 text-muted">
@@ -251,7 +251,7 @@ export function PlacementRunner({ initial }: { initial: PlacementViewData }) {
               type="button"
               onClick={() => post({ action: "start" })}
               disabled={pending}
-              className="mt-5 inline-flex items-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-black text-on-brand shadow-[0_16px_34px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:bg-brand-strong disabled:opacity-60"
+              className="mt-5 inline-flex items-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-bold text-on-brand shadow-[0_16px_34px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:bg-brand-strong disabled:opacity-60"
             >
               <CheckIcon className="size-4" />
               {pending ? "در حال شروع…" : "شروع تعیین سطح"}
@@ -278,7 +278,7 @@ export function PlacementRunner({ initial }: { initial: PlacementViewData }) {
               <TargetIcon className="size-3.5" />
               تعیین سطح
             </p>
-            <h2 className="mt-3 text-xl font-black text-ink sm:text-2xl">
+            <h2 className="mt-3 text-xl font-bold text-ink sm:text-2xl">
               همهٔ سؤال‌ها را دیدی
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-7 text-muted">
@@ -289,7 +289,7 @@ export function PlacementRunner({ initial }: { initial: PlacementViewData }) {
               type="button"
               onClick={() => post({ action: "complete" })}
               disabled={pending}
-              className="mt-5 rounded-2xl bg-brand px-6 py-3 text-sm font-black text-on-brand shadow-sm transition hover:bg-brand-strong disabled:opacity-60"
+              className="mt-5 rounded-2xl bg-brand px-6 py-3 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong disabled:opacity-60"
             >
               {pending ? "در حال محاسبه…" : "دیدن نتیجه"}
             </button>
@@ -317,7 +317,7 @@ export function PlacementRunner({ initial }: { initial: PlacementViewData }) {
         />
 
         <div className="relative flex flex-wrap items-center justify-between gap-2">
-          <p className="inline-flex items-center gap-1.5 text-xs font-bold tracking-widest text-brand-ink">
+          <p className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-ink">
             <span className="size-1.5 rounded-full bg-brand" />
             تعیین سطح
           </p>
@@ -360,10 +360,10 @@ export function PlacementRunner({ initial }: { initial: PlacementViewData }) {
                   <label
                     key={option.id}
                     className={`flex cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3.5 text-sm transition has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-brand/20 ${
-                      active
-                        ? "border-brand bg-brand-soft font-bold text-brand-ink ring-1 ring-brand/35"
-                        : "border-line bg-surface text-ink-soft hover:border-brand/40 hover:bg-brand-soft/40"
-                    }`}
+ active
+ ? "border-brand bg-brand-soft font-bold text-brand-ink ring-1 ring-brand/35"
+ : "border-line bg-surface text-ink-soft hover:border-brand/40 hover:bg-brand-soft/40"
+ }`}
                   >
                     <input
                       type="radio"
@@ -390,7 +390,7 @@ export function PlacementRunner({ initial }: { initial: PlacementViewData }) {
             <button
               type="submit"
               disabled={pending}
-              className="rounded-2xl bg-brand px-5 py-3 text-sm font-black text-on-brand shadow-sm transition hover:bg-brand-strong disabled:opacity-60"
+              className="rounded-2xl bg-brand px-5 py-3 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong disabled:opacity-60"
             >
               {pending ? "در حال ثبت…" : "ثبت پاسخ و ادامه"}
             </button>

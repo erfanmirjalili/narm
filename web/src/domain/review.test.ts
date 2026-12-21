@@ -6,6 +6,8 @@ import {
   reviewWindowStart,
   reviewXp,
   selectReviewQuestionIds,
+  selectSpacedReviewQuestionIds,
+  spacedReviewDueAt,
 } from "./review";
 
 describe("selectReviewQuestionIds", () => {
@@ -40,6 +42,103 @@ describe("reviewWindowStart", () => {
   it("looks back exactly fourteen days", () => {
     const now = new Date("2026-12-09T12:00:00.000Z");
     expect(reviewWindowStart(now).toISOString()).toBe("2026-11-25T12:00:00.000Z");
+  });
+});
+
+describe("spaced review", () => {
+  const now = new Date("2026-12-21T12:00:00.000Z");
+  const daysAgo = (days: number) =>
+    new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+  const daysAhead = (date: Date, days: number) =>
+    new Date(date.getTime() + days * 24 * 60 * 60 * 1000);
+
+  it("makes a fresh mistake due immediately", () => {
+    const candidate = {
+      questionId: "q1",
+      lastWrongAt: daysAgo(0),
+      reviewAnswers: [{ at: daysAgo(1), isCorrect: true }],
+    };
+    expect(spacedReviewDueAt(candidate)).toEqual(candidate.lastWrongAt);
+  });
+
+  it("grows the interval after consecutive correct reviews", () => {
+    const lastWrongAt = daysAgo(20);
+    const first = daysAgo(10);
+    const second = daysAgo(8);
+    const third = daysAgo(4);
+
+    expect(
+      spacedReviewDueAt({
+        questionId: "q1",
+        lastWrongAt,
+        reviewAnswers: [{ at: first, isCorrect: true }],
+      }),
+    ).toEqual(daysAhead(first, 3));
+    expect(
+      spacedReviewDueAt({
+        questionId: "q1",
+        lastWrongAt,
+        reviewAnswers: [
+          { at: first, isCorrect: true },
+          { at: second, isCorrect: true },
+        ],
+      }),
+    ).toEqual(daysAhead(second, 7));
+    expect(
+      spacedReviewDueAt({
+        questionId: "q1",
+        lastWrongAt,
+        reviewAnswers: [
+          { at: first, isCorrect: true },
+          { at: second, isCorrect: true },
+          { at: third, isCorrect: true },
+        ],
+      }),
+    ).toEqual(daysAhead(third, 14));
+  });
+
+  it("resets to due now when a later review is wrong", () => {
+    const candidate = {
+      questionId: "q1",
+      lastWrongAt: daysAgo(10),
+      reviewAnswers: [
+        { at: daysAgo(7), isCorrect: true },
+        { at: daysAgo(2), isCorrect: false },
+      ],
+    };
+    expect(spacedReviewDueAt(candidate)).toEqual(daysAgo(2));
+  });
+
+  it("orders overdue questions first and counts due candidates", () => {
+    const candidates = [
+      // Reviewed correctly two days ago: due in one more day.
+      {
+        questionId: "upcoming",
+        lastWrongAt: daysAgo(10),
+        reviewAnswers: [{ at: daysAgo(2), isCorrect: true }],
+      },
+      // Never reviewed: due since its mistake three days ago.
+      {
+        questionId: "overdue",
+        lastWrongAt: daysAgo(3),
+        reviewAnswers: [],
+      },
+      // Fresh mistake: due immediately, original order wins the tie.
+      {
+        questionId: "fresh-a",
+        lastWrongAt: daysAgo(0),
+        reviewAnswers: [],
+      },
+      {
+        questionId: "fresh-b",
+        lastWrongAt: daysAgo(0),
+        reviewAnswers: [],
+      },
+    ];
+
+    const result = selectSpacedReviewQuestionIds(candidates, now, 3);
+    expect(result.questionIds).toEqual(["overdue", "fresh-a", "fresh-b"]);
+    expect(result.dueCount).toBe(3);
   });
 });
 

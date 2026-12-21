@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
@@ -11,28 +10,10 @@ import {
   sharePercent,
 } from "@/domain/share/result-share";
 import { revokeShareAction } from "@/server/actions/result-share";
+import { requestBaseUrl } from "@/server/http/base-url";
 import { getResultShare } from "@/server/services/result-share";
 
 type SharePageProps = { params: Promise<{ token: string }> };
-
-/** Absolute origin, so Telegram and WhatsApp can fetch the preview image. */
-async function requestBaseUrl(): Promise<string> {
-  // A configured origin is the only value that is safe to put into canonical
-  // and Open Graph URLs; request headers are spoofable behind a proxy.
-  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (configured) return configured.replace(/\/+$/, "");
-
-  const requestHeaders = await headers();
-  const host =
-    requestHeaders.get("x-forwarded-host") ??
-    requestHeaders.get("host") ??
-    "localhost:3000";
-  const forwardedProto = requestHeaders.get("x-forwarded-proto");
-  const proto =
-    forwardedProto ??
-    (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
-  return `${proto}://${host}`;
-}
 
 export async function generateMetadata({
   params,
@@ -132,7 +113,7 @@ export default async function ShareResultPage({ params }: SharePageProps) {
             <BrandMark className="size-6" />
           </span>
           <span className="flex flex-col leading-none">
-            <span className="text-lg font-black tracking-tight text-ink">نارم</span>
+            <span className="text-lg font-bold text-ink">نارم</span>
             <span className="mt-1 hidden text-[10px] font-medium text-muted sm:block">
               یادگیری بازی‌وار طراحی سیستم
             </span>
@@ -164,7 +145,7 @@ export default async function ShareResultPage({ params }: SharePageProps) {
                 <BrandMark className="size-6" />
               </span>
               <div>
-                <p className="text-lg font-black leading-none">نارم</p>
+                <p className="text-lg font-bold leading-none">نارم</p>
                 <p className="mt-1.5 text-[11px] text-inverse-brand">
                   یادگیری بازی‌وار طراحی سیستم
                 </p>
@@ -180,7 +161,7 @@ export default async function ShareResultPage({ params }: SharePageProps) {
               <p className="text-xs font-semibold text-inverse-brand">
                 {share.courseTitle}
               </p>
-              <h1 className="mt-1.5 text-2xl font-black leading-snug text-inverse-text sm:text-3xl">
+              <h1 className="mt-1.5 text-2xl font-bold leading-snug text-inverse-text sm:text-3xl">
                 {share.lessonTitle}
               </h1>
               {share.studentName ? (
@@ -191,7 +172,7 @@ export default async function ShareResultPage({ params }: SharePageProps) {
             </div>
 
             <div className="flex items-end gap-2.5">
-              <span className="text-6xl font-black leading-none tracking-tight sm:text-7xl">
+              <span className="text-6xl font-bold leading-none sm:text-7xl">
                 {share.score}
               </span>
               <span className="mb-2 text-lg font-bold text-inverse-brand">
@@ -215,11 +196,11 @@ export default async function ShareResultPage({ params }: SharePageProps) {
               <dt className="text-[11px] font-semibold text-inverse-brand">
                 روز پیاپی
               </dt>
-              <dd className="mt-1.5 text-xl font-black">{share.streak}</dd>
+              <dd className="mt-1.5 text-xl font-bold">{share.streak}</dd>
             </div>
             <div className="rounded-2xl border border-inverse-border bg-inverse-surface px-2 py-3.5 backdrop-blur">
               <dt className="text-[11px] font-semibold text-inverse-brand">سطح</dt>
-              <dd className="mt-1.5 text-xl font-black">{share.level}</dd>
+              <dd className="mt-1.5 text-xl font-bold">{share.level}</dd>
             </div>
             <div className="rounded-2xl border border-inverse-border bg-inverse-surface px-2 py-3.5 backdrop-blur">
               <dt className="text-[11px] font-semibold text-inverse-brand">پت</dt>
@@ -235,7 +216,7 @@ export default async function ShareResultPage({ params }: SharePageProps) {
         <a
           href={`/r/${share.token}/card?format=story&download=1`}
           download
-          className="inline-flex items-center justify-center gap-2 rounded-2xl bg-brand px-4 py-3 text-sm font-black text-on-brand shadow-[0_16px_34px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:-translate-y-0.5 hover:bg-brand-strong"
+          className="inline-flex items-center justify-center gap-2 rounded-2xl bg-brand px-4 py-3 text-sm font-bold text-on-brand shadow-[0_16px_34px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:-translate-y-0.5 hover:bg-brand-strong"
         >
           <span aria-hidden="true">↓</span>
           دانلود تصویر استوری
@@ -273,12 +254,12 @@ export default async function ShareResultPage({ params }: SharePageProps) {
           className="dot-grid pointer-events-none absolute inset-0 opacity-25"
         />
         <p className="relative text-sm text-ink-soft">{text.whoLine}</p>
-        <p className="relative mt-2 text-lg font-black text-ink">
+        <p className="relative mt-2 text-lg font-bold text-ink">
           {text.scoreLine} · {text.stats.join(" · ")}
         </p>
         <Link
           href="/"
-          className="relative mt-4 inline-flex items-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-black text-on-brand shadow-sm transition hover:bg-brand-strong"
+          className="relative mt-4 inline-flex items-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
         >
           {text.cta}
           <span aria-hidden="true">←</span>

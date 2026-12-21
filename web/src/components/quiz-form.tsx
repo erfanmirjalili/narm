@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { CheckIcon, SparklesIcon, TargetIcon, XIcon } from "@/components/icons";
+import { ArchitectureMotif } from "@/components/architecture-motif";
 import { ProgressBar } from "@/components/progress-bar";
 import { XpAmount } from "@/components/xp-amount";
 import { TutorPanel } from "@/components/tutor-panel";
-import { emitQuizOutcome } from "@/components/pet-events";
 import { ShareResult } from "@/components/share-result";
 import {
   buildConceptNext,
@@ -19,10 +19,12 @@ import {
   type PetSpecies,
   type PetStage,
 } from "@/domain/pet";
+import { isTextQuestion, type QuestionTypeValue } from "@/domain/question-types";
+import { QuestionPrompt, QuestionTypeBadge } from "@/components/question-prompt";
 
 export type QuizQuestion = {
   id: string;
-  type: "SINGLE_CHOICE" | "TRUE_FALSE" | "SHORT_TEXT";
+  type: QuestionTypeValue;
   prompt: string;
   options: { id: string; text: string }[];
 };
@@ -95,7 +97,7 @@ type Draft = {
 const emptyDraft: Draft = { optionId: null, textAnswer: "" };
 
 function isAnswered(question: QuizQuestion, draft: Draft): boolean {
-  if (question.type === "SHORT_TEXT") return draft.textAnswer.trim().length > 0;
+  if (isTextQuestion(question.type)) return draft.textAnswer.trim().length > 0;
   return Boolean(draft.optionId);
 }
 
@@ -184,7 +186,7 @@ export function QuizForm({
     try {
       const answers = questions.map((question) => {
         const draft = drafts[question.id] ?? emptyDraft;
-        return question.type === "SHORT_TEXT"
+        return isTextQuestion(question.type)
           ? { questionId: question.id, textAnswer: draft.textAnswer.trim() }
           : { questionId: question.id, optionId: draft.optionId };
       });
@@ -216,20 +218,6 @@ export function QuizForm({
 
       const attempt = payload as AttemptResult;
       setResult(attempt);
-      // The corner pet reacts to each answer, then says one line about the
-      // overall result. Without a pet there is nothing to say.
-      const ratio = attempt.score / Math.max(1, attempt.maxScore);
-      const petMessage = attempt.pet
-        ? attempt.score === attempt.maxScore
-          ? "پت از این نتیجه ذوق کرد! 🎉"
-          : ratio >= 0.7
-            ? "پت بهت افتخار می‌کند؛ نزدیک بهترین نتیجه‌ات بودی."
-            : "پت می‌گوید ناامید نشو؛ هر تلاش تو را قوی‌تر می‌کند."
-        : undefined;
-      emitQuizOutcome(
-        attempt.answers.map((answer) => answer.isCorrect),
-        petMessage,
-      );
     } catch {
       setError("ارتباط با سرور برقرار نشد. اتصال را بررسی کن و دوباره تلاش کن.");
     } finally {
@@ -257,13 +245,25 @@ export function QuizForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-line bg-surface/85 p-4 shadow-card backdrop-blur sm:p-5">
-        <div className="flex items-center gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-on-brand shadow-sm">
+      <div className="relative isolate flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-3xl border border-line bg-surface/85 p-4 shadow-card backdrop-blur sm:p-5">
+        <div
+          aria-hidden="true"
+          className="console-topline pointer-events-none absolute inset-x-0 top-0 h-px"
+        />
+        <ArchitectureMotif
+          variant="network"
+          className="pointer-events-none absolute -end-8 -top-10 hidden h-40 w-auto text-brand/10 sm:block"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -start-10 -top-14 size-32 rounded-full bg-brand/15 blur-2xl"
+        />
+        <div className="relative flex items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-on-brand shadow-[0_12px_26px_-16px_color-mix(in_srgb,var(--primary)_90%,transparent)] ring-1 ring-inset ring-white/15">
             <TargetIcon className="size-5" />
           </span>
           <div>
-            <h2 className="text-lg font-black text-ink">کوییز درس</h2>
+            <h2 className="text-lg font-bold text-ink">کوییز درس</h2>
             {variantCount > 1 ? (
               <p className="mt-0.5 text-xs text-muted">
                 نسخهٔ {fa(variant)} از {fa(variantCount)} · سؤال‌های هر دور عوض می‌شوند
@@ -274,7 +274,7 @@ export function QuizForm({
           </div>
         </div>
 
-        <div className="min-w-44 flex-1 sm:max-w-56">
+        <div className="relative min-w-44 flex-1 sm:max-w-56">
           <div className="mb-1.5 flex items-center justify-between text-[11px]">
             <span className="text-muted">پیشرفت پاسخ‌ها</span>
             <span className="rounded-full bg-surface-2 px-2.5 py-0.5 font-bold tabular-nums text-ink-soft ring-1 ring-inset ring-line">
@@ -302,15 +302,23 @@ export function QuizForm({
       {result ? (
         <section
           aria-live="polite"
-          className={`relative overflow-hidden rounded-[2rem] border p-5 shadow-card sm:p-6 ${
-            result.xp.levelUp
-              ? "border-accent/45 bg-gradient-to-bl from-accent-soft via-surface to-surface"
-              : "border-brand/35 bg-gradient-to-bl from-brand-soft via-surface to-surface"
-          }`}
+          className={`relative isolate overflow-hidden rounded-[2rem] border p-5 shadow-lift sm:p-6 ${
+ result.xp.levelUp
+ ? "border-accent/45 bg-gradient-to-bl from-accent-soft via-surface to-surface"
+ : "border-brand/35 bg-gradient-to-bl from-brand-soft via-surface to-surface"
+ }`}
         >
           <div
             aria-hidden="true"
+            className="console-topline pointer-events-none absolute inset-x-0 top-0 h-px"
+          />
+          <div
+            aria-hidden="true"
             className="arcade-grid pointer-events-none absolute inset-y-0 end-0 w-1/2 opacity-20 [mask-image:linear-gradient(to_left,black,transparent)]"
+          />
+          <ArchitectureMotif
+            variant="flow"
+            className="pointer-events-none absolute -end-10 -top-8 hidden h-52 w-auto text-brand/12 sm:block"
           />
           <div className="relative flex flex-wrap items-center justify-between gap-5">
             <div className="flex min-w-0 items-center gap-4">
@@ -323,7 +331,7 @@ export function QuizForm({
                 aria-label={`${fa(scorePercent)}٪ پاسخ درست`}
               >
                 <div className="grid size-full place-items-center rounded-full bg-surface text-center leading-none shadow-[inset_0_0_0_1px_var(--border)]">
-                  <span className="text-2xl font-black text-ink">{fa(result.score)}</span>
+                  <span className="text-2xl font-bold text-ink">{fa(result.score)}</span>
                   <span className="mt-1 text-[10px] font-semibold text-muted">
                     از {fa(result.maxScore)}
                   </span>
@@ -336,8 +344,8 @@ export function QuizForm({
                   {result.xp.levelUp ? "سطح جدید!" : scorePercent === 100 ? "بی‌نقص!" : "نتیجهٔ کوییز"}
                 </p>
                 <p className="mt-1.5 text-sm text-muted">
-                  نمرهٔ تو: <strong className="text-base font-black text-ink">{result.score}</strong> از{" "}
-                  <strong className="text-base font-black text-ink">{result.maxScore}</strong>
+                  نمرهٔ تو: <strong className="text-base font-bold text-ink">{result.score}</strong> از{" "}
+                  <strong className="text-base font-bold text-ink">{result.maxScore}</strong>
                 </p>
                 {result.xp.previousBest > 0 ? (
                   <p className="mt-1 text-xs text-muted">
@@ -363,9 +371,9 @@ export function QuizForm({
 
             <div className="shrink-0 rounded-2xl border border-line bg-surface/85 px-4 py-3 text-center shadow-sm">
               <p className="text-[10px] font-semibold text-muted">سطح تو</p>
-              <p className="mt-0.5 text-2xl font-black leading-none text-ink">{fa(result.xp.level)}</p>
+              <p className="mt-0.5 text-2xl font-bold leading-none text-ink">{fa(result.xp.level)}</p>
               {result.xp.levelUp ? (
-                <p className="mt-2 rounded-full bg-accent px-3 py-1 text-[11px] font-black text-on-accent">
+                <p className="mt-2 rounded-full bg-accent px-3 py-1 text-[11px] font-bold text-on-accent">
                   سطح جدید! 🎉
                 </p>
               ) : (
@@ -459,7 +467,7 @@ export function QuizForm({
               data-testid="quiz-new-badges"
               className="relative mt-3 rounded-2xl border border-accent/40 bg-surface/80 px-4 py-3"
             >
-              <p className="text-xs font-black text-accent-ink">نشان تازه! 🏅</p>
+              <p className="text-xs font-bold text-accent-ink">نشان تازه! 🏅</p>
               <ul className="mt-1 space-y-0.5">
                 {result.badges.map((badge) => (
                   <li key={badge.code} className="text-[11px] leading-6 text-ink-soft">
@@ -486,19 +494,24 @@ export function QuizForm({
 
           {conceptualFeedbackEnabled ? (
             (() => {
+              const firstWrong = result.answers.find((answer) => {
+                if (answer.isCorrect) return false;
+                const question = questions.find(
+                  (item) => item.id === answer.questionId,
+                );
+                return question ? !isTextQuestion(question.type) : false;
+              });
               const next = buildConceptNext({
                 correct: result.score,
                 total: result.maxScore,
-                firstWrongQuestionId:
-                  result.answers.find((answer) => !answer.isCorrect)
-                    ?.questionId ?? null,
+                firstWrongQuestionId: firstWrong?.questionId ?? null,
               });
               return (
                 <div
                   data-testid="concept-next"
                   className="relative mt-4 rounded-2xl border border-brand/25 bg-surface/85 px-4 py-3.5"
                 >
-                  <p className="text-xs font-black text-brand-ink">
+                  <p className="text-xs font-bold text-brand-ink">
                     {next.title}
                   </p>
                   <p className="mt-1 text-sm leading-7 text-ink-soft">
@@ -530,68 +543,94 @@ export function QuizForm({
             <li
               key={question.id}
               className={`relative overflow-hidden rounded-3xl border bg-surface p-5 shadow-card transition sm:p-6 ${
-                missing
-                  ? "border-danger/60 ring-2 ring-danger/15"
-                  : answer
-                    ? answer.isCorrect
-                      ? "border-accent/45"
-                      : "border-danger/40"
-                    : "border-line hover:border-line-strong"
-              }`}
+ missing
+ ? "border-danger/60 ring-2 ring-danger/15"
+ : answer
+ ? answer.isCorrect
+ ? "border-accent/45"
+ : "border-danger/40"
+ : "border-line hover:border-line-strong"
+ }`}
             >
               <span
                 aria-hidden="true"
                 className={`absolute inset-y-0 start-0 w-1 ${
-                  missing
-                    ? "bg-danger"
-                    : answer
-                      ? answer.isCorrect
-                        ? "bg-accent"
-                        : "bg-danger"
-                      : "bg-gradient-to-b from-brand to-accent"
-                }`}
+ missing
+ ? "bg-danger"
+ : answer
+ ? answer.isCorrect
+ ? "bg-accent"
+ : "bg-danger"
+ : "bg-gradient-to-b from-brand to-accent"
+ }`}
               />
               <fieldset disabled={pending || Boolean(result)}>
                 <legend className="w-full pe-1 text-sm font-bold leading-7 text-ink sm:text-base">
                   <span
-                    className={`me-2.5 inline-grid size-7 place-items-center rounded-xl text-xs font-black ${
-                      answer
-                        ? answer.isCorrect
-                          ? "bg-accent-soft text-accent-ink"
-                          : "bg-danger-soft text-danger-ink"
-                        : "bg-brand-soft text-brand-ink"
-                    }`}
+                    className={`me-2.5 inline-grid size-7 place-items-center rounded-xl text-xs font-bold ${
+ answer
+ ? answer.isCorrect
+ ? "bg-accent-soft text-accent-ink"
+ : "bg-danger-soft text-danger-ink"
+ : "bg-brand-soft text-brand-ink"
+ }`}
                   >
                     {fa(index + 1)}
                   </span>
-                  {question.prompt}
+                  <QuestionTypeBadge type={question.type} />
+                  <span className="ms-2 inline align-middle">
+                    <QuestionPrompt prompt={question.prompt} type={question.type} />
+                  </span>
                 </legend>
 
-                {question.type === "SHORT_TEXT" ? (
-                  <input
-                    type="text"
-                    value={draft.textAnswer}
-                    onChange={(event) =>
-                      updateDraft(question.id, { textAnswer: event.target.value })
-                    }
-                    placeholder="پاسخ کوتاه…"
-                    aria-label="پاسخ کوتاه"
-                    className="mt-4 min-h-12 w-full rounded-2xl border border-line bg-surface-2/50 px-4 py-3 text-base text-ink outline-none transition placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-4 focus:ring-brand/15 disabled:bg-surface-2 disabled:text-muted"
-                  />
+                {isTextQuestion(question.type) ? (
+                  question.type === "FILL_BLANK" ? (
+                    <div className="mt-4 space-y-2">
+                      <input
+                        type="text"
+                        value={draft.textAnswer}
+                        onChange={(event) =>
+                          updateDraft(question.id, { textAnswer: event.target.value })
+                        }
+                        placeholder="پاسخ جای خالی را بنویس…"
+                        aria-label="پاسخ جای خالی"
+                        className="min-h-12 w-full rounded-2xl border border-line bg-surface-2/50 px-4 py-3 text-base text-ink outline-none transition placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-4 focus:ring-brand/15 disabled:bg-surface-2 disabled:text-muted"
+                      />
+                      <p className="text-xs leading-6 text-muted">
+                        فقط پاسخ جای خالی را بنویس؛ تفاوت حروف کوچک و بزرگ یا فاصله‌های اضافه مهم نیست.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="mt-4 space-y-2">
+                      <textarea
+                        value={draft.textAnswer}
+                        onChange={(event) =>
+                          updateDraft(question.id, { textAnswer: event.target.value })
+                        }
+                        rows={3}
+                        placeholder="با کلمات خودت توضیح بده…"
+                        aria-label="توضیح کوتاه"
+                        className="min-h-24 w-full resize-y rounded-2xl border border-line bg-surface-2/50 px-4 py-3 text-base text-ink outline-none transition placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-4 focus:ring-brand/15 disabled:bg-surface-2 disabled:text-muted"
+                      />
+                      <p className="text-xs leading-6 text-muted">
+                        مفاهیم کلیدی را در پاسخ بیاور؛ نمره‌دهی قطعی و بر اساس مفاهیم پاسخ است.
+                      </p>
+                    </div>
+                  )
                 ) : (
                   <div className="mt-4 grid gap-2.5">
                     {question.options.map((option) => (
                       <label
                         key={option.id}
-                        className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-sm transition sm:text-base has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-brand/20 ${
-                          answer
-                            ? option.id === answer.correctOptionId
-                              ? "border-accent/60 bg-accent-soft font-bold text-accent-ink"
-                              : option.id === answer.givenOptionId
-                                ? "border-danger/60 bg-danger-soft text-danger-ink"
-                                : "border-line bg-surface text-ink-soft opacity-60"
-                            : "border-line bg-surface-2/40 text-ink-soft hover:border-brand/45 hover:bg-brand-soft/40 has-[:checked]:border-brand has-[:checked]:bg-brand-soft has-[:checked]:font-bold has-[:checked]:text-brand-ink has-[:checked]:ring-1 has-[:checked]:ring-brand/40"
-                        }`}
+                        className={`group/option flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-sm shadow-[0_1px_0_0_rgb(255_255_255/0.03)_inset] transition motion-safe:hover:-translate-y-px has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-brand/20 ${
+ answer
+ ? option.id === answer.correctOptionId
+ ? "border-accent/60 bg-accent-soft font-bold text-accent-ink"
+ : option.id === answer.givenOptionId
+ ? "border-danger/60 bg-danger-soft text-danger-ink"
+ : "border-line bg-surface text-ink-soft opacity-55"
+ : "border-line bg-surface-2/40 text-ink-soft hover:border-brand/45 hover:bg-brand-soft/40 has-[:checked]:border-brand has-[:checked]:bg-gradient-to-l has-[:checked]:from-brand-soft has-[:checked]:via-brand-soft/70 has-[:checked]:to-surface has-[:checked]:font-bold has-[:checked]:text-brand-ink has-[:checked]:ring-1 has-[:checked]:ring-brand/40 has-[:checked]:shadow-[0_10px_24px_-18px_color-mix(in_srgb,var(--primary)_80%,transparent)]"
+ }`}
                       >
                         <input
                           type="radio"
@@ -603,12 +642,21 @@ export function QuizForm({
                           }
                           className="size-5 shrink-0 accent-brand"
                         />
-                        <span className="flex-1">{option.text}</span>
+                        <span className="flex-1 leading-7">{option.text}</span>
                         {answer && option.id === answer.correctOptionId ? (
-                          <CheckIcon className="size-4 shrink-0" />
+                          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent text-on-accent">
+                            <CheckIcon className="size-3.5" />
+                          </span>
                         ) : answer && option.id === answer.givenOptionId ? (
-                          <XIcon className="size-4 shrink-0" />
-                        ) : null}
+                          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-danger text-on-danger">
+                            <XIcon className="size-3.5" />
+                          </span>
+                        ) : (
+                          <span
+                            aria-hidden="true"
+                            className="size-2 shrink-0 rounded-full bg-line-strong/60 transition group-has-[:checked]/option:bg-brand"
+                          />
+                        )}
                       </label>
                     ))}
                   </div>
@@ -618,12 +666,12 @@ export function QuizForm({
               {answer ? (
                 <div
                   className={`mt-5 rounded-2xl border px-4 py-4 text-sm ${
-                    answer.isCorrect
-                      ? "border-accent/40 bg-accent-soft text-accent-ink"
-                      : "border-danger/40 bg-danger-soft text-danger-ink"
-                  }`}
+ answer.isCorrect
+ ? "border-accent/40 bg-accent-soft text-accent-ink"
+ : "border-danger/40 bg-danger-soft text-danger-ink"
+ }`}
                 >
-                  <p className="flex items-center gap-1.5 font-black">
+                  <p className="flex items-center gap-1.5 font-bold">
                     {answer.isCorrect ? (
                       <>
                         <span className="grid size-6 place-items-center rounded-full bg-accent text-on-accent">
@@ -660,7 +708,7 @@ export function QuizForm({
                       data-testid="short-answer-feedback"
                       className="mt-3 rounded-2xl border border-line bg-surface px-4 py-3 text-ink-soft"
                     >
-                      <p className="flex items-center gap-1.5 text-xs font-black text-brand-ink">
+                      <p className="flex items-center gap-1.5 text-xs font-bold text-brand-ink">
                         <SparklesIcon className="size-3.5" />
                         بازخورد نوشتاری
                       </p>
@@ -673,45 +721,59 @@ export function QuizForm({
                   {conceptualFeedbackEnabled ? (
                     <div
                       data-testid="concept-feedback"
-                      className="mt-3 space-y-2.5 rounded-2xl border border-brand/25 bg-surface px-4 py-3 text-ink-soft"
+                      className="mt-3 space-y-2.5 rounded-2xl border border-brand/25 bg-gradient-to-bl from-brand-soft/45 via-surface to-surface px-4 py-3.5 text-ink-soft shadow-[0_1px_0_0_rgb(255_255_255/0.04)_inset]"
                     >
-                      <div>
-                        <p className="text-xs font-black text-brand-ink">
-                          برداشت کلیدی
-                        </p>
-                        <p className="mt-1 text-sm leading-7">
-                          {conceptTakeaway({
-                            takeaway: answer.takeaway,
-                            explanation: answer.explanation,
-                            correctText: answer.correctText,
-                          })}
-                        </p>
+                      <div className="flex gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-ink"
+                        >
+                          <CheckIcon className="size-3.5" />
+                        </span>
+                        <div>
+                          <p className="text-xs font-bold text-brand-ink">برداشت کلیدی</p>
+                          <p className="mt-1 text-sm leading-7">
+                            {conceptTakeaway({
+                              takeaway: answer.takeaway,
+                              explanation: answer.explanation,
+                              correctText: answer.correctText,
+                            })}
+                          </p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="text-xs font-black text-danger-ink">
-                          اشتباه رایج
-                        </p>
-                        <p className="mt-1 text-sm leading-7">
-                          {conceptMisconception({
-                            misconception: answer.misconception,
-                            explanation: answer.explanation,
-                            correctText: answer.correctText,
-                          })}
-                        </p>
+                      <div className="flex gap-2.5 border-t border-line-soft pt-2.5">
+                        <span
+                          aria-hidden="true"
+                          className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg bg-danger-soft text-danger-ink"
+                        >
+                          <XIcon className="size-3.5" />
+                        </span>
+                        <div>
+                          <p className="text-xs font-bold text-danger-ink">اشتباه رایج</p>
+                          <p className="mt-1 text-sm leading-7">
+                            {conceptMisconception({
+                              misconception: answer.misconception,
+                              explanation: answer.explanation,
+                              correctText: answer.correctText,
+                            })}
+                          </p>
+                        </div>
                       </div>
-                      <div className="rounded-xl bg-surface-2 px-3 py-2.5">
-                        <p className="text-xs font-black text-ink">
-                          الان می‌توانی…
-                        </p>
+                      <div className="rounded-xl border border-line bg-surface-2/80 px-3 py-2.5">
+                        <p className="text-xs font-bold text-ink">الان می‌توانی…</p>
                         <p className="mt-1 text-xs leading-6 text-ink-soft">
                           {answer.isCorrect
                             ? "این مفهوم را در یک سؤال تازه به کار ببری و توضیح بدهی چرا پاسخ درست است."
-                            : "این اشتباه را در یک پروندهٔ بسته‌شده بررسی کنی تا باور درست جایگزین شود."}
+                            : isTextQuestion(question.type)
+                              ? "این مفهوم را دوباره در درس مرور کنی و پاسخ را با کلمات خودت کامل‌تر بنویسی."
+                              : "این اشتباه را در یک پروندهٔ بسته‌شده بررسی کنی تا باور درست جایگزین شود."}
                         </p>
-                        {!answer.isCorrect && caseFilesEnabled ? (
+                        {!answer.isCorrect &&
+                        caseFilesEnabled &&
+                        !isTextQuestion(question.type) ? (
                           <Link
                             href={`/cases?question=${encodeURIComponent(question.id)}&create=1`}
-                            className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-bold text-on-brand transition hover:bg-brand-strong"
+                            className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-bold text-on-brand shadow-[0_12px_26px_-16px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:bg-brand-strong"
                           >
                             ساختن پرونده برای این اشتباه
                             <span aria-hidden="true">←</span>
@@ -738,7 +800,7 @@ export function QuizForm({
             {nextLesson ? (
               <Link
                 href={`/courses/${courseSlug}/lessons/${nextLesson.slug}`}
-                className="inline-flex items-center gap-2 rounded-2xl bg-brand px-5 py-3 text-sm font-black text-on-brand shadow-sm transition hover:bg-brand-strong"
+                className="inline-flex items-center gap-2 rounded-2xl bg-brand px-5 py-3 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
               >
                 درس بعدی: {nextLesson.title}
                 <span aria-hidden="true">←</span>
@@ -746,7 +808,7 @@ export function QuizForm({
             ) : (
               <Link
                 href={`/courses/${courseSlug}`}
-                className="inline-flex items-center gap-2 rounded-2xl bg-brand px-5 py-3 text-sm font-black text-on-brand shadow-sm transition hover:bg-brand-strong"
+                className="inline-flex items-center gap-2 rounded-2xl bg-brand px-5 py-3 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
               >
                 بازگشت به دوره
                 <span aria-hidden="true">←</span>
@@ -764,7 +826,7 @@ export function QuizForm({
           <button
             type="submit"
             disabled={pending}
-            className="inline-flex items-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-black text-on-brand shadow-[0_16px_34px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-bold text-on-brand shadow-[0_16px_34px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
           >
             <CheckIcon className="size-4" />
             {pending ? "در حال ثبت…" : "ارسال پاسخ‌ها"}

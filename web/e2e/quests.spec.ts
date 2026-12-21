@@ -1,4 +1,5 @@
 import { expect, test, type Request } from "@playwright/test";
+import { answerAllQuestions } from "./answer-questions";
 
 /**
  * S3-B: the daily quest loop.
@@ -64,12 +65,7 @@ test.describe("daily quests", () => {
       }
     });
 
-    const questionBlocks = page.locator("fieldset");
-    const questionCount = await questionBlocks.count();
-    expect(questionCount).toBeGreaterThan(0);
-    for (let index = 0; index < questionCount; index += 1) {
-      await questionBlocks.nth(index).locator('input[type="radio"]').first().check();
-    }
+    await answerAllQuestions(page);
     await page.getByRole("button", { name: "ارسال پاسخ‌ها" }).click();
 
     await expect(page.getByText(/نمرهٔ تو:/)).toBeVisible();

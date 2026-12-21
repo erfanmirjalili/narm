@@ -57,7 +57,7 @@ export default async function NewCoursePage({ searchParams }: NewCoursePageProps
             <SparklesIcon className="size-4" />
           </span>
           <div>
-            <h2 className="text-base font-black text-ink">مشخصات اولیه</h2>
+            <h2 className="text-base font-bold text-ink">مشخصات اولیه</h2>
             <p className="mt-0.5 text-xs text-muted">
               عنوان و شناسهٔ کوتاه بعداً هم قابل ویرایش‌اند.
             </p>
@@ -108,7 +108,7 @@ export default async function NewCoursePage({ searchParams }: NewCoursePageProps
           </p>
           <button
             type="submit"
-            className="rounded-2xl bg-brand px-6 py-3 text-sm font-black text-on-brand shadow-[0_16px_34px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:bg-brand-strong"
+            className="rounded-2xl bg-brand px-6 py-3 text-sm font-bold text-on-brand shadow-[0_16px_34px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:bg-brand-strong"
           >
             ساخت پیش‌نویس
           </button>

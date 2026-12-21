@@ -27,7 +27,7 @@ export default function RootError({
         <span className="relative mx-auto grid size-16 place-items-center rounded-2xl bg-danger-soft text-3xl ring-1 ring-inset ring-danger/25">
           ⚠️
         </span>
-        <h1 className="relative mt-5 text-xl font-black text-danger-ink">
+        <h1 className="relative mt-5 text-xl font-bold text-danger-ink">
           مشکلی پیش آمد
         </h1>
         <p className="relative mx-auto mt-3 max-w-md text-sm leading-7 text-danger-ink/90">
@@ -37,7 +37,7 @@ export default function RootError({
         <button
           type="button"
           onClick={reset}
-          className="relative mt-6 rounded-2xl bg-danger px-5 py-2.5 text-sm font-black text-on-danger shadow-sm transition hover:-translate-y-0.5 hover:brightness-105"
+          className="relative mt-6 rounded-2xl bg-danger px-5 py-2.5 text-sm font-bold text-on-danger shadow-sm transition hover:-translate-y-0.5 hover:brightness-105"
         >
           تلاش دوباره
         </button>

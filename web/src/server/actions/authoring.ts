@@ -93,6 +93,10 @@ export async function addQuestionAction(formData: FormData): Promise<void> {
     .split(/[\n,]/)
     .map((answer) => answer.trim())
     .filter((answer) => answer.length > 0);
+  const keyConcepts = field(formData, "keyConcepts")
+    .split(/\r?\n/)
+    .map((concept) => concept.trim())
+    .filter((concept) => concept.length > 0);
 
   try {
     await addQuestion({ id: user.id, role: user.role }, lessonId, {
@@ -102,6 +106,7 @@ export async function addQuestionAction(formData: FormData): Promise<void> {
       options: questionOptions(formData),
       correctIndex: field(formData, "correctIndex") || undefined,
       acceptedAnswers,
+      keyConcepts,
     });
   } catch (error) {
     redirectActionError(`/teacher/courses/${slug}/edit`, AuthoringError, error);

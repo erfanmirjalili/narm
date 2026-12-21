@@ -108,7 +108,7 @@ export default async function ModerationPage({ searchParams }: ModerationPagePro
                 />
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h3 className="text-lg font-black text-ink">
+                    <h3 className="text-lg font-bold text-ink">
                       {course.title}
                     </h3>
                     <p
@@ -146,7 +146,7 @@ export default async function ModerationPage({ searchParams }: ModerationPagePro
                     <input type="hidden" name="courseId" value={course.id} />
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-1.5 rounded-2xl bg-accent px-4 py-2.5 text-sm font-black text-on-accent shadow-sm transition hover:brightness-105"
+                      className="inline-flex items-center gap-1.5 rounded-2xl bg-accent px-4 py-2.5 text-sm font-bold text-on-accent shadow-sm transition hover:brightness-105"
                     >
                       <CheckIcon className="size-4" />
                       تأیید و انتشار
@@ -199,7 +199,7 @@ export default async function ModerationPage({ searchParams }: ModerationPagePro
                     <BookIcon className="size-4" />
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-black text-ink">
+                    <p className="truncate text-sm font-bold text-ink">
                       {course.title}
                     </p>
                     <p className="mt-0.5 truncate text-[11px] text-muted" dir="ltr">

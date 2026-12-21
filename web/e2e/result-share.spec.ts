@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
+import { answerAllQuestions } from "./answer-questions";
 
 /**
  * Opt-in result sharing end to end: a real quiz attempt creates a public page
@@ -36,12 +37,7 @@ test("shares a result with a hidden name, renders the card and revokes it", asyn
     page.getByRole("heading", { name: "مقیاس‌پذیری (Scalability)" }),
   ).toBeVisible();
 
-  const questionBlocks = page.locator("fieldset");
-  const questionCount = await questionBlocks.count();
-  expect(questionCount).toBeGreaterThan(0);
-  for (let index = 0; index < questionCount; index += 1) {
-    await questionBlocks.nth(index).locator('input[type="radio"]').first().check();
-  }
+  await answerAllQuestions(page);
   await page.getByRole("button", { name: "ارسال پاسخ‌ها" }).click();
   await expect(page.getByText(/نمرهٔ تو:/)).toBeVisible();
 

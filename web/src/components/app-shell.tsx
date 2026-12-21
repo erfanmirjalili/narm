@@ -4,10 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { AccountMenu } from "@/components/account-menu";
-import { AvatarArt } from "@/components/avatar-art";
+import { ArchitectureMotif } from "@/components/architecture-motif";
 import { BrandMark } from "@/components/brand-mark";
+import { PixelPet } from "@/components/pixel-pet";
 import { ThemeSwitcher } from "@/components/theme-switcher";
-import { XpBar } from "@/components/xp-bar";
+import { XpBar, XpStrip } from "@/components/xp-bar";
+import type { PetSpecies } from "@/domain/pet";
 import {
   BoltIcon,
   BookIcon,
@@ -22,7 +24,6 @@ import {
   UsersIcon,
   XIcon,
 } from "@/components/icons";
-import { avatarFor } from "@/domain/settings/options";
 import type { CurrentUser } from "@/server/auth/guards";
 
 type NavIcon = ComponentType<{ className?: string }>;
@@ -96,6 +97,12 @@ function navGroupsForRole(
       icon: TargetIcon,
     },
     {
+      href: "/mastery",
+      label: "نقشهٔ تسلط",
+      match: (path) => path === "/mastery",
+      icon: ChartIcon,
+    },
+    {
       href: "/review",
       label: "مرور",
       match: (path) => path === "/review",
@@ -147,15 +154,20 @@ function Brand({ compact = false }: { compact?: boolean }) {
       aria-label="نارم — دوره‌ها"
       className="group flex items-center gap-2.5"
     >
-      <span className="relative grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-on-brand shadow-sm transition motion-safe:group-hover:-rotate-3 motion-safe:group-hover:scale-105">
+      <span className="relative grid size-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-on-brand shadow-[0_12px_28px_-14px_color-mix(in_srgb,var(--primary)_90%,transparent)] ring-1 ring-inset ring-white/15 transition motion-safe:group-hover:-rotate-3 motion-safe:group-hover:scale-105">
         <BrandMark className="size-5" />
         <span
           aria-hidden="true"
-          className="absolute -bottom-0.5 -end-0.5 size-2 rounded-full bg-accent ring-2 ring-canvas"
+          className="absolute -bottom-0.5 -end-0.5 size-2.5 rounded-full bg-accent ring-2 ring-canvas"
         />
       </span>
       {!compact ? (
-        <span className="text-lg font-black tracking-tight text-ink">نارم</span>
+        <span className="flex flex-col leading-none">
+          <span className="text-lg font-bold text-ink">نارم</span>
+          <span className="mt-1 hidden text-[10px] font-medium text-muted xl:block">
+            میز یادگیری زنده
+          </span>
+        </span>
       ) : null}
     </Link>
   );
@@ -164,17 +176,20 @@ function Brand({ compact = false }: { compact?: boolean }) {
 function NavItems({
   groups,
   pathname,
+  petSpecies,
   onNavigate,
 }: {
   groups: NavGroup[];
   pathname: string;
+  petSpecies: PetSpecies | null;
   onNavigate?: () => void;
 }) {
   return (
     <div className="space-y-5">
       {groups.map((group) => (
         <div key={group.label}>
-          <p className="mb-1.5 px-3 text-[10px] font-bold tracking-[0.18em] text-muted">
+          <p className="mb-2 flex items-center gap-2 px-3 text-[10px] font-bold text-muted">
+            <span aria-hidden="true" className="h-px w-3 bg-line-strong" />
             {group.label}
           </p>
           <ul className="space-y-1">
@@ -187,27 +202,34 @@ function NavItems({
                     href={link.href}
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
-                    className={`group relative flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold transition ${
-                      active
-                        ? "bg-brand-soft text-brand-ink shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_28%,transparent)]"
-                        : "text-ink-soft hover:bg-surface-2 hover:text-ink"
-                    }`}
+                    className={`group relative flex min-h-11 items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold transition ${
+ active
+ ? "bg-gradient-to-l from-brand-soft via-brand-soft/70 to-surface text-brand-ink shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_28%,transparent)]"
+ : "text-ink-soft hover:bg-surface-2 hover:text-ink"
+ }`}
                   >
                     <span
                       aria-hidden="true"
                       className={`grid size-8 shrink-0 place-items-center rounded-xl transition ${
-                        active
-                          ? "bg-gradient-to-br from-brand to-brand-ink text-on-brand shadow-sm"
-                          : "bg-surface-2 text-muted group-hover:bg-surface-3 group-hover:text-ink"
-                      }`}
+ active
+ ? "bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-on-brand shadow-[0_8px_18px_-10px_color-mix(in_srgb,var(--primary)_90%,transparent)]"
+ : "bg-surface-2 text-muted ring-1 ring-inset ring-line-soft group-hover:bg-surface-3 group-hover:text-ink"
+ }`}
                     >
-                      <Icon className="size-4" />
+                      {link.href === "/pet" && petSpecies ? (
+                        <PixelPet
+                          species={petSpecies}
+                          className="h-6 w-7 drop-shadow-[0_2px_3px_rgba(0,0,0,0.28)]"
+                        />
+                      ) : (
+                        <Icon className="size-4" />
+                      )}
                     </span>
                     <span className="truncate">{link.label}</span>
                     {active ? (
                       <span
                         aria-hidden="true"
-                        className="absolute -end-3 top-1/2 h-7 w-1 -translate-y-1/2 rounded-s-full bg-brand"
+                        className="absolute -end-3 top-1/2 h-7 w-1 -translate-y-1/2 rounded-s-full bg-gradient-to-b from-brand to-accent"
                       />
                     ) : null}
                   </Link>
@@ -221,50 +243,16 @@ function NavItems({
   );
 }
 
-function RailProfile({ user }: { user: CurrentUser }) {
-  const displayName = user.name?.trim() || user.email.split("@")[0];
-  const avatar = avatarFor(user.avatar);
-  const roleLabel =
-    user.role === "TEACHER" ? "معلم" : user.role === "ADMIN" ? "مدیر" : "یادگیرنده";
-
-  return (
-    <div className="relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-surface-2 to-surface p-3.5">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -end-6 -top-8 size-24 rounded-full bg-brand/20 blur-2xl"
-      />
-      <div className="relative flex items-center gap-3">
-        <span
-          aria-hidden="true"
-          className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-gradient-to-br from-brand via-brand-strong to-brand-ink ring-2 ring-surface"
-        >
-          <AvatarArt avatar={avatar.key} className="size-10" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold text-ink">{displayName}</p>
-          <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted">
-            <span className="rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] font-bold text-brand-ink">
-              سطح {user.level}
-            </span>
-            <span>{roleLabel}</span>
-          </p>
-        </div>
-      </div>
-      <div className="relative mt-3">
-        <XpBar xp={user.xp} level={user.level} size="full" />
-      </div>
-    </div>
-  );
-}
-
 export function AppShell({
   user,
   children,
   caseFilesEnabled = true,
+  petSpecies = null,
 }: {
   user: CurrentUser;
   children: ReactNode;
   caseFilesEnabled?: boolean;
+  petSpecies?: PetSpecies | null;
 }) {
   const pathname = usePathname() ?? "";
   const groups = navGroupsForRole(user.role, { caseFilesEnabled });
@@ -326,7 +314,8 @@ export function AppShell({
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-line/80 bg-canvas/80 backdrop-blur-xl">
-        <div className="flex h-16 items-center gap-2 px-3 sm:gap-3 sm:px-5">
+        <div className="console-topline pointer-events-none absolute inset-x-0 bottom-0 h-px opacity-70" />
+        <div className="relative flex h-16 items-center gap-2 px-3 sm:gap-3 sm:px-5">
           <button
             ref={triggerRef}
             type="button"
@@ -335,7 +324,7 @@ export function AppShell({
             aria-expanded={drawerOpen}
             aria-controls="app-mobile-nav"
             data-testid="app-menu-button"
-            className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-surface text-ink-soft transition hover:border-line-strong hover:text-ink lg:hidden"
+            className="grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-surface text-ink-soft shadow-soft transition hover:border-line-strong hover:text-ink lg:hidden"
           >
             <MenuIcon className="size-5" />
           </button>
@@ -361,13 +350,19 @@ export function AppShell({
             ) : null}
             <div
               data-testid="header-xp"
-              className="hidden rounded-2xl border border-line bg-surface/80 px-3 py-1.5 lg:block"
+              className="hidden rounded-2xl border border-line bg-surface/85 px-3 py-1.5 shadow-soft lg:block"
             >
               <XpBar xp={user.xp} level={user.level} />
             </div>
             <ThemeSwitcher />
             <AccountMenu user={user} />
           </div>
+        </div>
+        <div
+          data-testid="header-xp-mobile"
+          className="relative border-t border-line/70 px-3 py-1.5 lg:hidden"
+        >
+          <XpStrip xp={user.xp} level={user.level} />
         </div>
       </header>
 
@@ -377,20 +372,29 @@ export function AppShell({
           data-testid="app-sidebar"
           className="fixed bottom-0 start-0 top-16 z-30 hidden w-64 flex-col border-e border-line bg-surface/90 backdrop-blur-xl lg:flex"
         >
-          <div className="p-3 pb-1">
-            <RailProfile user={user} />
-          </div>
-          <nav aria-label="ناوبری اصلی" className="flex-1 overflow-y-auto p-3">
-            <NavItems groups={groups} pathname={pathname} />
+          <div
+            aria-hidden="true"
+            className="dot-grid pointer-events-none absolute inset-0 opacity-20 [mask-image:linear-gradient(to_bottom,black,transparent_60%)]"
+          />
+          <nav aria-label="ناوبری اصلی" className="relative flex-1 overflow-y-auto p-3">
+            <NavItems
+              groups={groups}
+              pathname={pathname}
+              petSpecies={petSpecies}
+            />
           </nav>
-          <div className="m-3 mt-0 rounded-2xl border border-dashed border-line-strong bg-surface-2/60 p-3.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-ink">
-              <span className="grid size-7 place-items-center rounded-lg bg-brand-soft text-brand-ink">
+          <div className="relative m-3 mt-0 overflow-hidden rounded-2xl border border-dashed border-line-strong bg-surface-2/60 p-3.5">
+            <ArchitectureMotif
+              variant="stack"
+              className="pointer-events-none absolute -bottom-6 -end-5 h-24 w-auto text-brand/15"
+            />
+            <div className="relative flex items-center gap-2 text-xs font-bold text-ink">
+              <span className="grid size-7 place-items-center rounded-lg bg-gradient-to-br from-brand-soft to-surface text-brand-ink ring-1 ring-inset ring-brand/25">
                 <BoltIcon className="size-3.5" />
               </span>
               هر روز یک قدم
             </div>
-            <p className="mt-2 text-[11px] leading-5 text-muted">
+            <p className="relative mt-2 text-[11px] leading-5 text-muted">
               یک کوییز کوتاه امروز، مسیر فردا را روشن‌تر می‌کند.
             </p>
           </div>
@@ -399,8 +403,8 @@ export function AppShell({
 
       <div
         className={`flex flex-1 flex-col transition-[padding] duration-200 motion-reduce:transition-none ${
-          showRail ? "lg:ps-64" : "lg:ps-0"
-        }`}
+ showRail ? "lg:ps-64" : "lg:ps-0"
+ }`}
       >
         {children}
       </div>
@@ -435,13 +439,11 @@ export function AppShell({
                 <XIcon className="size-4.5" />
               </button>
             </div>
-            <div className="px-3 pt-3">
-              <RailProfile user={user} />
-            </div>
             <nav aria-label="ناوبری موبایل" className="flex-1 overflow-y-auto p-3">
               <NavItems
                 groups={groups}
                 pathname={pathname}
+                petSpecies={petSpecies}
                 onNavigate={() => setDrawerPath(null)}
               />
             </nav>

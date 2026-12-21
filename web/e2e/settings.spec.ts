@@ -64,6 +64,10 @@ test("saves profile, avatar, timezone and pet preferences", async ({ page }) => 
   const accountButton = page.getByRole("button", { name: "منوی حساب کاربری" });
   await expect(accountButton).toContainText(displayName);
   await expect(accountButton.locator('svg[data-avatar="girl"]')).toBeVisible();
+  // The sidebar is navigation-only; the header owns the single profile avatar.
+  await expect(
+    page.getByTestId("app-sidebar").locator("svg[data-avatar]"),
+  ).toHaveCount(0);
 
   await page.reload();
   await expect(page.locator("#name")).toHaveValue(displayName);
@@ -120,4 +124,43 @@ test("rejects a too-short name on the server without saving", async ({ page }) =
     select: { name: true, timeZone: true },
   });
   expect(after).toEqual(before);
+});
+
+test("changes the password after verifying the current one", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings");
+
+  const current = page.locator("#currentPassword");
+  const next = page.locator("#newPassword");
+  const confirm = page.locator("#confirmPassword");
+  const submit = page.getByRole("button", { name: "تغییر رمز عبور" });
+
+  await current.fill("wrong-password-1405");
+  await next.fill("new-password-1405");
+  await confirm.fill("new-password-1405");
+  await submit.click();
+
+  await expect(page).toHaveURL(/\/settings\?passwordError=/);
+  await expect(
+    page.getByRole("alert").filter({ hasText: "رمز فعلی درست نیست." }),
+  ).toBeVisible();
+
+  await current.fill(password);
+  await next.fill("new-password-1405");
+  await confirm.fill("new-password-1405");
+  await submit.click();
+
+  await expect(page).toHaveURL(/\/settings\?passwordChanged=1/);
+  await expect(
+    page.getByRole("status").filter({ hasText: "رمز عبور با موفقیت تغییر کرد." }),
+  ).toBeVisible();
+
+  const updated = await prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { passwordHash: true },
+  });
+  expect(updated.passwordHash).toBeTruthy();
+  expect(updated.passwordHash).not.toBe("");
+  expect(await bcrypt.compare("new-password-1405", updated.passwordHash!)).toBe(true);
+  expect(await bcrypt.compare(password, updated.passwordHash!)).toBe(false);
 });

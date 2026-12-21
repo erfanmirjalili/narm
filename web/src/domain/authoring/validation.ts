@@ -1,4 +1,8 @@
 import { z } from "zod";
+import { normalizeAnswer } from "@/domain/scoring";
+import { hasBlankMarker, parseKeyConcepts, QUESTION_TYPES } from "@/domain/question-types";
+
+export { QUESTION_TYPES };
 
 /** Lower-case, hyphen-separated slugs; safe for URLs and unique keys. */
 export const slugSchema = z
@@ -46,8 +50,6 @@ export const lessonInputSchema = z.object({
 
 export type LessonInput = z.infer<typeof lessonInputSchema>;
 
-export const QUESTION_TYPES = ["SINGLE_CHOICE", "TRUE_FALSE", "SHORT_TEXT"] as const;
-
 const optionInputSchema = z.object({
   text: z.string().trim().min(1, "متن گزینه خالی است.").max(300),
 });
@@ -65,15 +67,53 @@ export const questionInputSchema = z
     options: z.array(optionInputSchema).max(6).default([]),
     correctIndex: z.coerce.number().int().min(0).max(5).optional(),
     acceptedAnswers: z.array(z.string().trim().min(1).max(100)).max(10).default([]),
+    /** `label|synonym|synonym` entries for concept-based short-answer grading. */
+    keyConcepts: z.array(z.string().trim().min(1).max(300)).max(10).default([]),
   })
   .superRefine((value, ctx) => {
-    if (value.type === "SHORT_TEXT") {
+    if (value.type === "FILL_BLANK") {
+      if (!hasBlankMarker(value.prompt)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["prompt"],
+          message: "در متن سؤال جای خالی حداقل سه زیرخط (___) بگذار.",
+        });
+      }
       if (value.acceptedAnswers.length === 0) {
         ctx.addIssue({
           code: "custom",
           path: ["acceptedAnswers"],
-          message: "برای پاسخ کوتاه حداقل یک پاسخ پذیرفته‌شده لازم است.",
+          message: "برای سؤال جای خالی حداقل یک پاسخ پذیرفته‌شده لازم است.",
         });
+      }
+      return;
+    }
+
+    if (value.type === "SHORT_TEXT") {
+      if (value.acceptedAnswers.length === 0 && value.keyConcepts.length === 0) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["acceptedAnswers"],
+          message:
+            "برای توضیح کوتاه یا پاسخ‌های پذیرفته‌شده یا مفاهیم کلیدی لازم است.",
+        });
+      }
+      if (value.keyConcepts.length > 0) {
+        const parsed = parseKeyConcepts(value.keyConcepts);
+        if (
+          parsed.length !== value.keyConcepts.length ||
+          parsed.some((concept) =>
+            concept.synonyms.every(
+              (synonym) => normalizeAnswer(synonym).length < 2,
+            ),
+          )
+        ) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["keyConcepts"],
+            message: "هر مفهوم کلیدی باید دست‌کم یک معادل دوحرفی یا بیشتر داشته باشد.",
+          });
+        }
       }
       return;
     }
@@ -113,17 +153,19 @@ export type NormalisedQuestion = {
   prompt: string;
   explanation: string | null;
   acceptedAnswers: string[];
+  keyConcepts: string[];
   options: { text: string; isCorrect: boolean; order: number }[];
 };
 
 /** Turns validated input into the row shape used by the authoring service. */
 export function normaliseQuestion(input: QuestionInput): NormalisedQuestion {
-  if (input.type === "SHORT_TEXT") {
+  if (input.type === "FILL_BLANK" || input.type === "SHORT_TEXT") {
     return {
       type: input.type,
       prompt: input.prompt,
       explanation: input.explanation,
       acceptedAnswers: input.acceptedAnswers,
+      keyConcepts: input.keyConcepts,
       options: [],
     };
   }
@@ -133,6 +175,7 @@ export function normaliseQuestion(input: QuestionInput): NormalisedQuestion {
     prompt: input.prompt,
     explanation: input.explanation,
     acceptedAnswers: [],
+    keyConcepts: [],
     options: input.options.map((option, index) => ({
       text: option.text,
       isCorrect: index === input.correctIndex,

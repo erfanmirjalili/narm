@@ -81,7 +81,7 @@ function toQuestionData(
   row: {
     id: string;
     lessonId: string;
-    type: "SINGLE_CHOICE" | "TRUE_FALSE" | "SHORT_TEXT";
+    type: "SINGLE_CHOICE" | "TRUE_FALSE" | "FILL_BLANK" | "SHORT_TEXT";
     prompt: string;
     explanation: string | null;
     takeaway: string | null;
@@ -155,6 +155,7 @@ export async function createCase(input: {
       if (
         !question ||
         question.type === "SHORT_TEXT" ||
+    question.type === "FILL_BLANK" ||
         question.options.length < 2
       ) {
         throw new CaseError(

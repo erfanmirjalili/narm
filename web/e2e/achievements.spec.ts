@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { answerAllQuestions } from "./answer-questions";
 
 test.describe("achievements", () => {
   test("guests are redirected from /achievements to login", async ({ page }) => {
@@ -43,12 +44,7 @@ test.describe("achievements", () => {
     await page.getByRole("link", { name: /مقیاس‌پذیری/ }).first().click();
     await expect(page.getByRole("heading", { name: "مقیاس‌پذیری (Scalability)" })).toBeVisible();
 
-    const questionBlocks = page.locator("fieldset");
-    const questionCount = await questionBlocks.count();
-    expect(questionCount).toBeGreaterThan(0);
-    for (let index = 0; index < questionCount; index += 1) {
-      await questionBlocks.nth(index).locator('input[type="radio"]').first().check();
-    }
+    await answerAllQuestions(page);
     await page.getByRole("button", { name: "ارسال پاسخ‌ها" }).click();
     await expect(page.getByText(/نمرهٔ تو:/)).toBeVisible();
     // The result card is the feedback loop: the new badge is announced right

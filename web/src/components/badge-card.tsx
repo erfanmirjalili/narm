@@ -25,10 +25,10 @@ export function BadgeCard({ badge }: { badge: AchievementBadge }) {
       data-testid={`badge-${badge.code}`}
       data-earned={earned ? "true" : "false"}
       className={`group relative flex flex-col overflow-hidden rounded-3xl border p-5 shadow-card transition motion-safe:hover:-translate-y-0.5 ${
-        earned
-          ? "border-accent/35 bg-surface hover:border-accent/60"
-          : "border-dashed border-line-strong bg-surface/80"
-      }`}
+ earned
+ ? "border-accent/35 bg-surface hover:border-accent/60"
+ : "border-dashed border-line-strong bg-surface/80"
+ }`}
     >
       {earned ? (
         <>
@@ -46,10 +46,10 @@ export function BadgeCard({ badge }: { badge: AchievementBadge }) {
       <div className="relative flex items-start justify-between gap-2">
         <span
           className={`relative grid size-14 place-items-center rounded-2xl transition ${
-            earned
-              ? "bg-gradient-to-br from-warn via-accent to-brand text-on-brand shadow-[0_10px_28px_-12px_color-mix(in_srgb,var(--warning)_75%,transparent)]"
-              : "bg-surface-2 text-muted ring-1 ring-inset ring-line"
-          }`}
+ earned
+ ? "bg-gradient-to-br from-warn via-accent to-brand text-on-brand shadow-[0_10px_28px_-12px_color-mix(in_srgb,var(--warning)_75%,transparent)]"
+ : "bg-surface-2 text-muted ring-1 ring-inset ring-line"
+ }`}
           aria-hidden="true"
         >
           {earned ? <AwardIcon className="size-7" /> : <LockIcon className="size-6" />}
@@ -65,7 +65,7 @@ export function BadgeCard({ badge }: { badge: AchievementBadge }) {
         )}
       </div>
 
-      <h3 className="relative mt-4 text-base font-black text-ink">{badge.title}</h3>
+      <h3 className="relative mt-4 text-base font-bold text-ink">{badge.title}</h3>
       <p className="relative mt-1 flex-1 text-sm leading-6 text-muted">{badge.description}</p>
 
       <p className="relative mt-4 border-t border-line/70 pt-3 text-[11px] leading-5 text-muted">

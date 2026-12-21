@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { ProgressBar } from "@/components/progress-bar";
 import { PetAvatar, type PetReaction } from "@/components/pet-avatar";
+import { PetRoom } from "@/components/pet-room";
 import { usePetLive } from "@/components/use-pet-live";
 import {
   BoltIcon,
@@ -39,7 +40,7 @@ const SPECIES_BLURB: Record<PetSpecies, string> = {
 };
 
 const CARE_BUTTON =
-  "inline-flex items-center gap-1.5 rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm font-bold text-ink-soft shadow-sm transition hover:-translate-y-0.5 hover:border-brand/45 hover:bg-brand-soft hover:text-brand-ink disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0";
+  "inline-flex min-h-12 items-center gap-1.5 rounded-2xl border border-line bg-surface/90 px-4 py-2.5 text-sm font-bold text-ink-soft shadow-soft backdrop-blur transition hover:-translate-y-0.5 hover:border-brand/45 hover:bg-brand-soft hover:text-brand-ink disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0";
 
 /**
  * The dedicated pet room: a large animated companion, the species gallery,
@@ -165,10 +166,10 @@ export function PetStudio({
               aria-pressed={live}
               onClick={toggleLive}
               className={`inline-flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-sm font-bold shadow-sm transition ${
-                live
-                  ? "border-brand/45 bg-brand-soft text-brand-ink"
-                  : "border-line bg-surface text-ink-soft hover:border-line-strong hover:text-ink"
-              }`}
+ live
+ ? "border-brand/45 bg-brand-soft text-brand-ink"
+ : "border-line bg-surface text-ink-soft hover:border-line-strong hover:text-ink"
+ }`}
             >
               <span
                 aria-hidden="true"
@@ -197,34 +198,17 @@ export function PetStudio({
       {petMistake}
 
       <section className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
-        <div
-          className={`relative overflow-hidden rounded-[2rem] border border-line p-6 shadow-card sm:p-7 ${
-            view.mood === "sleepy"
-              ? "bg-gradient-to-bl from-surface-3 via-surface to-surface"
-              : "bg-gradient-to-bl from-brand-soft via-surface to-surface"
-          }`}
-        >
-          <div
-            aria-hidden="true"
-            className="arcade-grid pointer-events-none absolute inset-0 opacity-25"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -end-16 -top-20 size-56 rounded-full bg-brand/20 blur-3xl"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-24 -start-12 size-56 rounded-full bg-accent/10 blur-3xl"
-          />
-
-          <div className="relative flex items-center justify-between gap-3">
-            <p className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface/80 px-3 py-1 text-[11px] font-bold text-ink-soft backdrop-blur">
+        <div className="relative isolate overflow-hidden rounded-[2rem] border border-line shadow-lift">
+          <PetRoom night={view.mood === "sleepy"} />
+          <div className="relative p-6 sm:p-7">
+          <div className="flex items-center justify-between gap-3">
+            <p className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-surface/85 px-3 py-1 text-[11px] font-bold text-ink-soft shadow-soft backdrop-blur">
               <SparklesIcon className="size-3.5 text-brand" />
               اتاق شخصی پت
             </p>
             <span
               aria-hidden="true"
-              className="grid size-10 place-items-center rounded-2xl border border-line bg-surface/80 text-xl shadow-sm backdrop-blur"
+              className="grid size-10 place-items-center rounded-2xl border border-line bg-surface/85 text-xl shadow-soft backdrop-blur"
               title={view.mood === "sleepy" ? "شب" : "روز"}
             >
               {view.mood === "sleepy" ? "🌙" : "☀️"}
@@ -258,15 +242,17 @@ export function PetStudio({
               />
             </div>
 
-            <p className="mt-1 text-xl font-black text-ink">{species.label}</p>
-            <p className="mt-0.5 text-xs font-semibold text-muted">
-              مرحلهٔ {stage.label}
-            </p>
+            <div className="inline-flex flex-col items-center rounded-2xl border border-line-soft bg-surface/85 px-4 py-2 shadow-soft backdrop-blur">
+              <p className="text-xl font-bold text-ink">{species.label}</p>
+              <p className="mt-0.5 text-xs font-semibold text-muted">
+                مرحلهٔ {stage.label}
+              </p>
+            </div>
 
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
               <p
                 data-testid="pet-mood"
-                className="inline-flex items-center gap-1.5 rounded-full border border-brand/25 bg-brand-soft px-3 py-1 text-xs font-bold text-brand-ink"
+                className="inline-flex items-center gap-1.5 rounded-full border border-brand/25 bg-brand-soft px-3 py-1 text-xs font-bold text-brand-ink shadow-soft"
               >
                 <span aria-hidden="true">{mood.glyph}</span>
                 {mood.label}
@@ -274,7 +260,7 @@ export function PetStudio({
               <p
                 data-testid="pet-activity"
                 aria-hidden="true"
-                className="rounded-full border border-line bg-surface/70 px-3 py-1 text-[11px] font-semibold text-muted"
+                className="rounded-full border border-line bg-surface/85 px-3 py-1 text-[11px] font-semibold text-muted shadow-soft backdrop-blur"
               >
                 {activityLabel}
               </p>
@@ -282,7 +268,7 @@ export function PetStudio({
 
             <div
               aria-live="polite"
-              className="relative mt-4 min-h-16 w-full rounded-3xl border border-line bg-surface/90 px-4 py-3.5 text-sm leading-7 text-ink-soft shadow-sm backdrop-blur"
+              className="relative mt-4 min-h-16 w-full rounded-3xl border border-line bg-surface/90 px-4 py-3.5 text-sm leading-7 text-ink-soft shadow-soft backdrop-blur"
             >
               <span
                 aria-hidden="true"
@@ -346,12 +332,13 @@ export function PetStudio({
                 type="button"
                 disabled={pending !== null || view.bubbleSuppressed}
                 onClick={() => void send("bubble")}
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-brand px-4 py-2.5 text-sm font-black text-on-brand shadow-sm transition hover:-translate-y-0.5 hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
+                className="inline-flex min-h-12 items-center gap-1.5 rounded-2xl bg-brand px-4 py-2.5 text-sm font-bold text-on-brand shadow-[0_14px_30px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:-translate-y-0.5 hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
               >
                 <SparklesIcon className="size-3.5" />
                 یک حرف بزن
               </button>
             </div>
+          </div>
           </div>
         </div>
 
@@ -363,7 +350,7 @@ export function PetStudio({
             />
             <div className="relative flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-bold tracking-widest text-brand-ink">
+                <p className="text-[11px] font-bold text-brand-ink">
                   پیوند شما
                 </p>
                 <p className="mt-1.5 text-sm font-bold text-ink">
@@ -400,7 +387,7 @@ export function PetStudio({
                 <BoltIcon className="size-5" />
               </span>
               <div>
-                <p className="text-sm font-black text-ink">پاداش همراهی</p>
+                <p className="text-sm font-bold text-ink">پاداش همراهی</p>
                 <p className="mt-1 text-xs leading-6 text-muted">
                   فقط اولین درس کامل‌شده در هر روز، و فقط وقتی پت فعال باشد. اگر
                   به سقف XP روزانه رسیده باشی، پرداختی انجام نمی‌شود.
@@ -417,10 +404,10 @@ export function PetStudio({
                   <li
                     key={item}
                     className={`flex items-center justify-between rounded-xl px-3 py-2 text-xs ring-1 ring-inset ${
-                      current
-                        ? "bg-brand-soft font-bold text-brand-ink ring-brand/30"
-                        : "bg-surface-2/50 text-ink-soft ring-line"
-                    }`}
+ current
+ ? "bg-brand-soft font-bold text-brand-ink ring-brand/30"
+ : "bg-surface-2/50 text-ink-soft ring-line"
+ }`}
                   >
                     <span className="flex items-center gap-2">
                       {current ? (
@@ -490,10 +477,10 @@ export function PetStudio({
                   disabled={pending !== null || active || locked}
                   onClick={() => void send("species", { species: key })}
                   className={`relative flex h-full w-full items-center gap-3 overflow-hidden rounded-3xl border p-4 text-start shadow-sm transition disabled:cursor-not-allowed ${
-                    active
-                      ? "border-brand/50 bg-gradient-to-bl from-brand-soft via-surface to-surface ring-2 ring-brand/20"
-                      : "border-line bg-surface hover:-translate-y-0.5 hover:border-brand/35 hover:shadow-card"
-                  } ${locked && !active ? "opacity-60" : ""}`}
+ active
+ ? "border-brand/50 bg-gradient-to-bl from-brand-soft via-surface to-surface ring-2 ring-brand/20"
+ : "border-line bg-surface hover:-translate-y-0.5 hover:border-brand/35 hover:shadow-card"
+ } ${locked && !active ? "opacity-60" : ""}`}
                 >
                   {active ? (
                     <span
@@ -503,10 +490,10 @@ export function PetStudio({
                   ) : null}
                   <span
                     className={`grid size-14 shrink-0 place-items-center rounded-2xl border ${
-                      active
-                        ? "border-brand/30 bg-brand-soft"
-                        : "border-line bg-surface-2/60"
-                    }`}
+ active
+ ? "border-brand/30 bg-brand-soft"
+ : "border-line bg-surface-2/60"
+ }`}
                   >
                     <PetAvatar
                       species={key}
@@ -518,10 +505,10 @@ export function PetStudio({
                     />
                   </span>
                   <span className="min-w-0">
-                    <span className="flex flex-wrap items-center gap-1.5 text-sm font-black text-ink">
+                    <span className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-ink">
                       {item.label}
                       {active ? (
-                        <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] font-black text-on-brand">
+                        <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] font-bold text-on-brand">
                           انتخاب‌شده
                         </span>
                       ) : null}
@@ -551,7 +538,7 @@ export function PetStudio({
           پت بی‌صدا شده است. برای تغییر، از{" "}
           <Link
             href="/settings"
-            className="font-black text-warn-ink underline decoration-warn/40 underline-offset-4 transition hover:decoration-warn"
+            className="font-bold text-warn-ink underline decoration-warn/40 underline-offset-4 transition hover:decoration-warn"
           >
             تنظیمات
           </Link>{" "}

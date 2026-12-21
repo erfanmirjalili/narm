@@ -107,7 +107,7 @@ export function helpLevelForAttempt(attempt: number): "NONE" | "HINT" {
 
 export type StageQuestion = {
   id: string;
-  type: "SINGLE_CHOICE" | "TRUE_FALSE" | "SHORT_TEXT";
+  type: "SINGLE_CHOICE" | "TRUE_FALSE" | "FILL_BLANK" | "SHORT_TEXT";
   order: number;
   options: readonly { id: string; text: string; isCorrect?: boolean }[];
 };
@@ -127,6 +127,7 @@ export function selectVerificationQuestion<T extends StageQuestion>(input: {
     (question) =>
       question.id !== input.original.id &&
       question.type !== "SHORT_TEXT" &&
+    question.type !== "FILL_BLANK" &&
       question.options.length >= 2,
   );
   const sameVariant = candidates

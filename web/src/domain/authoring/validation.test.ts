@@ -106,6 +106,69 @@ describe("question input", () => {
     ).toBe(false);
   });
 
+  it("requires a blank marker and accepted answers for fill-in-the-blank", () => {
+    const parsed = questionInputSchema.parse({
+      type: "FILL_BLANK",
+      prompt: "در الگوی ______، نوشتن هم‌زمان در کش و دیتابیس انجام می‌شود.",
+      acceptedAnswers: ["Write Through", "نوشتن همزمان"],
+      keyConcepts: [],
+      options: [{ text: "ignored" }],
+    });
+
+    const normalised = normaliseQuestion(parsed);
+    expect(normalised.type).toBe("FILL_BLANK");
+    expect(normalised.options).toEqual([]);
+    expect(normalised.acceptedAnswers).toEqual(["Write Through", "نوشتن همزمان"]);
+    expect(normalised.keyConcepts).toEqual([]);
+
+    expect(
+      questionInputSchema.safeParse({
+        type: "FILL_BLANK",
+        prompt: "متن بدون جای خالی",
+        acceptedAnswers: ["پاسخ"],
+      }).success,
+    ).toBe(false);
+    expect(
+      questionInputSchema.safeParse({
+        type: "FILL_BLANK",
+        prompt: "جای خالی ______",
+        acceptedAnswers: [],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("accepts concept-based key concepts for short text", () => {
+    const parsed = questionInputSchema.parse({
+      type: "SHORT_TEXT",
+      prompt: "چرا Stateless بودن سرورها مهم است؟",
+      acceptedAnswers: [],
+      keyConcepts: ["Stateless|بدون وضعیت", "نشست|session"],
+    });
+    const normalised = normaliseQuestion(parsed);
+    expect(normalised.keyConcepts).toEqual([
+      "Stateless|بدون وضعیت",
+      "نشست|session",
+    ]);
+    expect(normalised.acceptedAnswers).toEqual([]);
+
+    expect(
+      questionInputSchema.safeParse({
+        type: "SHORT_TEXT",
+        prompt: "چرا Stateless بودن سرورها مهم است؟",
+        acceptedAnswers: [],
+        keyConcepts: ["A|ب"],
+      }).success,
+    ).toBe(false);
+    expect(
+      questionInputSchema.safeParse({
+        type: "SHORT_TEXT",
+        prompt: "چرا Stateless بودن سرورها مهم است؟",
+        acceptedAnswers: [],
+        keyConcepts: ["|||"],
+      }).success,
+    ).toBe(false);
+  });
+
   it("marks exactly the chosen option as correct", () => {
     const normalised = normaliseQuestion(questionInputSchema.parse(single));
 

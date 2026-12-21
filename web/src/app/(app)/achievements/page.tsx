@@ -54,10 +54,10 @@ export default async function AchievementsPage() {
               <AwardIcon className="size-8" />
             </span>
             <div>
-              <p className="text-[11px] font-bold tracking-widest text-inverse-brand">
+              <p className="text-[11px] font-bold text-inverse-brand">
                 گنجینهٔ نشان‌ها
               </p>
-              <p className="mt-1 inline-flex items-center gap-2 rounded-full bg-inverse-surface px-3.5 py-1.5 text-sm font-black ring-1 ring-inset ring-inverse-border">
+              <p className="mt-1 inline-flex items-center gap-2 rounded-full bg-inverse-surface px-3.5 py-1.5 text-sm font-bold ring-1 ring-inset ring-inverse-border">
                 <SparklesIcon className="size-4 text-inverse-success" />
                 {summary.earnedCount} از {summary.totalCount} نشان
               </p>

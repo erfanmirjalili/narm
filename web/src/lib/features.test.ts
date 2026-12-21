@@ -5,6 +5,7 @@ const ENV_KEYS: Record<FeatureName, string> = {
   caseFiles: "FEATURE_CASE_FILES",
   petMistakes: "FEATURE_PET_MISTAKES",
   conceptualFeedback: "FEATURE_CONCEPTUAL_FEEDBACK",
+  arena: "FEATURE_ARENA",
 };
 
 const original = new Map<string, string | undefined>();

@@ -131,7 +131,7 @@ export type LearnerLesson = {
   variantCount: number;
   questions: {
     id: string;
-    type: "SINGLE_CHOICE" | "TRUE_FALSE" | "SHORT_TEXT";
+    type: "SINGLE_CHOICE" | "TRUE_FALSE" | "FILL_BLANK" | "SHORT_TEXT";
     prompt: string;
     options: { id: string; text: string }[];
   }[];

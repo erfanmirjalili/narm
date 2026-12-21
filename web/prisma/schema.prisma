@@ -20,6 +20,7 @@ enum Role {
 enum QuestionType {
   SINGLE_CHOICE
   TRUE_FALSE
+  FILL_BLANK
   SHORT_TEXT
 }
 
@@ -330,9 +331,10 @@ model Question {
   // Quiz variants let a lesson rotate between equivalent question sets on
   // repeat visits. Variant 1 is the default set.
   variant         Int          @default(1)
-  // Used to grade SHORT_TEXT answers in Sprint 1 with a normalised match.
-  // Sprint 2 replaces this with rubric-based AI feedback.
+  // Used to grade FILL_BLANK and legacy exact-match SHORT_TEXT answers.
   acceptedAnswers String[]     @default([])
+  // Concept groups for SHORT_TEXT grading. Each entry is `label|synonym|…`.
+  keyConcepts     String[]     @default([])
   /// Optional misconception that commonly leads to a wrong option; used by
   /// the closed-case cause step. Fallback copy is derived in the domain layer.
   misconception   String?
