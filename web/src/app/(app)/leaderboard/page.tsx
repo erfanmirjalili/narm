@@ -4,30 +4,14 @@ import { Avatar } from "@/components/avatar";
 import { XpAmount } from "@/components/xp-amount";
 import { BoltIcon, CrownIcon, FlameIcon, TrophyIcon, UsersIcon } from "@/components/icons";
 import { PageHeader, SectionHeader } from "@/components/ui";
+import { formatFaWeekRange } from "@/domain/format";
 import { requireUser } from "@/server/auth/guards";
 import { getFriendLeaderboard } from "@/server/services/friends";
 
 export const metadata: Metadata = { title: "لیدربورد هفتگی" };
 
-const dateFormatterCache = new Map<string, Intl.DateTimeFormat>();
-
-function dateFormatter(timeZone: string): Intl.DateTimeFormat {
-  let formatter = dateFormatterCache.get(timeZone);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat("fa-IR", {
-      timeZone,
-      day: "numeric",
-      month: "long",
-    });
-    dateFormatterCache.set(timeZone, formatter);
-  }
-  return formatter;
-}
-
 function weekLabel(start: Date, end: Date, timeZone: string): string {
-  const formatter = dateFormatter(timeZone);
-  const lastMoment = new Date(end.getTime() - 1);
-  return `${formatter.format(start)} تا ${formatter.format(lastMoment)}`;
+  return formatFaWeekRange(start, end, timeZone);
 }
 
 function fa(value: number): string {
@@ -58,6 +42,8 @@ export default async function LeaderboardPage() {
   const viewerOutsideTop =
     board.viewer !== null && !board.top.some((entry) => entry.isViewer);
   const leader = board.top[0] ?? null;
+  const hasLeader = !board.onlySelf && leader !== null && leader.xp > 0;
+  const rankedViewer = board.onlySelf ? null : board.viewer;
 
   return (
     <div className="space-y-7">
@@ -95,15 +81,21 @@ export default async function LeaderboardPage() {
             </span>
           </div>
           <p className="relative mt-2 truncate text-lg font-bold text-ink">
-            {leader ? leader.name : "هنوز رتبه‌ای نیست"}
+            {hasLeader && leader
+              ? leader.name
+              : board.onlySelf
+                ? "هنوز رقابتی نیست"
+                : "هنوز امتیازی ثبت نشده"}
           </p>
           <p className="relative mt-1 text-xs text-muted">
-            {leader ? (
+            {hasLeader && leader ? (
               <>
                 رتبهٔ ۱ · <XpAmount amount={leader.xp} /> این هفته
               </>
-            ) : (
+            ) : board.onlySelf ? (
               "با افزودن دوست، رقابت شروع می‌شود"
+            ) : (
+              "با اولین کوییز این هفته، جدول شکل می‌گیرد"
             )}
           </p>
         </div>
@@ -120,12 +112,14 @@ export default async function LeaderboardPage() {
             </span>
           </div>
           <p className="relative mt-2 text-2xl font-bold tabular-nums text-ink">
-            {board.viewer ? `#${fa(board.viewer.rank)}` : "—"}
+            {rankedViewer ? `#${fa(rankedViewer.rank)}` : "—"}
           </p>
           <p className="relative mt-1 text-xs text-muted">
-            {board.viewer
+            {rankedViewer
               ? `از بین ${fa(board.total)} نفر`
-              : "برای دیدن رتبه، یک کوییز بده"}
+              : board.onlySelf
+                ? "با افزودن دوست، رتبه‌بندی شروع می‌شود"
+                : "برای دیدن رتبه، یک کوییز بده"}
           </p>
         </div>
 
@@ -144,7 +138,7 @@ export default async function LeaderboardPage() {
             <XpAmount amount={board.viewer?.xp ?? 0} />
           </p>
           <p className="relative mt-1 text-xs text-muted">
-            هفتهٔ جدید از دوشنبه ۰۰:۰۰ شروع می‌شود
+            هفتهٔ جدید از شنبه ۰۰:۰۰ شروع می‌شود
           </p>
         </div>
       </section>
@@ -220,7 +214,7 @@ export default async function LeaderboardPage() {
               </thead>
               <tbody>
                 {board.top.map((entry) => {
-                  const medal = medals[entry.rank];
+                  const medal = entry.xp > 0 ? medals[entry.rank] : undefined;
 
                   return (
                     <tr
@@ -253,7 +247,7 @@ export default async function LeaderboardPage() {
                               تو
                             </span>
                           ) : null}
-                          {entry.rank <= 3 ? (
+                          {entry.rank <= 3 && entry.xp > 0 ? (
                             <span
                               className={`hidden rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ring-inset sm:inline ${
  medal?.badge ?? ""
@@ -272,7 +266,7 @@ export default async function LeaderboardPage() {
                       <td className="px-5 py-3.5 text-end">
                         <span className="inline-flex items-center gap-1 font-bold tabular-nums text-accent-ink">
                           <BoltIcon className="size-3.5" />
-                          {entry.xp}
+                          <XpAmount amount={entry.xp} />
                         </span>
                       </td>
                     </tr>
@@ -307,7 +301,7 @@ export default async function LeaderboardPage() {
 
       <p className="rounded-2xl border border-line bg-surface/60 px-4 py-3 text-xs leading-6 text-muted">
         رتبه‌ها از دفتر XP همین هفته محاسبه می‌شوند؛ XP هفتهٔ قبل پاک نمی‌شود، فقط
-        در رتبهٔ این هفته نمی‌آید. مرز هفته دوشنبه ۰۰:۰۰ به وقت تهران است.
+        در رتبهٔ این هفته نمی‌آید. مرز هفته شنبه ۰۰:۰۰ به وقت تهران است.
       </p>
     </div>
   );

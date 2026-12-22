@@ -4,6 +4,7 @@ import path from "node:path";
 import bcrypt from "bcryptjs";
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
+import { answerAllQuestions } from "./answer-questions";
 
 /**
  * With all Sprint 6 flags turned off the old app still works, no new cases or
@@ -197,32 +198,33 @@ test("disabled flags hide Sprint 6 UI and APIs without deleting existing data", 
   // The lesson quiz still works, records base evidence/XP, but hides the
   // conceptual feedback block and case links.
   await page.goto(`${base}/courses/system-design-basics/lessons/scalability`);
-  await page
-    .locator(
-      `input[type="radio"][value="${
-        first.options.find((option) => option.isCorrect)!.id
-      }"]`,
-    )
-    .check();
-  await page
-    .locator(
-      `input[type="radio"][value="${
-        second.options.find((option) => !option.isCorrect)!.id
-      }"]`,
-    )
-    .check();
-  // The remaining blocks are text questions; the server requires an answer
+  // The remaining questions are text questions; the server requires an answer
   // for every question of the served variant.
-  const questionBlocks = page.locator("fieldset");
-  const questionCount = await questionBlocks.count();
-  for (let index = 2; index < questionCount; index += 1) {
-    const block = questionBlocks.nth(index);
-    if ((await block.locator("textarea").count()) > 0) {
-      await block.locator("textarea").first().fill("پاسخ آزمایشی");
-    } else {
-      await block.locator('input[type="text"]').first().fill("پاسخ آزمایشی");
+  await answerAllQuestions(page, "پاسخ آزمایشی", async ({ index, retry, block, fill }) => {
+    if (retry) {
+      await fill();
+      return;
     }
-  }
+    if (index === 0) {
+      await block
+        .locator(
+          `input[type="radio"][value="${
+            first.options.find((option) => option.isCorrect)!.id
+          }"]`,
+        )
+        .check();
+    } else if (index === 1) {
+      await block
+        .locator(
+          `input[type="radio"][value="${
+            second.options.find((option) => !option.isCorrect)!.id
+          }"]`,
+        )
+        .check();
+    } else {
+      await fill();
+    }
+  });
   await page.getByRole("button", { name: "ارسال پاسخ‌ها" }).click();
   await expect(page.getByText(/نمرهٔ تو:/)).toBeVisible();
   await expect(page.getByText(/XP گرفتی/)).toBeVisible();

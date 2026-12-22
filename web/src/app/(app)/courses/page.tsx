@@ -3,9 +3,10 @@ import Link from "next/link";
 import { listPublishedCourses } from "@/server/db/courses";
 import { requireUser } from "@/server/auth/guards";
 import { ProgressBar } from "@/components/progress-bar";
-import { BookIcon, CheckIcon, SparklesIcon } from "@/components/icons";
+import { BookIcon, CheckIcon, SparklesIcon, TargetIcon } from "@/components/icons";
 import { CourseCover } from "@/components/course-cover";
 import { PageHeader, SectionHeader } from "@/components/ui";
+import { isFeatureEnabled } from "@/lib/features";
 
 export const metadata: Metadata = {
   title: "دوره‌ها",
@@ -18,6 +19,12 @@ function faNumber(value: number): string {
 export default async function CoursesPage() {
   const user = await requireUser("/courses");
   const courses = await listPublishedCourses(user.id);
+  const arenaEnabled = isFeatureEnabled("arena");
+  const firstCourse = courses[0] ?? null;
+  // First-run onboarding: shown only until the learner finishes any lesson.
+  // It is not dismissible state; completing a lesson removes it naturally.
+  const isNewLearner =
+    firstCourse !== null && courses.every((course) => course.completedCount === 0);
 
   return (
     <div className="space-y-8">
@@ -33,6 +40,101 @@ export default async function CoursesPage() {
           </span>
         }
       />
+
+      {isNewLearner && firstCourse ? (
+        <section
+          aria-labelledby="first-steps-title"
+          data-testid="first-steps"
+          className="relative isolate overflow-hidden rounded-[2rem] border border-brand/30 bg-gradient-to-bl from-brand-soft/70 via-surface to-surface p-5 shadow-card sm:p-6"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -end-16 -top-20 size-52 rounded-full bg-brand/15 blur-3xl"
+          />
+          <div className="relative flex flex-wrap items-start justify-between gap-4">
+            <div className="max-w-2xl">
+              <p className="inline-flex items-center gap-1.5 rounded-full border border-brand/25 bg-surface/80 px-3 py-1 text-[11px] font-bold text-brand-ink">
+                <SparklesIcon className="size-3.5" />
+                شروع سریع
+              </p>
+              <h2
+                id="first-steps-title"
+                className="mt-2.5 text-lg font-bold text-ink sm:text-xl"
+              >
+                سه قدم تا اولین XP
+              </h2>
+              <p className="mt-1.5 text-sm leading-7 text-muted">
+                هیچ درسی قفل نیست و لازم نیست همه‌چیز را از قبل بدانی؛ فقط قدم اول را
+                بردار.
+              </p>
+            </div>
+            <Link
+              href={`/courses/${firstCourse.slug}`}
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-2xl bg-brand px-5 py-2.5 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
+            >
+              شروع اولین دوره
+              <span aria-hidden="true">←</span>
+            </Link>
+          </div>
+
+          <ol className="relative mt-5 grid gap-3 md:grid-cols-3">
+            {[
+              {
+                title: "یک درس کوتاه بخوان",
+                text: "درس‌ها کوتاه‌اند و فقط مفهوم‌های اصلی طراحی سیستم را می‌گویند.",
+                href: `/courses/${firstCourse.slug}`,
+                action: "رفتن به دوره",
+              },
+              {
+                title: "کوییز بده و بازخورد بگیر",
+                text: "هر سؤال را جداگانه می‌بینی؛ بعد از هر پاسخ درست و توضیحش را می‌گیری.",
+                href: `/courses/${firstCourse.slug}`,
+                action: "دیدن درس‌ها",
+              },
+              ...(arenaEnabled
+                ? [
+                    {
+                      title: "بدون حساب هم آرنا هست",
+                      text: "اگر می‌خواهی اول یک بحران واقعی را امتحان کنی، آرنا بدون ثبت‌نام است.",
+                      href: "/arena",
+                      action: "ورود به آرنا",
+                    },
+                  ]
+                : [
+                    {
+                      title: "تعیین سطح اختیاری",
+                      text: "با چند سؤال کوتاه نقطهٔ شروع مناسب را پیدا کن؛ هیچ درسی قفل نمی‌شود.",
+                      href: "/placement",
+                      action: "شروع تعیین سطح",
+                    },
+                  ]),
+            ].map((step, index) => (
+              <li
+                key={step.title}
+                className="flex flex-col rounded-2xl border border-line bg-surface/85 p-4 shadow-soft"
+              >
+                <span className="grid size-8 place-items-center rounded-xl bg-brand-soft text-xs font-bold text-brand-ink ring-1 ring-inset ring-brand/20">
+                  {faNumber(index + 1)}
+                </span>
+                <h3 className="mt-3 text-sm font-bold text-ink">{step.title}</h3>
+                <p className="mt-1 flex-1 text-xs leading-6 text-muted">{step.text}</p>
+                <Link
+                  href={step.href}
+                  className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-brand-ink transition hover:text-brand"
+                >
+                  {step.action}
+                  <span aria-hidden="true">←</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+
+          <p className="relative mt-4 flex items-center gap-1.5 text-xs text-muted">
+            <TargetIcon className="size-3.5 shrink-0 text-brand" />
+            می‌توانی از داشبورد هم تعیین سطح اختیاری را شروع کنی.
+          </p>
+        </section>
+      ) : null}
 
       {courses.length === 0 ? (
         <section className="rounded-3xl border border-dashed border-line-strong bg-surface p-10 text-center shadow-card">

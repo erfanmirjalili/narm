@@ -2,6 +2,8 @@ import "dotenv/config";
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 
+import { answerAllQuestions } from "./answer-questions";
+
 /**
  * S3-G through the real UI: a short-answer response still gets its deterministic
  * score, then shows qualitative feedback that was persisted on the attempt.
@@ -15,7 +17,6 @@ async function register(page: Page, name: string, email: string) {
   await page.getByLabel("نام نمایشی").fill(name);
   await page.getByLabel("ایمیل", { exact: true }).fill(email);
   await page.getByLabel("رمز عبور", { exact: true }).fill(PASSWORD);
-  await page.getByLabel("تکرار رمز عبور").fill(PASSWORD);
   await page.getByRole("button", { name: "ساخت حساب" }).click();
   await expect(page).toHaveURL(/\/courses/);
 }
@@ -37,15 +38,18 @@ test("a short answer gets qualitative feedback and keeps its deterministic score
   ).toBeVisible();
 
   // Variant one mixes choice questions with fill-blank and two short answers.
-  const blocks = page.locator("fieldset");
-  const count = await blocks.count();
-  expect(count).toBe(5);
-
-  for (let index = 0; index < count; index += 1) {
-    const block = blocks.nth(index);
-    const radios = block.locator('input[type="radio"]');
+  await answerAllQuestions(page, "پاسخ آزمایشی", async ({ index, retry, block, fill }) => {
+    if (retry) {
+      await fill();
+      return;
+    }
+    const radios = block.locator(
+      'input[type="radio"]:not([name^="confidence-"])',
+    );
     if ((await radios.count()) > 0) {
-      const labels = block.locator("label");
+      const labels = block.locator(
+        'label:has(input[type="radio"]:not([name^="confidence-"]))',
+      );
       const optionTexts = [];
       for (let optionIndex = 0; optionIndex < (await labels.count()); optionIndex += 1) {
         optionTexts.push((await labels.nth(optionIndex).innerText()).trim());
@@ -66,7 +70,7 @@ test("a short answer gets qualitative feedback and keeps its deterministic score
     } else {
       await block.getByLabel("پاسخ جای خالی").fill("Write Through");
     }
-  }
+  });
 
   await page.getByRole("button", { name: "ارسال پاسخ‌ها" }).click();
 

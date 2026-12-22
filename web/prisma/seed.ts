@@ -334,6 +334,49 @@ async function main() {
     console.log(`  - demo user "${demoUser.email}" ready`);
   }
 
+  // Backfill base learning evidence for completed attempts created before
+  // evidence recording existed. Reusing the exact `quiz:{attempt}:{question}`
+  // key keeps this idempotent (`skipDuplicates`) and never changes scoring,
+  // XP, streaks or mastery rules.
+  const historicalAttempts = await prisma.lessonAttempt.findMany({
+    where: { completedAt: { not: null } },
+    select: {
+      id: true,
+      userId: true,
+      lessonId: true,
+      completedAt: true,
+      createdAt: true,
+      answers: { select: { questionId: true, isCorrect: true } },
+    },
+  });
+  const evidenceRows = historicalAttempts.flatMap((attempt) =>
+    attempt.answers.map((answer) => ({
+      userId: attempt.userId,
+      lessonId: attempt.lessonId,
+      questionId: answer.questionId,
+      kind: "APPLY" as const,
+      source: "QUIZ_ATTEMPT" as const,
+      sourceId: attempt.id,
+      eventKey: `quiz:${attempt.id}:${answer.questionId}`,
+      isCorrect: answer.isCorrect,
+      helpLevel: "NONE" as const,
+      occurredAt: attempt.completedAt ?? attempt.createdAt,
+    })),
+  );
+  if (evidenceRows.length > 0) {
+    let backfilled = 0;
+    for (let index = 0; index < evidenceRows.length; index += 500) {
+      const result = await prisma.learningEvidence.createMany({
+        data: evidenceRows.slice(index, index + 500),
+        skipDuplicates: true,
+      });
+      backfilled += result.count;
+    }
+    console.log(
+      `  - ${backfilled} learning evidence rows backfilled for historical attempts`,
+    );
+  }
+
   console.log(`Seed complete: course "${course.title}"`);
 }
 

@@ -1,3 +1,6 @@
+import { BrandMark } from "@/components/brand-mark";
+import { OgRtlText } from "@/components/og-rtl-text";
+
 export type ShareCardFormat = "story" | "square" | "og";
 
 export const SHARE_CARD_SIZES: Record<
@@ -8,15 +11,6 @@ export const SHARE_CARD_SIZES: Record<
   square: { width: 1080, height: 1080 },
   og: { width: 1200, height: 630 },
 };
-
-/**
- * This `next/og` version lays words out left-to-right even when a parent sets
- * `direction: rtl`, while it still shapes each Persian word correctly. For the
- * image only, reverse the word order so the sentence reads right-to-left.
- */
-function rtl(text: string): string {
-  return text.split(/\s+/).filter(Boolean).reverse().join(" ");
-}
 
 function Stat({
   label,
@@ -45,19 +39,20 @@ function Stat({
         padding: `${padding}px 12px`,
       }}
     >
-      <span style={{ fontSize: labelSize, color: "#a5b4fc" }}>{rtl(label)}</span>
-      <span
+      <OgRtlText
+        text={label}
+        style={{ fontSize: labelSize, color: "#a5b4fc" }}
+      />
+      <OgRtlText
+        text={value}
         style={{
-          display: "flex",
           marginTop: 6,
           fontSize: valueSize,
           fontWeight: 700,
           lineHeight: 1.35,
           textAlign: "center",
         }}
-      >
-        {rtl(value)}
-      </span>
+      />
     </div>
   );
 }
@@ -178,21 +173,24 @@ export function ShareCardImage({
               marginLeft: og ? 12 : 16,
               borderRadius: 22,
               background: "linear-gradient(135deg, #818cf8 0%, #4f46e5 100%)",
-              fontSize: logo * 0.42,
-              fontWeight: 700,
               color: "#ffffff",
             }}
           >
-            ن
+            <BrandMark
+              width={Math.round(logo * 0.52)}
+              height={Math.round(logo * 0.52)}
+            />
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <span style={{ fontSize: appSize, fontWeight: 700, lineHeight: 1.2 }}>
-              {rtl("نارم")}
-            </span>
+            <OgRtlText
+              text="نارم"
+              style={{ fontSize: appSize, fontWeight: 700, lineHeight: 1.2 }}
+            />
             {og ? null : (
-              <span style={{ marginTop: 4, fontSize: tagSize, color: "#a5b4fc" }}>
-                {rtl("یادگیری بازی‌وار طراحی سیستم")}
-              </span>
+              <OgRtlText
+                text="یادگیری بازی‌وار طراحی سیستم"
+                style={{ marginTop: 4, fontSize: tagSize, color: "#a5b4fc" }}
+              />
             )}
           </div>
         </div>
@@ -204,11 +202,10 @@ export function ShareCardImage({
             borderRadius: 9999,
             background: "rgba(255,255,255,0.1)",
             border: "1px solid rgba(255,255,255,0.2)",
-            fontSize: badgeSize,
             color: "#e0e7ff",
           }}
         >
-          {rtl("نتیجهٔ کوییز")}
+          <OgRtlText text="نتیجهٔ کوییز" style={{ fontSize: badgeSize }} />
         </div>
       </div>
 
@@ -222,31 +219,29 @@ export function ShareCardImage({
           position: "relative",
         }}
       >
-        <span style={{ fontSize: eyebrow, color: "#a5b4fc" }}>
-          {rtl(courseTitle)}
-        </span>
-        <span
+        <OgRtlText
+          text={courseTitle}
+          style={{ fontSize: eyebrow, color: "#a5b4fc" }}
+        />
+        <OgRtlText
+          text={lessonTitle}
           style={{
-            display: "flex",
             marginTop: og ? 6 : 10,
             fontSize: lessonSize,
             fontWeight: 700,
             lineHeight: 1.45,
           }}
-        >
-          {rtl(lessonTitle)}
-        </span>
+        />
 
         {studentName ? (
-          <span
+          <OgRtlText
+            text={studentName}
             style={{
               marginTop: og ? 4 : 8,
               fontSize: nameSize,
               color: "#c7d2fe",
             }}
-          >
-            {rtl(studentName)}
-          </span>
+          />
         ) : null}
 
         <div
@@ -260,30 +255,24 @@ export function ShareCardImage({
           <span style={{ fontSize: scoreSize, fontWeight: 700, lineHeight: 1 }}>
             {score}
           </span>
-          <span
+          <OgRtlText
+            text={`از ${maxScore}`}
             style={{
               marginBottom: scoreSub * 0.45,
               marginRight: 12,
               fontSize: scoreSub,
               color: "#a5b4fc",
             }}
-          >
-            {rtl(`از ${maxScore}`)}
-          </span>
+          />
         </div>
-        <span
+        <OgRtlText
+          text={`${percent}٪ پاسخ درست`}
           style={{
-            display: "flex",
-            width: "100%",
             marginTop: 4,
             fontSize: subLine,
             color: "#e2e8f0",
-            justifyContent: "flex-end",
-            textAlign: "right",
           }}
-        >
-          {rtl(`${percent}٪ پاسخ درست`)}
-        </span>
+        />
 
         <div
           style={{
@@ -308,13 +297,15 @@ export function ShareCardImage({
             labelSize={statLabel}
             valueSize={statValue}
           />
-          <Stat
-            label="پت"
-            value={petLabel ?? "فعال نشده"}
-            padding={og ? 8 : 14}
-            labelSize={statLabel}
-            valueSize={og ? 18 : square ? 22 : 26}
-          />
+          {petLabel ? (
+            <Stat
+              label="پت"
+              value={petLabel}
+              padding={og ? 8 : 14}
+              labelSize={statLabel}
+              valueSize={og ? 18 : square ? 22 : 26}
+            />
+          ) : null}
         </div>
       </div>
 
@@ -333,10 +324,14 @@ export function ShareCardImage({
         }}
       >
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <span style={{ fontSize: ctaSize, fontWeight: 700 }}>{rtl(cta)}</span>
-          <span style={{ marginTop: 4, fontSize: ctaSub, color: "#a5b4fc" }}>
-            {rtl("نارم؛ رایگان شروع کن")}
-          </span>
+          <OgRtlText
+            text={cta}
+            style={{ fontSize: ctaSize, fontWeight: 700 }}
+          />
+          <OgRtlText
+            text="نارم؛ رایگان شروع کن"
+            style={{ marginTop: 4, fontSize: ctaSub, color: "#a5b4fc" }}
+          />
         </div>
         <div
           style={{

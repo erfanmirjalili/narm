@@ -10,7 +10,11 @@ export const metadata: Metadata = {
 };
 
 type LoginPageProps = {
-  searchParams: Promise<{ next?: string; registered?: string }>;
+  searchParams: Promise<{
+    next?: string;
+    registered?: string;
+    reset?: string;
+  }>;
 };
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
@@ -25,7 +29,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       title="ورود به نارم"
       subtitle="برای ادامهٔ یادگیری وارد شو. پیشرفتت همان‌جاست که رهایش کردی."
     >
-      <LoginForm next={next} registered={params.registered === "1"} />
+      <LoginForm
+        next={next}
+        registered={params.registered === "1"}
+        reset={params.reset === "1"}
+      />
     </AuthShell>
   );
 }

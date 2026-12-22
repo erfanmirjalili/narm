@@ -1,6 +1,18 @@
 import { expect, test, type Request } from "@playwright/test";
 import { answerAllQuestions } from "./answer-questions";
 
+const faFormat = new Intl.NumberFormat("fa-IR");
+function fa(value: number): string {
+  return faFormat.format(value);
+}
+function faToNumber(text: string): number {
+  return Number(
+    text
+      .replace(/[^\d۰-۹]/g, "")
+      .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))),
+  );
+}
+
 /**
  * S3-B: the daily quest loop.
  *
@@ -19,7 +31,6 @@ test.describe("daily quests", () => {
     await page.getByLabel("نام نمایشی").fill("کاربر کوئست");
     await page.getByLabel("ایمیل", { exact: true }).fill(email);
     await page.getByLabel("رمز عبور", { exact: true }).fill("playwright-1405");
-    await page.getByLabel("تکرار رمز عبور", { exact: true }).fill("playwright-1405");
     await page.getByRole("button", { name: "ساخت حساب" }).click();
     await expect(page).toHaveURL(/\/courses/);
 
@@ -34,9 +45,9 @@ test.describe("daily quests", () => {
     await expect(focus).toHaveAttribute("data-status", "pending");
     await expect(practice).toHaveAttribute("data-status", "pending");
     await expect(variety).toHaveAttribute("data-status", "pending");
-    await expect(focus).toContainText("50 XP");
-    await expect(practice).toContainText("30 XP");
-    await expect(variety).toContainText("20 XP");
+    await expect(focus).toContainText("۵۰ XP");
+    await expect(practice).toContainText("۳۰ XP");
+    await expect(variety).toContainText("۲۰ XP");
 
     const focusTitle = (await focus.locator("p").first().textContent()) ?? "";
     expect(focusTitle.length).toBeGreaterThan(0);
@@ -70,15 +81,15 @@ test.describe("daily quests", () => {
 
     await expect(page.getByText(/نمرهٔ تو:/)).toBeVisible();
     const resultText = (await page.getByText(/نمرهٔ تو:/).textContent()) ?? "";
-    const scoreMatch = resultText.match(/(\d+)\s*از\s*(\d+)/);
+    const scoreMatch = resultText.match(/([۰-۹]+)\s*از\s*([۰-۹]+)/);
     expect(scoreMatch).not.toBeNull();
-    const score = Number(scoreMatch![1]);
-    const maxScore = Number(scoreMatch![2]);
+    const score = faToNumber(scoreMatch![1]!);
+    const maxScore = faToNumber(scoreMatch![2]!);
     expect(score).toBeGreaterThanOrEqual(0);
     expect(score).toBeLessThanOrEqual(maxScore);
 
     // Finishing the quiz completes the "finish a lesson" quest and shows it.
-    await expect(page.getByTestId("quest-done-practice")).toContainText("+30 XP");
+    await expect(page.getByTestId("quest-done-practice")).toContainText("+۳۰ XP");
     // Every quest this attempt moved is reported in the same result card:
     // finished ones as celebrations, the rest with their live counter.
     await expect(page.getByTestId(/quest-(done|progress)-/)).toHaveCount(3);
@@ -87,14 +98,14 @@ test.describe("daily quests", () => {
     //    quests moved by exactly the number of correct answers.
     await page.goto("/dashboard");
     await expect(practice).toHaveAttribute("data-status", "completed");
-    await expect(practice).toContainText("+30 XP");
+    await expect(practice).toContainText("+۳۰ XP");
 
-    await expect(focus).toContainText(`${Math.min(score, 5)} از 5`);
+    await expect(focus).toContainText(`${fa(Math.min(score, 5))} از ${fa(5)}`);
     await expect(focus).toHaveAttribute(
       "data-status",
       score >= 5 ? "completed" : "pending",
     );
-    await expect(variety).toContainText(`${Math.min(score, 3)} از 3`);
+    await expect(variety).toContainText(`${fa(Math.min(score, 3))} از ${fa(3)}`);
     await expect(variety).toHaveAttribute(
       "data-status",
       score >= 3 ? "completed" : "pending",
@@ -105,11 +116,11 @@ test.describe("daily quests", () => {
     const headerXpText =
       (await page
         .getByTestId("header-xp")
-        .getByText(/^\d+ XP$/)
+        .getByText(/^[۰-۹٬]+ XP$/)
         .first()
         .textContent()) ?? "";
-    expect(headerXpText).toMatch(/^\d+ XP$/);
-    const headerXp = Number(headerXpText.replace(/\D/g, ""));
+    expect(headerXpText).toMatch(/^[۰-۹٬]+ XP$/);
+    const headerXp = faToNumber(headerXpText);
 
     // 5. Replaying the identical attempt is a duplicate: no second payout,
     //    no quest completions, no XP.
@@ -132,9 +143,9 @@ test.describe("daily quests", () => {
 
     await page.reload();
     await expect(
-      page.getByTestId("header-xp").getByText(`${headerXp} XP`, { exact: true }),
+      page.getByTestId("header-xp").getByText(`${fa(headerXp)} XP`, { exact: true }),
     ).toBeVisible();
     await expect(practice).toHaveAttribute("data-status", "completed");
-    await expect(practice).toContainText("+30 XP");
+    await expect(practice).toContainText("+۳۰ XP");
   });
 });

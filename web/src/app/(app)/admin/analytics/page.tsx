@@ -7,6 +7,7 @@ import {
   parseAnalyticsRange,
 } from "@/domain/analytics/admin";
 import { getAdminAnalytics } from "@/server/services/analytics";
+import { formatFaDate } from "@/domain/format";
 import {
   BoltIcon,
   BookIcon,
@@ -30,6 +31,7 @@ function shortDay(day: string): string {
   return new Date(`${day}T00:00:00.000Z`).toLocaleDateString("fa-IR", {
     month: "short",
     day: "numeric",
+    timeZone: "UTC",
   });
 }
 
@@ -59,7 +61,7 @@ export default async function AdminAnalyticsPage({
         description="این صفحه فقط دادهٔ موجود را می‌خواند و هیچ تلاش، نمره یا XP را تغییر نمی‌دهد. مبنای بازه، روز محلی تهران و زمان ساخت تلاش‌هاست."
         actions={
           <span className="rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-xs font-semibold text-muted">
-            از {analytics.since.toISOString().slice(0, 10)}
+            از {formatFaDate(analytics.since)}
           </span>
         }
       />

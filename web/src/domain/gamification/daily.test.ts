@@ -197,4 +197,83 @@ describe("dailyRewardXp", () => {
     expect(result.awarded).toBe(0);
     expect(result.capped).toBe(true);
   });
+
+  it("consumes one grace card per missed day and keeps the streak", () => {
+    const result = dailyRewardXp({
+      ...base,
+      lastActiveDay: day("2026-12-07"),
+      currentStreak: 4,
+      graceCards: 1,
+    });
+    expect(result.streak).toBe(5);
+    expect(result.graceUsed).toBe(1);
+    expect(result.graceEarned).toBe(0);
+    expect(result.graceCards).toBe(0);
+  });
+
+  it("can spend a grace card and earn a new one at the seven-day milestone", () => {
+    const result = dailyRewardXp({
+      ...base,
+      lastActiveDay: day("2026-12-07"),
+      currentStreak: 6,
+      graceCards: 1,
+    });
+    expect(result.streak).toBe(7);
+    expect(result.graceUsed).toBe(1);
+    expect(result.graceEarned).toBe(1);
+    expect(result.graceCards).toBe(1);
+    expect(result.streakBonusXp).toBe(DAILY_REWARDS.milestoneXp);
+  });
+
+  it("restarts when missed days exceed available grace cards", () => {
+    const result = dailyRewardXp({
+      ...base,
+      lastActiveDay: day("2026-12-06"),
+      currentStreak: 9,
+      graceCards: 1,
+    });
+    expect(result.streak).toBe(1);
+    expect(result.graceUsed).toBe(0);
+    expect(result.graceCards).toBe(1);
+  });
+
+  it("earns one grace card on a seven-day milestone up to the cap", () => {
+    const earned = dailyRewardXp({
+      ...base,
+      lastActiveDay: day("2026-12-08"),
+      currentStreak: 6,
+      graceCards: 0,
+    });
+    expect(earned.streak).toBe(7);
+    expect(earned.graceEarned).toBe(1);
+    expect(earned.graceCards).toBe(1);
+
+    const capped = dailyRewardXp({
+      ...base,
+      lastActiveDay: day("2026-12-08"),
+      currentStreak: 6,
+      graceCards: DAILY_REWARDS.graceMax,
+    });
+    expect(capped.graceEarned).toBe(0);
+    expect(capped.graceCards).toBe(DAILY_REWARDS.graceMax);
+  });
+
+  it("keeps a one-day-missed streak visible while a grace card is available", () => {
+    expect(
+      displayStreak({
+        lastActiveDay: day("2026-12-07"),
+        today: base.today,
+        currentStreak: 6,
+        graceCards: 1,
+      }),
+    ).toBe(6);
+    expect(
+      displayStreak({
+        lastActiveDay: day("2026-12-07"),
+        today: base.today,
+        currentStreak: 6,
+        graceCards: 0,
+      }),
+    ).toBe(0);
+  });
 });

@@ -20,7 +20,6 @@ test.describe("adaptive path", () => {
     await page.getByLabel("نام نمایشی").fill("کاربر مسیر");
     await page.getByLabel("ایمیل", { exact: true }).fill(email);
     await page.getByLabel("رمز عبور", { exact: true }).fill("playwright-1405");
-    await page.getByLabel("تکرار رمز عبور", { exact: true }).fill("playwright-1405");
     await page.getByRole("button", { name: "ساخت حساب" }).click();
     await expect(page).toHaveURL(/\/courses/);
 
@@ -57,7 +56,7 @@ test.describe("adaptive path", () => {
     await expect(nextStep).toHaveAttribute("data-kind", /^(quest|continue)$/);
 
     await expect(page.getByRole("img", { name: /فعالیت هفت روز/ })).toBeVisible();
-    await expect(page.getByText(/پاسخ در \d+ کوییز/)).toBeVisible();
+    await expect(page.getByText(/پاسخ در [۰-۹]+ کوییز/)).toBeVisible();
     await expect(page.getByText(/هنوز موضوع ضعیفی ثبت نشده است/)).toBeVisible();
     await expect(page.getByTestId("weak-topic")).toHaveCount(0);
   });

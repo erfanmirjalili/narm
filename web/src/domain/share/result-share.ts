@@ -118,7 +118,7 @@ export function buildShareCardText(input: ShareCardInput): ShareCardText {
   const stats = [
     `سطح ${level}`,
     `${streak} روز پیاپی`,
-    input.petLabel ? `پت: ${input.petLabel}` : "پت هنوز فعال نشده",
+    ...(input.petLabel ? [`پت: ${input.petLabel}`] : []),
   ];
 
   return {

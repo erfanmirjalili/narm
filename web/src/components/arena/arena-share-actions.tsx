@@ -84,7 +84,7 @@ export function ArenaShareActions({
     <section
       aria-labelledby="arena-share"
       data-testid="arena-share"
-      className="relative mt-5 overflow-hidden rounded-[2rem] border border-line bg-surface p-5 shadow-card sm:p-6"
+      className="relative mt-4 overflow-hidden rounded-[1.75rem] border border-line bg-surface p-4 shadow-card sm:mt-5 sm:rounded-[2rem] sm:p-6"
     >
       <div
         aria-hidden="true"
@@ -100,12 +100,12 @@ export function ArenaShareActions({
               <h2 id="arena-share" className="text-sm font-bold text-ink">
                 نتیجه‌ات را به اشتراک بگذار
               </h2>
-              <p className="text-[11px] text-muted">
+              <p className="text-xs text-muted">
                 لینک عمومی است و فقط انتخاب‌های تو را بازسازی می‌کند.
               </p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-[10px] font-bold text-muted">
+          <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-[11px] font-bold text-muted">
             <SparklesIcon className="size-3" />
             بدون ذخیره در حساب
           </span>

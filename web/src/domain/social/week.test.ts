@@ -2,51 +2,51 @@ import { describe, expect, it } from "vitest";
 import { rankLeaderboard, weekRangeFor } from "./week";
 
 describe("weekly range", () => {
-  it("starts on Monday 00:00 Tehran and ends the next Monday", () => {
+  it("starts on Saturday 00:00 Tehran and ends the next Saturday", () => {
     const range = weekRangeFor(new Date("2026-12-10T12:00:00Z")); // Thursday
 
-    expect(range.startDay).toBe("2026-12-07");
-    expect(range.start.toISOString()).toBe("2026-12-06T20:30:00.000Z");
-    expect(range.end.toISOString()).toBe("2026-12-13T20:30:00.000Z");
+    expect(range.startDay).toBe("2026-12-05");
+    expect(range.start.toISOString()).toBe("2026-12-04T20:30:00.000Z");
+    expect(range.end.toISOString()).toBe("2026-12-11T20:30:00.000Z");
   });
 
-  it("keeps Sunday night in the old week and Monday midnight in the new one", () => {
-    const sundayLate = weekRangeFor(new Date("2026-12-13T20:29:59Z"));
-    expect(sundayLate.startDay).toBe("2026-12-07");
+  it("keeps Friday night in the old week and Saturday midnight in the new one", () => {
+    const fridayLate = weekRangeFor(new Date("2026-12-11T20:29:59Z"));
+    expect(fridayLate.startDay).toBe("2026-12-05");
 
-    const monday = weekRangeFor(new Date("2026-12-13T20:30:00Z"));
-    expect(monday.startDay).toBe("2026-12-14");
-    expect(monday.start.toISOString()).toBe("2026-12-13T20:30:00.000Z");
-    expect(monday.end.toISOString()).toBe("2026-12-20T20:30:00.000Z");
+    const saturday = weekRangeFor(new Date("2026-12-11T20:30:00Z"));
+    expect(saturday.startDay).toBe("2026-12-12");
+    expect(saturday.start.toISOString()).toBe("2026-12-11T20:30:00.000Z");
+    expect(saturday.end.toISOString()).toBe("2026-12-18T20:30:00.000Z");
   });
 
   it("is exactly seven days long for every day of a week", () => {
-    for (let day = 7; day <= 13; day += 1) {
+    for (let day = 5; day <= 11; day += 1) {
       const dayPart = String(day).padStart(2, "0");
       const range = weekRangeFor(new Date(`2026-12-${dayPart}T10:00:00Z`));
-      expect(range.startDay).toBe("2026-12-07");
+      expect(range.startDay).toBe("2026-12-05");
       expect(range.end.getTime() - range.start.getTime()).toBe(7 * 24 * 60 * 60 * 1000);
     }
   });
 
-  it("uses the viewer's timezone for the Monday boundary", () => {
-    // 2026-12-13 22:00 in Los Angeles (PST) is still Sunday there, while it is
-    // already Monday morning in Tehran/UTC.
-    const sundayNight = new Date("2026-12-14T06:00:00Z");
-    const la = weekRangeFor(sundayNight, "America/Los_Angeles");
-    expect(la.startDay).toBe("2026-12-07");
-    expect(la.start.toISOString()).toBe("2026-12-07T08:00:00.000Z");
-    expect(la.end.toISOString()).toBe("2026-12-14T08:00:00.000Z");
-    expect(weekRangeFor(sundayNight).startDay).toBe("2026-12-14");
+  it("uses the viewer's timezone for the Saturday boundary", () => {
+    // 2026-12-11 18:00 in Los Angeles (PST) is still Friday there, while it is
+    // already Saturday morning in Tehran/UTC.
+    const fridayNight = new Date("2026-12-12T02:00:00Z");
+    const la = weekRangeFor(fridayNight, "America/Los_Angeles");
+    expect(la.startDay).toBe("2026-12-05");
+    expect(la.start.toISOString()).toBe("2026-12-05T08:00:00.000Z");
+    expect(la.end.toISOString()).toBe("2026-12-12T08:00:00.000Z");
+    expect(weekRangeFor(fridayNight).startDay).toBe("2026-12-12");
 
-    // 2026-12-14 01:00 in Los Angeles has crossed into the new local week.
-    const monday = weekRangeFor(
-      new Date("2026-12-14T09:00:00Z"),
+    // 2026-12-12 01:00 in Los Angeles has crossed into the new local week.
+    const saturday = weekRangeFor(
+      new Date("2026-12-12T09:00:00Z"),
       "America/Los_Angeles",
     );
-    expect(monday.startDay).toBe("2026-12-14");
-    expect(monday.start.toISOString()).toBe("2026-12-14T08:00:00.000Z");
-    expect(monday.end.toISOString()).toBe("2026-12-21T08:00:00.000Z");
+    expect(saturday.startDay).toBe("2026-12-12");
+    expect(saturday.start.toISOString()).toBe("2026-12-12T08:00:00.000Z");
+    expect(saturday.end.toISOString()).toBe("2026-12-19T08:00:00.000Z");
   });
 });
 

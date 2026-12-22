@@ -17,7 +17,6 @@ test("review serves recent mistakes, pays once and stays useful for practice", a
   await page.getByLabel("نام نمایشی").fill("کاربر مرور");
   await page.getByLabel("ایمیل", { exact: true }).fill(email);
   await page.getByLabel("رمز عبور", { exact: true }).fill("playwright-1405");
-  await page.getByLabel("تکرار رمز عبور").fill("playwright-1405");
   await page.getByRole("button", { name: "ساخت حساب" }).click();
   await expect(page).toHaveURL(/\/courses/);
 
@@ -93,7 +92,7 @@ test("review serves recent mistakes, pays once and stays useful for practice", a
   await answerAllCorrectly();
 
   await expect(page.getByText(/نتیجهٔ مرور:/)).toBeVisible();
-  await expect(page.getByText(/\+15 XP گرفتی/)).toBeVisible();
+  await expect(page.getByText(/\+۱۵ XP گرفتی/)).toBeVisible();
   await expect(page.getByText("درست بود").first()).toBeVisible();
 
   // Practice again: the same mistakes can be reviewed, but XP is once per question.

@@ -10,6 +10,15 @@ import { applyAttemptToQuests, type QuestCompletion, type QuestProgress } from "
 import { getPetBond } from "@/server/services/pet";
 import { lockUserGamification } from "@/server/db/locks";
 import { recordEvidence } from "@/server/services/evidence";
+import { masteryFor, type MasteryEvidenceRow } from "@/domain/learning/mastery";
+import {
+  buildMasteryFeedback,
+  type MasteryFeedback,
+} from "@/domain/learning/mastery-feedback";
+import {
+  calibrationFor,
+  type CalibrationSummary,
+} from "@/domain/learning/calibration";
 import { isFeatureEnabled } from "@/lib/features";
 import type { PetSpecies, PetStage } from "@/domain/pet";
 import {
@@ -21,7 +30,7 @@ import {
   type StoredShortAnswerFeedback,
 } from "@/domain/ai/feedback-contract";
 import type { ShortAnswerFeedbackProvider } from "@/server/ai/feedback-provider";
-import type { AttemptPayload } from "@/domain/validation/attempt";
+import type { AttemptPayload, CheckAnswerPayload } from "@/domain/validation/attempt";
 
 export class AttemptError extends Error {
   constructor(
@@ -47,6 +56,8 @@ export type AttemptAnswerView = {
   takeaway?: string | null;
   /** AI or fallback feedback for SHORT_TEXT; `null` for choice questions. */
   feedback: StoredShortAnswerFeedback | null;
+  /** Optional self-rated confidence (1..3) given with the answer. */
+  confidence: number | null;
 };
 
 export type DailyXpView = {
@@ -59,6 +70,12 @@ export type DailyXpView = {
   streak: number;
   /** True when the daily-goal bonus was paid by this attempt. */
   goalCompleted: boolean;
+  /** Grace cards spent by this activity to cover missed days. */
+  graceUsed: number;
+  /** New grace cards earned by this attempt (7-day milestones). */
+  graceEarned: number;
+  /** Grace cards available after this activity. */
+  graceCards: number;
 };
 
 export type AttemptResponse = {
@@ -105,7 +122,33 @@ export type AttemptResponse = {
    * completed, so the quiz result can show the live counter.
    */
   questProgress: QuestProgress[];
+  /**
+   * Advisory mastery movement for this lesson: derived from raw learning
+   * evidence, never from XP or scores. Shown after the quiz result.
+   */
+  mastery: MasteryFeedback;
+  /**
+   * Advisory calibration from the optional confidence ratings submitted with
+   * this attempt. Never changes scoring, XP or access.
+   */
+  calibration: CalibrationSummary;
 };
+
+type MasteryEvidenceSelect = {
+  kind: MasteryEvidenceRow["kind"];
+  isCorrect: boolean;
+  helpLevel: MasteryEvidenceRow["helpLevel"];
+  occurredAt: Date;
+};
+
+function toMasteryRows(rows: readonly MasteryEvidenceSelect[]): MasteryEvidenceRow[] {
+  return rows.map((row) => ({
+    kind: row.kind,
+    isCorrect: row.isCorrect,
+    helpLevel: row.helpLevel,
+    occurredAt: row.occurredAt,
+  }));
+}
 
 type LessonWithKey = {
   id: string;
@@ -176,7 +219,13 @@ async function loadLesson(
 function buildAnswerViews(
   lesson: LessonWithKey,
   scored: ReturnType<typeof scoreAttempt>,
-  stored: { questionId: string; givenOptionId: string | null; givenText: string | null; isCorrect: boolean }[],
+  stored: {
+    questionId: string;
+    givenOptionId: string | null;
+    givenText: string | null;
+    isCorrect: boolean;
+    confidence?: number | null;
+  }[],
   feedbackByQuestion: ReadonlyMap<string, StoredShortAnswerFeedback> = new Map(),
 ): AttemptAnswerView[] {
   const scoredById = new Map(scored.perAnswer.map((answer) => [answer.questionId, answer]));
@@ -206,6 +255,7 @@ function buildAnswerViews(
           }
         : {}),
       feedback: feedbackByQuestion.get(question.id) ?? null,
+      confidence: storedAnswer?.confidence ?? null,
     };
   });
 }
@@ -230,6 +280,7 @@ async function findExistingAttempt(
           textAnswer: true,
           isCorrect: true,
           feedback: true,
+          confidence: true,
         },
       },
     },
@@ -244,7 +295,7 @@ async function findExistingAttempt(
 
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
-    select: { xp: true, level: true, currentStreak: true },
+    select: { xp: true, level: true, currentStreak: true, streakGraceCards: true },
   });
 
   const awarded = await prisma.xpEvent.aggregate({
@@ -273,6 +324,26 @@ async function findExistingAttempt(
     if (feedback) feedbackByQuestion.set(answer.questionId, feedback);
   }
 
+  const evidenceRows = await prisma.learningEvidence.findMany({
+    where: { userId, lessonId },
+    select: {
+      kind: true,
+      isCorrect: true,
+      helpLevel: true,
+      occurredAt: true,
+      source: true,
+      sourceId: true,
+    },
+  });
+  const replayNow = new Date();
+  const evidenceBeforeThisAttempt = evidenceRows.filter(
+    (row) => !(row.source === "QUIZ_ATTEMPT" && row.sourceId === attempt.id),
+  );
+  const mastery = buildMasteryFeedback(
+    masteryFor(toMasteryRows(evidenceBeforeThisAttempt), replayNow),
+    masteryFor(toMasteryRows(evidenceRows), replayNow),
+  );
+
   return {
     attemptId: attempt.id,
     score: attempt.score,
@@ -287,6 +358,7 @@ async function findExistingAttempt(
         givenOptionId: answer.optionId,
         givenText: answer.textAnswer,
         isCorrect: answer.isCorrect,
+        confidence: answer.confidence,
       })),
       feedbackByQuestion,
     ),
@@ -307,6 +379,9 @@ async function findExistingAttempt(
         goal: 0,
         streak: user.currentStreak,
         goalCompleted: false,
+        graceUsed: 0,
+        graceEarned: 0,
+        graceCards: user.streakGraceCards,
       },
     },
     // A replayed submit never awards anything new.
@@ -314,6 +389,77 @@ async function findExistingAttempt(
     quests: [],
     questProgress: [],
     pet: null,
+    mastery,
+    calibration: calibrationFor(
+      attempt.answers.map((answer) => ({
+        isCorrect: answer.isCorrect,
+        confidence: answer.confidence,
+      })),
+    ),
+  };
+}
+
+export type CheckAnswerResult = {
+  questionId: string;
+  isCorrect: boolean;
+  correctOptionId: string | null;
+  correctText: string | null;
+  explanation: string | null;
+  misconception?: string | null;
+  takeaway?: string | null;
+};
+
+/**
+ * Grades a single answer for immediate feedback during the quiz. Read-only:
+ * it never stores an attempt, evidence or XP, and the full attempt still has
+ * to be submitted at the end for score, XP and mastery.
+ */
+export async function checkQuestionAnswer(input: {
+  lessonId: string;
+  payload: CheckAnswerPayload;
+}): Promise<CheckAnswerResult> {
+  const lesson = await loadLesson(input.lessonId, input.payload.variant ?? 1);
+  const question = lesson.questions.find(
+    (item) => item.id === input.payload.questionId,
+  );
+  if (!question) {
+    throw new AttemptError("invalid", "این سؤال در نسخهٔ فعلی کوییز نیست.");
+  }
+
+  if (input.payload.optionId) {
+    const belongs = question.options.some(
+      (option) => option.id === input.payload.optionId,
+    );
+    if (!belongs) {
+      throw new AttemptError("invalid", "گزینهٔ انتخابی برای این سؤال معتبر نیست.");
+    }
+  }
+
+  const scored = scoreAttempt(
+    [question],
+    [
+      {
+        questionId: question.id,
+        optionId: input.payload.optionId ?? null,
+        textAnswer: input.payload.textAnswer ?? null,
+      },
+    ],
+  );
+  const answer = scored.perAnswer[0]!;
+  const includeConcept = isFeatureEnabled("conceptualFeedback");
+
+  return {
+    questionId: question.id,
+    isCorrect: answer.isCorrect,
+    correctOptionId: answer.correctOptionId,
+    correctText: answer.correctText,
+    explanation: question.explanation,
+    ...(includeConcept
+      ? {
+          misconception: question.misconception,
+          takeaway: question.takeaway,
+        }
+      : {}),
   };
 }
 
@@ -400,6 +546,7 @@ export async function submitAttempt(input: {
           currentStreak: true,
           longestStreak: true,
           lastActiveDay: true,
+          streakGraceCards: true,
           timeZone: true,
         },
       });
@@ -410,6 +557,17 @@ export async function submitAttempt(input: {
         _max: { score: true },
       });
       const previousBestCorrect = previousBest._max.score ?? 0;
+
+      const evidenceBeforeRows = await tx.learningEvidence.findMany({
+        where: { userId, lessonId },
+        select: {
+          kind: true,
+          isCorrect: true,
+          helpLevel: true,
+          occurredAt: true,
+        },
+      });
+      const masteryBefore = masteryFor(toMasteryRows(evidenceBeforeRows), now);
 
       // Streaks, the daily cap and the goal key follow the learner's own zone.
       const today = localDayStart(now, user.timeZone);
@@ -445,6 +603,7 @@ export async function submitAttempt(input: {
               questionId: answer.questionId,
               optionId: answer.optionId ?? null,
               textAnswer: answer.textAnswer ?? null,
+              confidence: answer.confidence ?? null,
               isCorrect: perAnswerById.get(answer.questionId)?.isCorrect ?? false,
             })),
           },
@@ -469,6 +628,19 @@ export async function submitAttempt(input: {
           occurredAt: now,
         })),
       );
+      const masteryAfter = masteryFor(
+        toMasteryRows([
+          ...evidenceBeforeRows,
+          ...payload.answers.map((answer) => ({
+            kind: "APPLY" as const,
+            isCorrect: perAnswerById.get(answer.questionId)?.isCorrect ?? false,
+            helpLevel: "NONE" as const,
+            occurredAt: now,
+          })),
+        ]),
+        now,
+      );
+      const masteryFeedback = buildMasteryFeedback(masteryBefore, masteryAfter);
 
       if (xpResult.awarded > 0) {
         await tx.xpEvent.create({
@@ -527,6 +699,7 @@ export async function submitAttempt(input: {
         answersToday: dayRow.totalAnswers,
         goalAwarded: dayRow.goalAwarded,
         dailyXpSoFar: dailyXpBefore + xpResult.awarded,
+        graceCards: user.streakGraceCards,
       });
 
       const dailyEvents = [
@@ -624,6 +797,7 @@ export async function submitAttempt(input: {
                   currentStreak: daily.streak,
                   longestStreak: Math.max(user.longestStreak, daily.streak),
                   lastActiveDay: today,
+                  streakGraceCards: daily.graceCards,
                 }
               : {}),
           },
@@ -661,6 +835,7 @@ export async function submitAttempt(input: {
         questProgress: quests.advanced,
         petRaw: petRawReported,
         petPaid,
+        masteryFeedback,
       };
     }, { timeout: 15_000, maxWait: 10_000 });
 
@@ -731,6 +906,7 @@ export async function submitAttempt(input: {
           givenOptionId: answer.optionId ?? null,
           givenText: answer.textAnswer ?? null,
           isCorrect: perAnswerById.get(answer.questionId)?.isCorrect ?? false,
+          confidence: answer.confidence ?? null,
         })),
         feedbackByQuestion,
       ),
@@ -763,6 +939,9 @@ export async function submitAttempt(input: {
           goal: outcome.daily.goalXp,
           streak: outcome.daily.streak,
           goalCompleted: outcome.daily.goalPaid,
+          graceUsed: outcome.daily.graceUsed,
+          graceEarned: outcome.daily.graceEarned,
+          graceCards: outcome.daily.graceCards,
         },
       },
       pet: petBond
@@ -776,6 +955,13 @@ export async function submitAttempt(input: {
       badges: outcome.badges,
       quests: outcome.quests,
       questProgress: outcome.questProgress,
+      mastery: outcome.masteryFeedback,
+      calibration: calibrationFor(
+        payload.answers.map((answer) => ({
+          isCorrect: perAnswerById.get(answer.questionId)?.isCorrect ?? false,
+          confidence: answer.confidence ?? null,
+        })),
+      ),
     };
   } catch (error) {
     if (

@@ -8,7 +8,7 @@ import { XpAmount } from "@/components/xp-amount";
 import { ArchitectureMotif } from "@/components/architecture-motif";
 import { BookIcon, BoltIcon, CheckIcon, TargetIcon } from "@/components/icons";
 import { splitLessonContent } from "@/domain/lesson-content";
-import { getLessonForLearner } from "@/server/db/courses";
+import { getLessonForLearner, getPublishedLessonMeta } from "@/server/db/courses";
 import { requireUser } from "@/server/auth/guards";
 import { RULES } from "@/domain/gamification/rules";
 import { isFeatureEnabled } from "@/lib/features";
@@ -18,8 +18,26 @@ type LessonPageProps = {
 };
 
 export async function generateMetadata({ params }: LessonPageProps): Promise<Metadata> {
-  const { lessonSlug } = await params;
-  return { title: lessonSlug };
+  const { slug, lessonSlug } = await params;
+  const meta = await getPublishedLessonMeta(slug, lessonSlug);
+  if (!meta) return { title: "درس" };
+  const plain = meta.content
+    .replace(/[#>*`_\-[\]()]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const description =
+    plain.length > 155 ? `${plain.slice(0, 152).trimEnd()}…` : plain;
+  return {
+    title: `${meta.title} | ${meta.courseTitle}`,
+    description:
+      description ||
+      `درس «${meta.title}» از دورهٔ ${meta.courseTitle} در نارم.`,
+    openGraph: {
+      title: `${meta.title} | ${meta.courseTitle}`,
+      description,
+      type: "article",
+    },
+  };
 }
 
 export default async function LessonPage({ params }: LessonPageProps) {
@@ -194,6 +212,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
         </h2>
         <div className="relative">
           <QuizForm
+            key={`${lesson.id}-${lesson.variant}`}
             courseSlug={lesson.course.slug}
             lessonId={lesson.id}
             variant={lesson.variant}

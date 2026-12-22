@@ -80,9 +80,19 @@ test.describe("desktop right rail", () => {
     await expect(
       rail.getByRole("link", { name: "بازبینی", exact: true }),
     ).toHaveCount(0);
+    await expect(rail.getByRole("link", { name: "دوره‌ها", exact: true })).toBeVisible();
+    await expect(
+      rail.getByRole("link", { name: "پنل معلم", exact: true }),
+    ).toBeVisible();
     await expect(
       rail.getByRole("link", { name: "پت من", exact: true }),
-    ).toBeVisible();
+    ).toHaveCount(0);
+    await expect(
+      rail.getByRole("link", { name: "پیشرفت من", exact: true }),
+    ).toHaveCount(0);
+    // Learner XP/streak widgets stay out of teacher headers.
+    await expect(page.getByTestId("header-xp")).toHaveCount(0);
+    await expect(page.getByTestId("header-xp-mobile")).toHaveCount(0);
   });
 
   test("an admin gets the admin links and no learner-only pet entry", async ({ page }) => {
@@ -98,6 +108,19 @@ test.describe("desktop right rail", () => {
     await expect(
       rail.getByRole("link", { name: "پیشرفت من", exact: true }),
     ).toHaveCount(0);
+    await expect(page.getByTestId("header-xp")).toHaveCount(0);
+    await expect(page.getByTestId("header-xp-mobile")).toHaveCount(0);
+  });
+
+  test("keeps the pet link in view on shorter desktop windows", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await signIn(page, "learner@narm.dev");
+
+    const petLink = page
+      .getByTestId("app-sidebar")
+      .getByRole("link", { name: "پت من", exact: true });
+    await expect(petLink).toBeVisible();
+    await expect(petLink).toBeInViewport();
   });
 });
 

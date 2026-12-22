@@ -42,6 +42,50 @@ export async function listPublishedCourses(userId: string): Promise<CourseSummar
   }));
 }
 
+export type CourseMeta = {
+  title: string;
+  description: string | null;
+};
+
+/** Public metadata for a published course (no learner data). */
+export async function getPublishedCourseMeta(slug: string): Promise<CourseMeta | null> {
+  const course = await prisma.course.findFirst({
+    where: { slug, status: "PUBLISHED" },
+    select: { title: true, description: true },
+  });
+  return course;
+}
+
+export type LessonMeta = {
+  title: string;
+  content: string;
+  courseTitle: string;
+};
+
+/** Public metadata for a lesson inside a published course (no learner data). */
+export async function getPublishedLessonMeta(
+  courseSlug: string,
+  lessonSlug: string,
+): Promise<LessonMeta | null> {
+  const lesson = await prisma.lesson.findFirst({
+    where: {
+      slug: lessonSlug,
+      course: { slug: courseSlug, status: "PUBLISHED" },
+    },
+    select: {
+      title: true,
+      content: true,
+      course: { select: { title: true } },
+    },
+  });
+  if (!lesson) return null;
+  return {
+    title: lesson.title,
+    content: lesson.content,
+    courseTitle: lesson.course.title,
+  };
+}
+
 export type CourseDetail = {
   id: string;
   slug: string;

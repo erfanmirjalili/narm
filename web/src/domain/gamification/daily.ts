@@ -16,6 +16,8 @@ export const DAILY_REWARDS = {
   goalXp: 20,
   goalLessons: 1,
   goalAnswers: 5,
+  /** Maximum streak-grace cards a learner can hold at once. */
+  graceMax: 2,
 } as const;
 
 /**
@@ -30,13 +32,34 @@ export function nextStreak(input: {
   today: Date;
   currentStreak: number;
 }): number {
+  return nextStreakWithGrace(input).streak;
+}
+
+/**
+ * Streak after counting activity, optionally spending earned grace cards to
+ * cover missed local days. One card covers exactly one missed day; if there
+ * are not enough cards the streak restarts at 1. The caller persists the
+ * returned `graceUsed` so consumption happens once per missed day.
+ */
+export function nextStreakWithGrace(input: {
+  lastActiveDay: Date | null;
+  today: Date;
+  currentStreak: number;
+  graceCards?: number;
+}): { streak: number; graceUsed: number } {
   const current = Math.max(0, Math.trunc(input.currentStreak));
-  if (!input.lastActiveDay) return 1;
+  const cards = Math.max(0, Math.trunc(input.graceCards ?? 0));
+  if (!input.lastActiveDay) return { streak: 1, graceUsed: 0 };
 
   const gap = daysBetween(input.lastActiveDay, input.today);
-  if (gap <= 0) return Math.max(1, current);
-  if (gap === 1) return current + 1;
-  return 1;
+  if (gap <= 0) return { streak: Math.max(1, current), graceUsed: 0 };
+  if (gap === 1) return { streak: current + 1, graceUsed: 0 };
+
+  const missedDays = gap - 1;
+  if (cards >= missedDays) {
+    return { streak: current + 1, graceUsed: missedDays };
+  }
+  return { streak: 1, graceUsed: 0 };
 }
 
 /** The daily goal is deliberately reachable even with wrong answers. */
@@ -59,9 +82,16 @@ export function displayStreak(input: {
   lastActiveDay: Date | null;
   today: Date;
   currentStreak: number;
+  /** Available grace cards can keep a missed-day streak alive visually. */
+  graceCards?: number;
 }): number {
   if (!input.lastActiveDay) return 0;
-  if (daysBetween(input.lastActiveDay, input.today) > 1) return 0;
+  const gap = daysBetween(input.lastActiveDay, input.today);
+  if (gap > 1) {
+    const missedDays = gap - 1;
+    const cards = Math.max(0, Math.trunc(input.graceCards ?? 0));
+    if (missedDays > cards) return 0;
+  }
   return Math.max(0, Math.trunc(input.currentStreak));
 }
 
@@ -77,6 +107,8 @@ export type DailyRewardInput = {
   goalAwarded: boolean;
   /** Everything already earned today, including this attempt's quiz XP. */
   dailyXpSoFar: number;
+  /** Available earned streak-grace cards before this activity (default 0). */
+  graceCards?: number;
 };
 
 export type DailyRewardResult = {
@@ -87,6 +119,12 @@ export type DailyRewardResult = {
   capped: boolean;
   /** Streak value after this activity. */
   streak: number;
+  /** Grace cards spent by this activity to cover missed days. */
+  graceUsed: number;
+  /** New grace cards earned by reaching a 7-day milestone. */
+  graceEarned: number;
+  /** Grace cards available after this activity. */
+  graceCards: number;
   activityXp: number;
   streakBonusXp: number;
   goalXp: number;
@@ -102,11 +140,25 @@ export type DailyRewardResult = {
  * ledger.
  */
 export function dailyRewardXp(input: DailyRewardInput): DailyRewardResult {
-  const streak = nextStreak({
+  const graceCardsBefore = Math.min(
+    DAILY_REWARDS.graceMax,
+    Math.max(0, Math.trunc(input.graceCards ?? 0)),
+  );
+  const { streak, graceUsed } = nextStreakWithGrace({
     lastActiveDay: input.lastActiveDay,
     today: input.today,
     currentStreak: input.currentStreak,
+    graceCards: graceCardsBefore,
   });
+  const graceAfterUse = graceCardsBefore - graceUsed;
+  const graceEarned =
+    input.firstActivityToday &&
+    streak > 0 &&
+    streak % DAILY_REWARDS.milestoneDays === 0 &&
+    graceAfterUse < DAILY_REWARDS.graceMax
+      ? 1
+      : 0;
+  const graceCards = graceAfterUse + graceEarned;
 
   const milestoneReached =
     input.firstActivityToday && streak > 0 && streak % DAILY_REWARDS.milestoneDays === 0;
@@ -130,6 +182,9 @@ export function dailyRewardXp(input: DailyRewardInput): DailyRewardResult {
     raw,
     capped: activityXp + streakBonusXp + goalXp < raw,
     streak,
+    graceUsed,
+    graceEarned,
+    graceCards,
     activityXp,
     streakBonusXp,
     goalXp,

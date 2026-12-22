@@ -119,6 +119,14 @@ test.describe("authoring and moderation", () => {
     await expect(page).toHaveURL(new RegExp(`/teacher/courses/${slug}/edit`));
     await expect(page.getByTestId("course-status")).toHaveText("پیش‌نویس");
 
+    // An empty draft cannot be submitted yet; the guidance is shown instead.
+    await expect(
+      page.getByRole("button", { name: "ارسال برای بازبینی" }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByText("برای ارسال به بازبینی، حداقل یک درس با یک سؤال لازم است."),
+    ).toBeVisible();
+
     // 2. Add a lesson.
     await page.locator("summary").filter({ hasText: "افزودن درس" }).click();
     await page.getByLabel("عنوان درس").fill("درس آزمایشی");

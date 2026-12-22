@@ -4,6 +4,7 @@ import { PetMistakeCard } from "@/components/pet-mistake-card";
 import { isFeatureEnabled } from "@/lib/features";
 import { requireUser } from "@/server/auth/guards";
 import { getPetView } from "@/server/services/pet";
+import { getPetLearningMirror } from "@/server/services/pet-mirror";
 import { getOrCreateDailyPetMistake } from "@/server/services/pet-mistakes";
 import { PetStudio } from "@/components/pet-studio";
 
@@ -16,16 +17,18 @@ export default async function PetPage() {
   if (user.role === "ADMIN") redirect("/admin/moderation");
 
   const now = new Date();
-  const [view, petMistake] = await Promise.all([
+  const [view, petMistake, mirror] = await Promise.all([
     getPetView(user.id, now, user.timeZone),
     isFeatureEnabled("petMistakes")
       ? getOrCreateDailyPetMistake(user.id, now, user.timeZone)
       : Promise.resolve(null),
+    getPetLearningMirror(user.id, now, user.timeZone),
   ]);
 
   return (
     <PetStudio
       initialView={view}
+      mirror={mirror}
       petMistake={
         petMistake ? (
           <PetMistakeCard

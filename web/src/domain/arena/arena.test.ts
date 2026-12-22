@@ -40,11 +40,12 @@ function allPaths(scenario: ArenaScenario): number[][] {
 }
 
 describe("Arena catalog and scenarios", () => {
-  it("ships the three public scenarios with stable unique slugs", () => {
+  it("ships the public scenarios with stable unique slugs", () => {
     expect(ARENA_SCENARIOS.map((scenario) => scenario.slug)).toEqual([
       "last-ticket",
       "friday-rush",
       "duplicate-message",
+      "hot-key",
     ]);
     expect(new Set(ARENA_SCENARIOS.map((scenario) => scenario.slug)).size).toBe(
       ARENA_SCENARIOS.length,

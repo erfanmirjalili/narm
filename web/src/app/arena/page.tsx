@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ArchitectureMotif, SparkGlyph } from "@/components/architecture-motif";
 import { BrandMark } from "@/components/brand-mark";
+import { ArenaDistribution } from "@/components/arena/arena-distribution";
 import {
   ArrowLeftIcon,
   BoltIcon,
@@ -14,16 +15,21 @@ import {
   TargetIcon,
 } from "@/components/icons";
 import { ARENA_SCENARIOS, featuredArenaScenario } from "@/domain/arena/catalog";
+import {
+  weeklyArenaScenario,
+  type ArenaScoreDistribution,
+} from "@/domain/arena/weekly";
 import { isFeatureEnabled } from "@/lib/features";
+import { getArenaWeekDistribution } from "@/server/services/arena-aggregate";
 
 export const metadata: Metadata = {
   title: "آرنای نارم | بازی بحران طراحی سیستم",
   description:
-    "سه بحران واقعی طراحی سیستم، چهار تصمیم در هر سناریو و حدود سه دقیقه. بدون ثبت‌نام بازی کن و نتیجه‌ات را با دوستانت به اشتراک بگذار.",
+    "چهار بحران واقعی طراحی سیستم، چهار تصمیم در هر سناریو و حدود سه دقیقه. بدون ثبت‌نام بازی کن و نتیجه‌ات را با دوستانت به اشتراک بگذار.",
   openGraph: {
     title: "آرنای نارم | بازی بحران طراحی سیستم",
     description:
-      "سه بحران واقعی طراحی سیستم، چهار تصمیم در هر سناریو. بدون ثبت‌نام، بدون XP، فقط تصمیم‌های تو.",
+      "چهار بحران واقعی طراحی سیستم، چهار تصمیم در هر سناریو. بدون ثبت‌نام، بدون XP، فقط تصمیم‌های تو.",
     siteName: "نارم",
     locale: "fa_IR",
     type: "website",
@@ -32,7 +38,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "آرنای نارم | بازی بحران طراحی سیستم",
     description:
-      "سه بحران واقعی طراحی سیستم، چهار تصمیم در هر سناریو. بدون ثبت‌نام بازی کن.",
+      "چهار بحران واقعی طراحی سیستم، چهار تصمیم در هر سناریو. بدون ثبت‌نام بازی کن.",
   },
 };
 
@@ -44,8 +50,8 @@ const rules = [
   },
   {
     icon: LayersIcon,
-    title: "سه بحران",
-    text: "هم‌زمانی فروش بلیت، ترافیک فروش ویژه و پیام‌های تکراری صف؛ هر کدام یک دنیای متفاوت.",
+    title: "چهار بحران",
+    text: "هم‌زمانی فروش بلیت، ترافیک فروش ویژه، پیام‌های تکراری صف و یک کلید داغ؛ هر کدام یک دنیای متفاوت.",
   },
   {
     icon: ClockIcon,
@@ -59,6 +65,15 @@ export default async function ArenaHubPage() {
   if (!isFeatureEnabled("arena")) notFound();
 
   const featured = featuredArenaScenario();
+  const weekly = weeklyArenaScenario(new Date());
+  let weeklyDistribution: ArenaScoreDistribution | null = null;
+  try {
+    weeklyDistribution = (await getArenaWeekDistribution(weekly.scenario.slug))
+      .distribution;
+  } catch (error) {
+    // The Arena stays fully playable even if aggregate stats are unavailable.
+    console.error("[arena-hub] weekly distribution unavailable", error);
+  }
 
   return (
     <div data-testid="arena-hub">
@@ -105,8 +120,9 @@ export default async function ArenaHubPage() {
             </h1>
 
             <p className="mt-5 max-w-xl text-sm leading-8 text-inverse-text-soft sm:text-base">
-              سه سناریوی واقعی طراحی سیستم، چهار تصمیم در هر کدام و یک نتیجهٔ
-              ۰ تا ۱۰۰. بدون حساب کاربری، بدون XP و بدون زمان‌سنج اجباری.
+              {ARENA_SCENARIOS.length.toLocaleString("fa-IR")} سناریوی واقعی طراحی
+              سیستم، چهار تصمیم در هر کدام و یک نتیجهٔ ۰ تا ۱۰۰. بدون حساب کاربری،
+              بدون XP و بدون زمان‌سنج اجباری.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -121,14 +137,14 @@ export default async function ArenaHubPage() {
                 href="#scenarios"
                 className="inline-flex min-h-12 items-center rounded-2xl border border-inverse-border bg-inverse-surface px-5 py-3 text-sm font-semibold text-inverse-text-soft transition hover:bg-inverse-surface-strong hover:text-inverse-text"
               >
-                دیدن هر سه سناریو
+                دیدن همهٔ سناریوها
               </Link>
             </div>
 
             <ul className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-inverse-muted">
               <li className="inline-flex items-center gap-1.5">
                 <CheckIcon className="size-3.5 text-inverse-success" />
-                ۳ سناریو
+                {ARENA_SCENARIOS.length.toLocaleString("fa-IR")} سناریو
               </li>
               <li className="inline-flex items-center gap-1.5">
                 <CheckIcon className="size-3.5 text-inverse-success" />
@@ -209,6 +225,70 @@ export default async function ArenaHubPage() {
         </div>
       </section>
 
+      <section
+        aria-labelledby="weekly-title"
+        data-testid="arena-weekly"
+        className="relative mt-8 overflow-hidden rounded-[2rem] border border-accent/30 bg-gradient-to-bl from-accent-soft/60 via-surface to-surface p-5 shadow-card sm:p-7"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -end-16 -top-20 size-56 rounded-full bg-accent/10 blur-3xl"
+        />
+        <div className="relative grid gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-center">
+          <div className="min-w-0">
+            <p className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-surface/80 px-3 py-1 text-[11px] font-bold text-accent-ink">
+              <SparklesIcon className="size-3.5" />
+              چالش مشترک این هفته
+            </p>
+            <h2
+              id="weekly-title"
+              className="mt-3 text-xl font-bold leading-[1.45] text-ink sm:text-2xl"
+            >
+              این هفته همه یک بحران را بازی می‌کنند
+            </h2>
+            <p className="mt-1.5 text-sm font-bold text-accent-ink">
+              {weekly.scenario.title} · {weekly.scenario.hook}
+            </p>
+            <p className="mt-2 max-w-xl text-sm leading-7 text-muted">
+              {weekly.scenario.summary}
+            </p>
+            <p className="mt-2 text-xs leading-6 text-muted">
+              هر هفته یک سناریوی مشترک انتخاب می‌شود تا نتیجه‌ات را با بقیه
+              مقایسه کنی. نتیجه در حسابت ذخیره نمی‌شود؛ فقط امتیاز به‌صورت
+              ناشناس و تجمیعی برای توزیع همین هفته شمرده می‌شود.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <Link
+                href={`/arena/${weekly.scenario.slug}`}
+                data-testid="arena-weekly-cta"
+                className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-brand px-5 py-3 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
+              >
+                شروع چالش هفته
+                <ArrowLeftIcon className="size-4" />
+              </Link>
+              <span className="text-xs font-medium text-muted">
+                هفتهٔ جدید، سناریوی جدید
+              </span>
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            {weeklyDistribution ? (
+              <ArenaDistribution
+                distribution={weeklyDistribution}
+                compact
+              />
+            ) : (
+              <div className="rounded-2xl border border-dashed border-line-strong bg-surface/85 p-4 text-xs leading-6 text-muted">
+                توزیع امتیاز این هفته وقتی نمایش داده می‌شود که حداقل ۵ نفر
+                چالش را بازی کرده باشند. هیچ نام، حساب یا انتخاب فردی در این
+                آمار ذخیره نمی‌شود.
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
       <section aria-labelledby="scenarios" className="mt-12" id="scenarios">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="max-w-2xl">
@@ -225,11 +305,11 @@ export default async function ArenaHubPage() {
             </p>
           </div>
           <span className="rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-muted">
-            {ARENA_SCENARIOS.length} سناریو · هر کدام ۴ تصمیم
+            {ARENA_SCENARIOS.length.toLocaleString("fa-IR")} سناریو · هر کدام ۴ تصمیم
           </span>
         </div>
 
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {ARENA_SCENARIOS.map((scenario, index) => (
             <article
               key={scenario.slug}
@@ -251,9 +331,16 @@ export default async function ArenaHubPage() {
                 <span className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-brand-soft to-surface-2 text-brand-ink ring-1 ring-inset ring-brand/20 shadow-soft">
                   <TargetIcon className="size-5" />
                 </span>
-                <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[10px] font-bold text-muted">
-                  {scenario.durationLabel}
-                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {scenario.slug === weekly.scenario.slug ? (
+                    <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[10px] font-bold text-accent-ink ring-1 ring-inset ring-accent/25">
+                      چالش هفته
+                    </span>
+                  ) : null}
+                  <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[10px] font-bold text-muted">
+                    {scenario.durationLabel}
+                  </span>
+                </div>
               </div>
               <p className="relative mt-4 text-[10px] font-bold tracking-wide text-brand-ink">
                 {scenario.englishTitle}

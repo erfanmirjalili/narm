@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { BrandMark } from "@/components/brand-mark";
+import { formatFaDate } from "@/domain/format";
 import { PET_SPECIES_META, PET_STAGE_META } from "@/domain/pet";
 import {
   buildShareCardText,
@@ -101,9 +102,7 @@ export default async function ShareResultPage({ params }: SharePageProps) {
     level: share.level,
     petLabel,
   });
-  const expiry = new Intl.DateTimeFormat("fa-IR", {
-    dateStyle: "medium",
-  }).format(share.expiresAt);
+  const expiry = formatFaDate(share.expiresAt);
 
   return (
     <main className="relative mx-auto flex w-full max-w-2xl flex-col px-4 py-6 sm:py-10">
@@ -191,7 +190,11 @@ export default async function ShareResultPage({ params }: SharePageProps) {
             {percent}٪ پاسخ درست
           </p>
 
-          <dl className="mt-6 grid grid-cols-3 gap-2.5 text-center">
+          <dl
+            className={`mt-6 grid gap-2.5 text-center ${
+              petLabel ? "grid-cols-3" : "grid-cols-2"
+            }`}
+          >
             <div className="rounded-2xl border border-inverse-border bg-inverse-surface px-2 py-3.5 backdrop-blur">
               <dt className="text-[11px] font-semibold text-inverse-brand">
                 روز پیاپی
@@ -202,12 +205,14 @@ export default async function ShareResultPage({ params }: SharePageProps) {
               <dt className="text-[11px] font-semibold text-inverse-brand">سطح</dt>
               <dd className="mt-1.5 text-xl font-bold">{share.level}</dd>
             </div>
-            <div className="rounded-2xl border border-inverse-border bg-inverse-surface px-2 py-3.5 backdrop-blur">
-              <dt className="text-[11px] font-semibold text-inverse-brand">پت</dt>
-              <dd className="mt-1.5 text-sm font-bold leading-6">
-                {petLabel ?? "فعال نشده"}
-              </dd>
-            </div>
+            {petLabel ? (
+              <div className="rounded-2xl border border-inverse-border bg-inverse-surface px-2 py-3.5 backdrop-blur">
+                <dt className="text-[11px] font-semibold text-inverse-brand">پت</dt>
+                <dd className="mt-1.5 text-sm font-bold leading-6">
+                  {petLabel}
+                </dd>
+              </div>
+            ) : null}
           </dl>
         </div>
       </section>

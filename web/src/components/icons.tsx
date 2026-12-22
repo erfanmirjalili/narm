@@ -227,6 +227,26 @@ export function FlameIcon(props: IconProps) {
 }
 
 /** Profile details in settings and forms. */
+export function EyeIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
+export function EyeOffIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 4l16 16" />
+      <path d="M9.9 5.7A10.4 10.4 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16.4 16.4 0 0 1-3.3 4.1M6.3 7.6A16.6 16.6 0 0 0 2.5 12S6 18.5 12 18.5c1.2 0 2.3-.2 3.3-.6" />
+      <path d="M10.1 10.1a2.7 2.7 0 0 0 3.8 3.8" />
+    </svg>
+  );
+}
+
+/** Profile details in settings and forms. */
 export function UserIcon(props: IconProps) {
   return (
     <svg {...base} {...props}>

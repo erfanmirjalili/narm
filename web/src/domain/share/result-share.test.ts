@@ -93,4 +93,21 @@ describe("share text", () => {
     expect(text.stats).toContain("پت: خرچنگ · نوزاد");
     expect(text.description).toContain("سطح 2");
   });
+
+  it("omits the pet stat when the learner has no pet yet", () => {
+    const text = buildShareCardText({
+      courseTitle: "طراحی سیستم",
+      lessonTitle: "مقدمه",
+      score: 2,
+      maxScore: 4,
+      studentName: null,
+      streak: 0,
+      level: 1,
+      petLabel: null,
+    });
+
+    expect(text.stats).toEqual(["سطح 1", "0 روز پیاپی"]);
+    expect(text.description).not.toContain("فعال نشده");
+    expect(text.description).not.toContain("پت:");
+  });
 });

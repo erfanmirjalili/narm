@@ -25,6 +25,8 @@ import {
 import { APP_TIME_ZONE } from "@/domain/local-day";
 import { friendEmailSchema, friendshipIdSchema } from "@/domain/social/validation";
 import { rankLeaderboard, weekRangeFor, type RankedBoard, type WeekRange } from "@/domain/social/week";
+import { prisma } from "@/lib/prisma";
+import { awardEligibleBadges } from "./badges";
 
 export class SocialError extends Error {
   constructor(
@@ -38,6 +40,39 @@ export class SocialError extends Error {
 
 function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+}
+
+/**
+ * Best-effort badge refresh for both sides of a new friendship. Badge writes
+ * are a pure record and never grant XP, so a failure must not undo or block
+ * the friendship that is already persisted.
+ */
+export async function awardFriendshipBadgesBestEffort(
+  firstId: string,
+  secondId: string,
+): Promise<void> {
+  try {
+    const [first, second] = await Promise.all(
+      [firstId, secondId].map((id) =>
+        prisma.user.findUnique({
+          where: { id },
+          select: { currentStreak: true, level: true },
+        }),
+      ),
+    );
+    await Promise.all([
+      awardEligibleBadges(prisma, firstId, {
+        currentStreak: first?.currentStreak ?? 0,
+        level: first?.level ?? 1,
+      }),
+      awardEligibleBadges(prisma, secondId, {
+        currentStreak: second?.currentStreak ?? 0,
+        level: second?.level ?? 1,
+      }),
+    ]);
+  } catch {
+    // Best-effort consistency check; friendship acceptance already succeeded.
+  }
 }
 
 export type SendRequestResult = {
@@ -115,6 +150,8 @@ export async function acceptFriendRequest(
   if (!accepted) {
     throw new SocialError("conflict", "این درخواست قبلاً پاسخ داده شده است.");
   }
+
+  await awardFriendshipBadgesBestEffort(row.requesterId, row.addresseeId);
 }
 
 export async function declineFriendRequest(
@@ -183,7 +220,7 @@ export type FriendLeaderboard = RankedBoard & {
 
 /**
  * Weekly board over accepted friends plus the viewer. XP comes from the
- * `XpEvent` ledger inside the viewer's current Monday–Sunday week, so last
+ * `XpEvent` ledger inside the viewer's current Saturday–Friday week, so last
  * week's XP never leaks into this week's rank.
  */
 export async function getFriendLeaderboard(

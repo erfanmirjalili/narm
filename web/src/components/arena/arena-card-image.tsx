@@ -1,15 +1,8 @@
+import { BrandMark } from "@/components/brand-mark";
+import { OgRtlText } from "@/components/og-rtl-text";
 import { SHARE_CARD_SIZES } from "@/components/share-card-image";
 import type { ArenaCardFormat, ArenaDimensionScore } from "@/domain/arena/types";
 import { formatArenaNumber } from "@/domain/arena/format";
-
-/**
- * `next/og` lays words out left-to-right even when a parent is RTL, while it
- * still shapes each Persian word correctly. Reverse word order for image text
- * only so the sentence reads right-to-left.
- */
-function rtl(text: string): string {
-  return text.split(/\s+/).filter(Boolean).reverse().join(" ");
-}
 
 export { SHARE_CARD_SIZES as ARENA_CARD_SIZES };
 
@@ -45,12 +38,14 @@ function Dimension({
           width: "100%",
         }}
       >
-        <span style={{ fontSize: labelSize, color: "#c7d2fe" }}>
-          {rtl(dimension.label)}
-        </span>
-        <span style={{ fontSize: valueSize, fontWeight: 700 }}>
-          {formatArenaNumber(dimension.value)}٪
-        </span>
+        <OgRtlText
+          text={dimension.label}
+          style={{ fontSize: labelSize, color: "#c7d2fe" }}
+        />
+        <OgRtlText
+          text={`${formatArenaNumber(dimension.value)}٪`}
+          style={{ fontSize: valueSize, fontWeight: 700 }}
+        />
       </div>
       <div
         style={{
@@ -184,20 +179,23 @@ export function ArenaCardImage({
               marginLeft: og ? 12 : 16,
               borderRadius: 20,
               background: "linear-gradient(135deg, #818cf8 0%, #4f46e5 100%)",
-              fontSize: logo * 0.42,
-              fontWeight: 700,
               color: "#ffffff",
             }}
           >
-            ن
+            <BrandMark
+              width={Math.round(logo * 0.52)}
+              height={Math.round(logo * 0.52)}
+            />
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <span style={{ fontSize: appSize, fontWeight: 700, lineHeight: 1.2 }}>
-              {rtl("نارم")}
-            </span>
-            <span style={{ marginTop: 4, fontSize: badgeSize, color: "#a5b4fc" }}>
-              {rtl("آرنای طراحی سیستم")}
-            </span>
+            <OgRtlText
+              text="نارم"
+              style={{ fontSize: appSize, fontWeight: 700, lineHeight: 1.2 }}
+            />
+            <OgRtlText
+              text="آرنای طراحی سیستم"
+              style={{ marginTop: 4, fontSize: badgeSize, color: "#a5b4fc" }}
+            />
           </div>
         </div>
 
@@ -210,11 +208,12 @@ export function ArenaCardImage({
             border: "1px solid rgba(255,255,255,0.16)",
             background: "rgba(255,255,255,0.07)",
             color: "#c7d2fe",
-            fontSize: badgeSize,
-            fontWeight: 700,
           }}
         >
-          Narm Arena
+          <OgRtlText
+            text="Narm Arena"
+            style={{ fontSize: badgeSize, fontWeight: 700 }}
+          />
         </div>
       </div>
 
@@ -230,19 +229,19 @@ export function ArenaCardImage({
         }}
       >
         <div style={{ display: "flex", flexDirection: "column", width: "100%" }}>
-          <span style={{ fontSize: eyebrow, color: "#a5b4fc", fontWeight: 700 }}>
-            {scenarioEnglishTitle}
-          </span>
-          <span
+          <OgRtlText
+            text={scenarioEnglishTitle}
+            style={{ fontSize: eyebrow, color: "#a5b4fc", fontWeight: 700 }}
+          />
+          <OgRtlText
+            text={scenarioTitle}
             style={{
               marginTop: og ? 4 : 8,
               fontSize: titleSize,
               fontWeight: 700,
               lineHeight: 1.35,
             }}
-          >
-            {rtl(scenarioTitle)}
-          </span>
+          />
 
           <div
             style={{
@@ -271,7 +270,8 @@ export function ArenaCardImage({
               >
                 {formatArenaNumber(score)}
               </span>
-              <span
+              <OgRtlText
+                text="از ۱۰۰"
                 style={{
                   marginBottom: scoreSize * 0.16,
                   marginRight: 10,
@@ -279,36 +279,35 @@ export function ArenaCardImage({
                   color: "#a5b4fc",
                   fontWeight: 700,
                 }}
-              >
-                {rtl("از ۱۰۰")}
-              </span>
+              />
             </div>
-            <span
+            <div
               style={{
+                display: "flex",
                 marginBottom: scoreSize * 0.12,
                 padding: og ? "8px 14px" : "10px 18px",
                 borderRadius: 14,
                 background: "rgba(52,211,153,0.16)",
                 border: "1px solid rgba(52,211,153,0.32)",
                 color: "#a7f3d0",
-                fontSize: profileSize,
-                fontWeight: 700,
               }}
             >
-              {rtl(profileTitle)}
-            </span>
+              <OgRtlText
+                text={profileTitle}
+                style={{ fontSize: profileSize, fontWeight: 700 }}
+              />
+            </div>
           </div>
 
-          <span
+          <OgRtlText
+            text={verdictTitle}
             style={{
               marginTop: og ? 6 : 10,
               fontSize: verdictSize,
               fontWeight: 700,
               color: "#e0e7ff",
             }}
-          >
-            {rtl(verdictTitle)}
-          </span>
+          />
         </div>
 
         <div
@@ -348,12 +347,14 @@ export function ArenaCardImage({
           position: "relative",
         }}
       >
-        <span style={{ fontSize: ctaSize, fontWeight: 700 }}>
-          {rtl(cta)}
-        </span>
-        <span style={{ fontSize: ctaSub, color: "#a5b4fc" }}>
-          {rtl("آرنای نارم · بدون ثبت‌نام")}
-        </span>
+        <OgRtlText
+          text={cta}
+          style={{ fontSize: ctaSize, fontWeight: 700 }}
+        />
+        <OgRtlText
+          text="آرنای نارم · بدون ثبت‌نام"
+          style={{ fontSize: ctaSub, color: "#a5b4fc" }}
+        />
       </div>
     </div>
   );

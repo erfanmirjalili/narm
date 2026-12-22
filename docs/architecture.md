@@ -58,6 +58,12 @@ domain → (هیچ‌چیز)
 
 ```text
 QuizForm (client)
+  ├─ POST /api/lessons/:id/check { variant, questionId, answer }
+  │    ├─ auth() → ۴۰۱ اگر مهمان
+  │    ├─ Zod (checkAnswerPayloadSchema) → ۴۰۰ برای بدنهٔ نامعتبر
+  │    ├─ loadLesson(variant) → بررسی عضویت سؤال در نسخه
+  │    ├─ scoreAnswer() → پاسخ درست/توضیح (و فیلد مفهومی با پرچم)
+  │    └─ فقط‌خواندنی: بدون نوشتن Attempt/XP/StreakDay/Evidence (no-store، ۱۸۰/دقیقه)
   └─ POST /api/lessons/:id/attempt { idempotencyKey, variant, answers }
        ├─ auth() → ۴۰۱ اگر مهمان
        ├─ Zod → ۴۰۰ برای بدنهٔ نامعتبر / بزرگ
@@ -74,6 +80,10 @@ QuizForm (client)
             ├─ User.xp / User.level / استریک
             └─ Enrollment.upsert
 ```
+
+> کوییز تک‌سؤالی است: `QuizForm` پس از هر پاسخ از `/check` بازخورد فوری می‌گیرد و
+> پاسخ‌های غلط را یک بار در صف تمرین (`r:`) تکرار می‌کند. ارسال نهایی فقط پاسخ‌های
+> دور اول (`f:`) را به `/attempt` می‌فرستد، پس نمره/XP ذخیره‌شده همان دور اول است.
 
 ### ۲٫۱ چرخش نسخه‌های کوییز
 
@@ -314,7 +324,7 @@ QuizForm (client)
 - `src/domain/social/friendship.ts`: قواعد خالص زوج دوستی — `pairKey` از دو
   userId مرتب‌شده، رد درخواست به خود، `requestOutcome` (درخواست/در انتظار/دوست)
   و «فقط گیرنده می‌تواند بپذیرد/رد کند».
-- `src/domain/social/week.ts`: بازهٔ دوشنبه ۰۰:۰۰ تا دوشنبه ۰۰:۰۰ به وقت
+- `src/domain/social/week.ts`: بازهٔ شنبه ۰۰:۰۰ تا شنبه ۰۰:۰۰ به وقت
   `Asia/Tehran` (تبدیل به UTC) و `rankLeaderboard` با تساوی‌شکنی نام سپس id،
   ۱۰ نفر اول و رتبهٔ واقعی بیننده.
 - `src/server/db/friends.ts`: تنها لایهٔ Prisma برای دوستی؛ `pairKey` یکتا در
@@ -325,9 +335,21 @@ QuizForm (client)
   برد نهایی = دوستان `ACCEPTED` + خود کاربر.
 - `src/server/actions/friends.ts`: Server Actionها با `requireUser`، پیام فارسی
   و rate limit ساده روی ارسال درخواست.
-- `src/app/(app)/friends` و `/leaderboard`: فرم افزودن، درخواست‌های دریافتی/
-  ارسالی، حذف دوست، جدول رتبه‌ها با هایلایت خود کاربر، رتبهٔ بیرون از ۱۰ و
-  حالت خالی.
+- `src/domain/social/friend-invite.ts`: ساخت/اعتبارسنجی توکن ۳۲نویسه‌ای
+  base64url، انقضای ۳۰روزه و `isFriendInviteActive`؛ خالص و بدون دسترسی داده.
+- `src/server/services/friend-invites.ts`: یک لینک فعال برای هر کاربر
+  (`FriendInvite.inviterId` یکتا)، چرخش توکن با ساخت مجدد، لغو، نمای عمومی بدون
+  ایمیل و پذیرش دعوت. پذیرش، ردیف `Friendship` با `requesterId = inviter` و
+  وضعیت `ACCEPTED` می‌سازد (یا درخواست `PENDING` موجود در هر جهت را می‌پذیرد)،
+  در برخورد هم‌زمان به ردیف موجود همگرا می‌شود و نشان‌ها را best-effort اعمال
+  می‌کند.
+- `src/app/(app)/friends` و `/leaderboard`: فرم افزودن، بخش لینک دعوت با
+  کپی/ساخت مجدد/لغو، درخواست‌های دریافتی/ارسالی، حذف دوست، جدول رتبه‌ها با
+  هایلایت خود کاربر، رتبهٔ بیرون از ۱۰ و حالت خالی.
+- `src/app/invite/[token]/page.tsx`: صفحهٔ عمومی دعوت (خارج از گروه `(app)`) با
+  حالت‌های مهمان/سازنده/دوست قبلی/درخواست در انتظار/آمادهٔ پذیرش؛ متادیتای
+  `noindex` و مسیر `/invite/` در `robots.ts` مسدود است. پس از ورود یا ثبت‌نام،
+  پارامتر `next` کاربر را به همین صفحه برمی‌گرداند.
 - رتبه فقط از `XpEvent` هفتهٔ جاری است؛ `User.xp` (کل تاریخچه) هرگز منبع رتبه
   نیست و snapshot هفتگی در Sprint 3 ذخیره نمی‌شود.
 

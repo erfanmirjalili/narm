@@ -1,4 +1,5 @@
 import { xpForLevel } from "@/domain/gamification/rules";
+import { formatFaNumber } from "@/domain/format";
 import { ProgressBar } from "@/components/progress-bar";
 import { XpAmount } from "@/components/xp-amount";
 
@@ -18,6 +19,7 @@ export function XpBar({ xp, level, size = "compact", inverse = false }: XpBarPro
   const earned = Math.min(Math.max(0, xp - currentLevelXp), span);
   const percent = Math.round((earned / span) * 100);
   const remaining = Math.max(0, nextLevelXp - xp);
+  const nextLevelLabel = formatFaNumber(level + 1);
   return (
     <div className={size === "compact" ? "w-48" : "w-full"}>
       <div className="flex items-center justify-between gap-2">
@@ -32,7 +34,7 @@ export function XpBar({ xp, level, size = "compact", inverse = false }: XpBarPro
             aria-hidden="true"
             className={`size-1.5 rounded-full ${inverse ? "bg-inverse-success" : "bg-brand"}`}
           />
-          سطح {level}
+          سطح {formatFaNumber(level)}
         </span>
         <span
           className={`shrink-0 whitespace-nowrap text-xs font-bold tabular-nums ${
@@ -45,7 +47,7 @@ export function XpBar({ xp, level, size = "compact", inverse = false }: XpBarPro
 
       <ProgressBar
         value={percent}
-        label={`پیشرفت تا سطح ${level + 1}`}
+        label={`پیشرفت تا سطح ${nextLevelLabel}`}
         size={size === "compact" ? "lg" : "md"}
         tone={inverse ? "inverse" : "brand"}
         className={size === "compact" ? "mt-2" : "mt-1.5"}
@@ -85,11 +87,11 @@ export function XpStrip({ xp, level }: { xp: number; level: number }) {
     <div className="flex w-full min-w-0 items-center gap-2">
       <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-bold text-brand-ink ring-1 ring-inset ring-brand/20">
         <span aria-hidden="true" className="size-1.5 rounded-full bg-brand" />
-        سطح {level}
+        سطح {formatFaNumber(level)}
       </span>
       <ProgressBar
         value={percent}
-        label={`پیشرفت تا سطح ${level + 1}`}
+        label={`پیشرفت تا سطح ${formatFaNumber(level + 1)}`}
         size="sm"
         className="min-w-0 flex-1"
       />

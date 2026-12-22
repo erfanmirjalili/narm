@@ -43,6 +43,10 @@ model User {
   currentStreak Int       @default(0)
   longestStreak Int       @default(0)
   lastActiveDay DateTime? @db.Date
+  /// Earned streak-grace cards (like a streak freeze). One card covers one
+  /// missed local day; cards are earned at 7-day milestones and capped at
+  /// DAILY_REWARDS.graceMax. Only the attempt transaction consumes them.
+  streakGraceCards Int    @default(0)
   /// Admin-issued AI suspension. It never blocks login, lessons or quizzes;
   /// only paid/metered AI calls are refused while it is set (S4-A).
   aiBlockedAt   DateTime?
@@ -69,6 +73,7 @@ model User {
   auditLogs              AuditLog[]
   sentFriendRequests     Friendship[]       @relation("FriendshipRequester")
   receivedFriendRequests Friendship[]       @relation("FriendshipAddressee")
+  friendInvite           FriendInvite?
   aiUsageLogs            AiUsageLog[]
   settings               UserSetting?
   pet                    Pet?
@@ -77,6 +82,12 @@ model User {
   caseFiles              CaseFile[]
   caseRewardClaims       CaseRewardClaim[]
   petMistakeDays         PetMistakeDay[]
+  personalRules          PersonalRule[]
+  savedArenaResults      SavedArenaResult[]
+  requestedStudyPacts    StudyPact[]        @relation("StudyPactRequester")
+  receivedStudyPacts     StudyPact[]        @relation("StudyPactResponder")
+  weeklyPlans            WeeklyPlan[]
+  passwordResetTokens    PasswordResetToken[]
 }
 
 /// Learner-controlled preferences (S4-C). One row per user; it never affects
@@ -316,6 +327,7 @@ model Lesson {
   learningEvidence LearningEvidence[]
   caseFiles        CaseFile[]
   petMistakes      PetMistake[]
+  personalRules    PersonalRule[]
 
   @@unique([courseId, slug])
   @@index([courseId, order])
@@ -349,6 +361,7 @@ model Question {
   caseFiles        CaseFile[]
   caseAnswers      CaseFileAnswer[]
   caseRewardClaims CaseRewardClaim[]
+  personalRules    PersonalRule[]
 
   @@index([lessonId, variant, order])
 }
@@ -429,6 +442,27 @@ model ResultShare {
   @@index([createdAt])
 }
 
+/// Anonymous, aggregate-only Arena play counter for the weekly score
+/// distribution. It never stores account ids, choices or raw IP addresses:
+/// `fingerprint` is a salted hash of the browser request and deduplicates one
+/// play per browser per scenario per week. Arena still never touches XP,
+/// streaks, pets or learning access.
+model ArenaAggregatePlay {
+  id           String   @id @default(cuid())
+  scenarioSlug String
+  /// Validated `v1-…` choices code, kept only for audit/debugging.
+  code         String
+  /// Local Saturday-based week start, `YYYY-MM-DD`.
+  weekKey      String
+  score        Int
+  fingerprint  String
+  createdAt    DateTime @default(now())
+
+  @@unique([weekKey, scenarioSlug, fingerprint])
+  @@index([weekKey, scenarioSlug, score])
+  @@index([createdAt])
+}
+
 model AttemptAnswer {
   id         String  @id @default(cuid())
   attemptId  String
@@ -436,6 +470,10 @@ model AttemptAnswer {
   optionId   String?
   textAnswer String?
   isCorrect  Boolean @default(false)
+  /// Optional self-rated confidence (1 = guess, 2 = fairly sure, 3 = sure)
+  /// captured with the answer. Null for attempts that skipped the optional
+  /// prompt. It is advisory calibration evidence and never changes scoring/XP.
+  confidence Int?
   /// Qualitative AI feedback for SHORT_TEXT, or the deterministic fallback.
   /// `null` for choice questions and for attempts submitted before S3-G.
   feedback   Json?
@@ -634,6 +672,24 @@ model Friendship {
 
   @@index([requesterId, status])
   @@index([addresseeId, status])
+}
+
+/// One shareable friend-invite link per user. The raw random token is kept so
+/// the owner can copy the link again from `/friends`; it expires after
+/// `FRIEND_INVITE_TTL_DAYS` and regenerating or revoking replaces/deletes the
+/// row, which kills every previously shared link. Opening an active link while
+/// signed in lets the visitor accept the invite directly.
+model FriendInvite {
+  id        String   @id @default(cuid())
+  inviterId String   @unique
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  inviter User @relation(fields: [inviterId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
 }
 
 enum AiUsageStatus {
@@ -909,4 +965,107 @@ model PetMistakeDay {
   @@unique([userId, day])
   @@index([userId, createdAt])
   @@index([mistakeId])
+}
+
+// ---------------------------------------------------------------------------
+// Package B — learner-owned growth tools. Every model is additive and optional:
+// none of them grants XP, locks lessons or changes scoring.
+// ---------------------------------------------------------------------------
+
+/// A learner's own correction rule for one question, written from the error
+/// ledger. `(userId, questionId)` is unique so each question has one current
+/// rule; saving again updates it. It is private and never affects scoring.
+model PersonalRule {
+  id         String   @id @default(cuid())
+  userId     String
+  lessonId   String
+  questionId String
+  text       String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson   Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questionId])
+  @@index([userId, updatedAt])
+}
+
+/// One Arena result explicitly saved by a signed-in learner. Saving is opt-in
+/// from a result page and is the only way an Arena outcome reaches an account;
+/// it never touches XP, streaks or the shared result page. `(userId, code)`
+/// makes repeated saves idempotent.
+model SavedArenaResult {
+  id           String   @id @default(cuid())
+  userId       String
+  scenarioSlug String
+  code         String
+  score        Int
+  profileKey   String
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, code])
+  @@index([userId, createdAt])
+}
+
+/// An async study pact between two accepted friends for one local Saturday
+/// week. Progress is derived from `LessonAttempt` rows; this row stores only
+/// the agreement (target number of completed lessons) and its acceptance.
+/// `(pairKey, weekKey)` allows one pact per pair per week.
+model StudyPact {
+  id            String    @id @default(cuid())
+  pairKey       String
+  weekKey       String
+  requesterId   String
+  responderId   String
+  targetLessons Int       @default(3)
+  acceptedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  requester User @relation("StudyPactRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  responder User @relation("StudyPactResponder", fields: [responderId], references: [id], onDelete: Cascade)
+
+  @@unique([pairKey, weekKey])
+  @@index([responderId, weekKey])
+  @@index([requesterId, weekKey])
+}
+
+/// A self-set weekly target: how many lessons the learner plans to finish
+/// this local Saturday week. Progress is derived from completed attempts and
+/// nothing locks or pays XP when a target is missed. One plan per week.
+model WeeklyPlan {
+  id            String   @id @default(cuid())
+  userId        String
+  weekKey       String
+  targetLessons Int
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekKey])
+  @@index([userId, updatedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Password reset — additive credential recovery. Only a SHA-256 hash of the
+// emailed token is stored; tokens are single-use and expire after one hour.
+// ---------------------------------------------------------------------------
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }

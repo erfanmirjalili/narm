@@ -3,12 +3,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ArchitectureMotif, SparkGlyph } from "@/components/architecture-motif";
+import { ArenaDistribution } from "@/components/arena/arena-distribution";
 import { ArenaHealthStatus } from "@/components/arena/arena-health-status";
 import { ArenaShareActions } from "@/components/arena/arena-share-actions";
+import { ArenaWhatIf } from "@/components/arena/arena-what-if";
 import {
   ArrowLeftIcon,
   BookIcon,
   CheckIcon,
+  ChevronDownIcon,
   RefreshIcon,
   SparklesIcon,
   TargetIcon,
@@ -27,8 +30,13 @@ import {
   formatArenaNumber,
   formatArenaPercent,
 } from "@/domain/arena/format";
+import type { ArenaScoreDistribution } from "@/domain/arena/weekly";
 import { isFeatureEnabled } from "@/lib/features";
 import { requestBaseUrl } from "@/server/http/base-url";
+import { getCurrentUser } from "@/server/auth/guards";
+import { saveArenaResultAction } from "@/server/actions/arena-profile";
+import { getArenaWeekDistribution } from "@/server/services/arena-aggregate";
+import { isArenaResultSaved } from "@/server/services/arena-profile";
 
 type ResultPageProps = {
   params: Promise<{ scenarioSlug: string; code: string }>;
@@ -98,6 +106,23 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
   const scenarioPath = arenaScenarioPath(scenario.slug);
   const nextParam = encodeURIComponent(resultPath);
 
+  let distribution: ArenaScoreDistribution | null = null;
+  try {
+    distribution = (await getArenaWeekDistribution(scenario.slug)).distribution;
+  } catch (error) {
+    console.error("[arena-result] weekly distribution unavailable", error);
+  }
+
+  const viewer = await getCurrentUser();
+  let saved = false;
+  if (viewer) {
+    try {
+      saved = await isArenaResultSaved(viewer.id, evaluation.code);
+    } catch (error) {
+      console.error("[arena-result] saved state unavailable", error);
+    }
+  }
+
   return (
     <div data-testid="arena-result">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -108,13 +133,15 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
           <span aria-hidden="true">→</span>
           همهٔ سناریوها
         </Link>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-muted">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted">
           <CheckIcon className="size-3.5 text-accent" />
-          نتیجه در حساب ذخیره نمی‌شود
+          {viewer
+            ? "تا خودت نخواهی در حساب ذخیره نمی‌شود"
+            : "نتیجه در حساب ذخیره نمی‌شود"}
         </span>
       </div>
 
-      <section className="relative isolate mt-3 overflow-hidden rounded-[2.5rem] border border-inverse-border bg-inverse-bg p-6 text-inverse-text shadow-lift sm:p-9">
+      <section className="relative isolate mt-3 overflow-hidden rounded-[2rem] border border-inverse-border bg-inverse-bg p-5 text-inverse-text shadow-lift sm:rounded-[2.5rem] sm:p-9">
         <div
           aria-hidden="true"
           className="arcade-grid pointer-events-none absolute inset-0 opacity-45"
@@ -136,26 +163,26 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
           className="pointer-events-none absolute -end-16 -top-12 hidden h-[120%] w-auto text-inverse-brand/12 lg:block"
         />
 
-        <div className="relative grid gap-7 lg:grid-cols-[1.15fr_0.85fr] lg:items-end">
+        <div className="relative grid gap-5 lg:grid-cols-[1.15fr_0.85fr] lg:items-end lg:gap-7">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex min-h-9 items-center gap-2 rounded-full border border-inverse-border bg-inverse-surface-strong px-3.5 py-1.5 text-[11px] font-bold text-inverse-brand">
+              <span className="inline-flex min-h-8 items-center gap-2 rounded-full border border-inverse-border bg-inverse-surface-strong px-3 py-1.5 text-[11px] font-bold text-inverse-brand">
                 <SparklesIcon className="size-3.5" />
                 Narm Arena · نتیجهٔ شبیه‌سازی
               </span>
-              <span className="inline-flex min-h-9 items-center rounded-full border border-inverse-border bg-inverse-surface px-3 py-1.5 text-[11px] font-semibold text-inverse-muted">
+              <span className="inline-flex min-h-8 items-center rounded-full border border-inverse-border bg-inverse-surface px-3 py-1.5 text-[11px] font-semibold text-inverse-muted">
                 {scenario.title}
               </span>
             </div>
 
-            <h1 className="mt-4 text-3xl font-bold leading-[1.35] sm:text-4xl">
+            <h1 className="mt-3 text-2xl font-bold leading-[1.4] sm:mt-4 sm:text-4xl">
               {evaluation.verdict.title}
             </h1>
-            <p className="mt-2 max-w-xl text-sm leading-8 text-inverse-text-soft">
+            <p className="mt-2 max-w-xl text-sm leading-7 text-inverse-text-soft sm:leading-8">
               {evaluation.verdict.description}
             </p>
 
-            <div className="mt-5 flex flex-wrap items-center gap-2">
+            <div className="mt-4 flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-2 rounded-2xl border border-inverse-border bg-inverse-surface px-3.5 py-2 text-xs font-bold text-inverse-text-soft">
                 <TargetIcon className="size-3.5 text-inverse-success" />
                 سبک تصمیم‌گیری: {evaluation.profile.title}
@@ -167,16 +194,16 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
             </div>
           </div>
 
-          <div className="relative rounded-3xl border border-inverse-border bg-inverse-surface p-5 shadow-pop">
+          <div className="relative rounded-3xl border border-inverse-border bg-inverse-surface p-4 shadow-pop sm:p-5">
             <div className="flex items-end justify-between gap-3">
               <div>
-                <p className="text-[11px] font-semibold text-inverse-brand">
+                <p className="text-xs font-semibold text-inverse-brand">
                   امتیاز نهایی
                 </p>
                 <p className="mt-1 flex items-end gap-1.5">
                   <span
                     data-testid="arena-score"
-                    className="text-6xl font-bold leading-none sm:text-7xl"
+                    className="text-5xl font-bold leading-none sm:text-7xl"
                   >
                     {formatArenaNumber(evaluation.score)}
                   </span>
@@ -185,7 +212,7 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
                   </span>
                 </p>
               </div>
-              <span className="rounded-full bg-inverse-surface-strong px-3 py-1.5 text-[10px] font-bold text-inverse-text-soft ring-1 ring-inset ring-inverse-border">
+              <span className="rounded-full bg-inverse-surface-strong px-3 py-1.5 text-[11px] font-bold text-inverse-text-soft ring-1 ring-inset ring-inverse-border">
                 {evaluation.profile.title}
               </span>
             </div>
@@ -195,7 +222,7 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
                 style={{ width: `${evaluation.score}%` }}
               />
             </div>
-            <p className="mt-2 text-[11px] leading-6 text-inverse-muted">
+            <p className="mt-2 text-xs leading-6 text-inverse-muted">
               {evaluation.profile.tagline}
             </p>
           </div>
@@ -211,12 +238,88 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
         text={`${evaluation.score} از ۱۰۰ در ${scenario.title}. تو هم امتحان کن.`}
       />
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
-        <div className="min-w-0 space-y-5">
-          <section className="relative overflow-hidden rounded-[2rem] border border-line bg-surface p-5 shadow-card sm:p-6">
+      {viewer ? (
+        <section
+          aria-labelledby="arena-save-title"
+          data-testid="arena-save"
+          data-saved={saved ? "true" : "false"}
+          className="relative mt-4 overflow-hidden rounded-[1.75rem] border border-line bg-surface p-4 shadow-card sm:rounded-[2rem] sm:p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 id="arena-save-title" className="text-sm font-bold text-ink">
+                {saved
+                  ? "این نتیجه در حساب تو ذخیره شده است"
+                  : "ذخیرهٔ این نتیجه در حساب، فقط اگر خودت بخواهی"}
+              </h2>
+              <p className="mt-1 max-w-2xl text-xs leading-6 text-muted">
+                {saved
+                  ? "فقط نتیجه‌هایی که خودت ذخیره کرده‌ای در پروفایل تصمیم‌گیری آرنا خلاصه می‌شوند؛ این کار به XP، استریک یا رتبه وصل نیست."
+                  : "آرنا به‌طور پیش‌فرض هیچ نتیجه‌ای را در حسابت نگه نمی‌دارد. با ذخیرهٔ اختیاری، همین کد و امتیاز در پروفایل تصمیم‌گیری آرنا نشان داده می‌شود؛ ارزیابی روان‌شناختی یا شغلی نیست و XP یا رتبه نمی‌دهد."}
+              </p>
+            </div>
+            {saved ? (
+              <Link
+                href="/arena/profile"
+                data-testid="arena-profile-link"
+                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-brand px-4 py-2.5 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
+              >
+                پروفایل تصمیم‌گیری
+                <span aria-hidden="true">←</span>
+              </Link>
+            ) : (
+              <form action={saveArenaResultAction} className="shrink-0">
+                <input type="hidden" name="scenarioSlug" value={scenario.slug} />
+                <input type="hidden" name="code" value={evaluation.code} />
+                <button
+                  type="submit"
+                  data-testid="arena-save-button"
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl bg-brand px-4 py-2.5 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
+                >
+                  <CheckIcon className="size-4" />
+                  ذخیره در حساب من
+                </button>
+              </form>
+            )}
+          </div>
+        </section>
+      ) : null}
+
+      <section className="relative mt-4 overflow-hidden rounded-[1.75rem] border border-accent/25 bg-gradient-to-bl from-accent-soft/50 via-surface to-surface p-4 shadow-card sm:flex sm:items-center sm:justify-between sm:gap-4 sm:p-5">
+        <div className="relative flex min-w-0 items-start gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink ring-1 ring-inset ring-accent/20">
+            <RefreshIcon className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-sm font-bold text-ink">تو می‌تونی بهترش کنی؟</h2>
+            <p className="mt-1 text-xs leading-6 text-muted">
+              یک بار دیگر همین بحران را با تصمیم‌های متفاوت بازی کن و نتیجه را مقایسه کن.
+            </p>
+          </div>
+        </div>
+        <Link
+          data-testid="arena-retry"
+          href={scenarioPath}
+          className="relative mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-brand px-4 py-2.5 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong sm:mt-0 sm:w-auto sm:shrink-0"
+        >
+          دوباره بازی کن
+          <ArrowLeftIcon className="size-4" />
+        </Link>
+      </section>
+
+      {distribution ? (
+        <ArenaDistribution
+          distribution={distribution}
+          highlightScore={evaluation.score}
+        />
+      ) : null}
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-5">
+        <div className="min-w-0 space-y-4">
+          <section className="relative overflow-hidden rounded-[1.75rem] border border-line bg-surface p-4 shadow-card sm:rounded-[2rem] sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="eyebrow text-[11px] font-bold text-brand-ink">
+                <p className="eyebrow text-xs font-bold text-brand-ink">
                   سبک تصمیم‌گیری
                 </p>
                 <h2 className="mt-1 text-xl font-bold text-ink">
@@ -226,14 +329,14 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
                   {evaluation.profile.tagline}
                 </p>
               </div>
-              <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand/20">
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand/20">
                 <SparklesIcon className="size-5" />
               </span>
             </div>
-            <p className="mt-3 text-sm leading-8 text-ink-soft">
+            <p className="mt-3 text-sm leading-7 text-ink-soft sm:leading-8">
               {evaluation.profile.description}
             </p>
-            <p className="mt-3 rounded-xl border border-dashed border-line-strong bg-surface-2/50 px-3.5 py-2.5 text-[11px] leading-6 text-muted">
+            <p className="mt-3 rounded-xl border border-dashed border-line-strong bg-surface-2/50 px-3.5 py-2.5 text-xs leading-6 text-muted">
               این سبک فقط بازتاب چهار تصمیم همین سناریوست؛ آزمون روان‌سنجی یا
               ارزیابی شغلی نیست.
             </p>
@@ -241,36 +344,36 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
 
           <section
             aria-labelledby="result-metrics"
-            className="rounded-[2rem] border border-line bg-surface p-5 shadow-card sm:p-6"
+            className="rounded-[1.75rem] border border-line bg-surface p-4 shadow-card sm:rounded-[2rem] sm:p-6"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="eyebrow text-[11px] font-bold text-brand-ink">
+                <p className="eyebrow text-xs font-bold text-brand-ink">
                   شاخص‌های نهایی
                 </p>
                 <h2 id="result-metrics" className="mt-1 text-lg font-bold text-ink">
                   سیستم بعد از تصمیم‌های تو
                 </h2>
               </div>
-              <span className="rounded-full border border-line bg-surface-2 px-3 py-1 text-[10px] font-semibold text-muted">
+              <span className="rounded-full border border-line bg-surface-2 px-3 py-1 text-[11px] font-semibold text-muted">
                 {scenario.title}
               </span>
             </div>
 
-            <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+            <div className="mt-3 grid grid-cols-2 gap-2">
               {scenario.metrics.map((metric) => {
                 const value = evaluation.metrics[metric.id];
                 const health = Math.round(arenaMetricHealth(metric, value) * 100);
                 return (
                   <div
                     key={metric.id}
-                    className="rounded-2xl border border-line bg-surface-2/45 p-3.5"
+                    className="min-w-0 rounded-2xl border border-line bg-surface-2/45 p-3"
                   >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <p className="text-[11px] font-semibold text-ink-soft">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                      <p className="min-w-0 text-xs font-semibold leading-5 text-ink-soft">
                         {metric.label}
                       </p>
-                      <p className="text-sm font-bold text-ink">
+                      <p className="text-xs font-bold text-ink sm:text-sm">
                         {formatArenaMetricValue(metric, value)}
                       </p>
                     </div>
@@ -293,7 +396,7 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
                         style={{ width: `${health}%` }}
                       />
                     </div>
-                    <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-muted">
+                    <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted">
                       <span>سلامت شبیه‌سازی: {formatArenaPercent(health)}</span>
                       <span aria-hidden="true">·</span>
                       <ArenaHealthStatus health={health} />
@@ -304,23 +407,21 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
             </div>
           </section>
 
-          <section
-            aria-labelledby="result-dimensions"
-            className="rounded-[2rem] border border-line bg-surface p-5 shadow-card sm:p-6"
-          >
-            <div className="flex items-center gap-2">
-              <span className="grid size-8 place-items-center rounded-xl bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand/20">
+          <details className="group rounded-[1.75rem] border border-line bg-surface p-4 shadow-card sm:rounded-[2rem] sm:p-6">
+            <summary className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+              <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand/20">
                 <TargetIcon className="size-4" />
               </span>
-              <div>
+              <div className="min-w-0 flex-1">
                 <h2 id="result-dimensions" className="text-sm font-bold text-ink">
                   ابعاد تصمیم‌گیری
                 </h2>
-                <p className="text-[11px] text-muted">
+                <p className="text-xs text-muted">
                   نسبت به بهترین انتخاب ممکن در همان بُعد
                 </p>
               </div>
-            </div>
+              <ChevronDownIcon className="size-4 shrink-0 text-muted transition group-open:rotate-180" />
+            </summary>
             <div className="mt-4 space-y-4">
               {evaluation.dimensions.map((dimension) => (
                 <div key={dimension.key}>
@@ -341,11 +442,11 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
                 </div>
               ))}
             </div>
-          </section>
+          </details>
 
           <section
             aria-labelledby="result-decisions"
-            className="rounded-[2rem] border border-line bg-surface p-5 shadow-card sm:p-6"
+            className="rounded-[1.75rem] border border-line bg-surface p-4 shadow-card sm:rounded-[2rem] sm:p-6"
           >
             <div className="flex items-center gap-2">
               <span className="grid size-8 place-items-center rounded-xl bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand/20">
@@ -355,27 +456,35 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
                 <h2 id="result-decisions" className="text-sm font-bold text-ink">
                   مسیر تصمیم‌های تو
                 </h2>
-                <p className="text-[11px] text-muted">
-                  چهار تصمیم، چهار نتیجهٔ متفاوت
+                <p className="text-xs text-muted">
+                  هر تصمیم را باز کن تا نتیجه و اثرش را ببینی
                 </p>
               </div>
             </div>
 
-            <ol className="mt-4 space-y-3">
+            <ol className="mt-3 space-y-2">
               {evaluation.steps.map((step, index) => (
                 <li
                   key={step.stepId}
-                  className="rounded-2xl border border-line bg-surface-2/40 p-3.5"
+                  className="overflow-hidden rounded-2xl border border-line bg-surface-2/40"
                 >
-                  <div className="flex items-start gap-3">
-                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand text-[11px] font-bold text-on-brand">
-                      {formatArenaNumber(index + 1)}
-                    </span>
-                    <div className="min-w-0">
+                  <details className="group/step">
+                    <summary className="flex cursor-pointer list-none items-center gap-3 p-3.5 [&::-webkit-details-marker]:hidden">
+                      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand text-[11px] font-bold text-on-brand">
+                        {formatArenaNumber(index + 1)}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[11px] font-semibold text-muted">
+                          تصمیم {formatArenaNumber(index + 1)}
+                        </span>
+                        <span className="mt-0.5 block text-sm font-bold text-ink">
+                          {step.optionLabel}
+                        </span>
+                      </span>
+                      <ChevronDownIcon className="size-4 shrink-0 text-muted transition group-open/step:rotate-180" />
+                    </summary>
+                    <div className="border-t border-line px-3.5 pb-3.5 pt-3">
                       <p className="text-xs leading-6 text-muted">{step.prompt}</p>
-                      <p className="mt-1 text-sm font-bold text-ink">
-                        {step.optionLabel}
-                      </p>
                       <p className="mt-1 text-xs leading-6 text-ink-soft">
                         {step.outcome}
                       </p>
@@ -384,7 +493,7 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
                           {step.deltas.map((delta) => (
                             <li
                               key={delta.metricId}
-                              className={`rounded-full px-2.5 py-1 text-[10px] font-bold ring-1 ring-inset ${
+                              className={`rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 ring-inset ${
                                 delta.improved === true
                                   ? "bg-accent-soft text-accent-ink ring-accent/25"
                                   : delta.improved === false
@@ -399,46 +508,17 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
                         </ul>
                       ) : null}
                     </div>
-                  </div>
+                  </details>
                 </li>
               ))}
             </ol>
           </section>
         </div>
 
-        <aside className="space-y-5">
-          <section className="relative overflow-hidden rounded-[2rem] border border-line bg-surface p-5 shadow-card">
-            <div
-              aria-hidden="true"
-              className="dot-grid pointer-events-none absolute inset-0 opacity-20"
-            />
-            <div className="relative">
-              <div className="flex items-center gap-2">
-                <span className="grid size-8 place-items-center rounded-xl bg-accent-soft text-accent-ink ring-1 ring-inset ring-accent/20">
-                  <RefreshIcon className="size-4" />
-                </span>
-                <h2 className="text-sm font-bold text-ink">
-                  تو می‌تونی بهترش کنی؟
-                </h2>
-              </div>
-              <p className="mt-2 text-xs leading-6 text-muted">
-                یک بار دیگر همین بحران را با تصمیم‌های متفاوت بازی کن و نتیجه را
-                مقایسه کن.
-              </p>
-              <Link
-                data-testid="arena-retry"
-                href={scenarioPath}
-                className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand px-4 py-3 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
-              >
-                دوباره بازی کن
-                <ArrowLeftIcon className="size-4" />
-              </Link>
-            </div>
-          </section>
-
+        <aside className="space-y-4 lg:space-y-5">
           <section
             aria-labelledby="result-learn"
-            className="rounded-[2rem] border border-line bg-surface p-5 shadow-card"
+            className="rounded-[1.75rem] border border-line bg-surface p-4 shadow-card sm:rounded-[2rem] sm:p-5"
           >
             <div className="flex items-center gap-2">
               <span className="grid size-8 place-items-center rounded-xl bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand/20">
@@ -461,42 +541,66 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-[10px] leading-5 text-muted">
+            <p className="mt-3 text-[11px] leading-6 text-muted">
               این درس‌ها بخشی از مسیر یادگیری نارم‌اند و به نتیجهٔ آرنا وابسته
               نیستند.
             </p>
           </section>
 
-          <section className="rounded-[2rem] border border-dashed border-line-strong bg-surface-2/45 p-5">
-            <h2 className="text-sm font-bold text-ink">
-              مسیر یادگیری‌ات را شروع کن
-            </h2>
-            <p className="mt-1.5 text-xs leading-6 text-muted">
-              آرنا بدون حساب کار می‌کند. اگر خواستی درس‌های طراحی سیستم را ادامه
-              بدهی، از همین‌جا شروع کن. نتیجهٔ آرنا در حساب ذخیره نمی‌شود.
-            </p>
-            <div className="mt-3 grid gap-2">
-              <Link
-                href={`/register?next=${nextParam}`}
-                className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-brand px-4 py-3 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
-              >
+          {viewer ? null : (
+            <section className="rounded-[1.75rem] border border-dashed border-line-strong bg-surface-2/45 p-4 sm:rounded-[2rem] sm:p-5">
+              <h2 className="text-sm font-bold text-ink">
                 مسیر یادگیری‌ات را شروع کن
-              </Link>
-              <Link
-                href={`/login?next=${nextParam}`}
-                className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-line bg-surface px-4 py-3 text-sm font-semibold text-ink-soft transition hover:border-line-strong hover:bg-surface-2 hover:text-ink"
-              >
-                ادامهٔ یادگیری
-              </Link>
-            </div>
+              </h2>
+              <p className="mt-1.5 text-xs leading-6 text-muted">
+                آرنا بدون حساب کار می‌کند. اگر خواستی درس‌های طراحی سیستم را ادامه
+                بدهی، از همین‌جا شروع کن. نتیجهٔ آرنا در حساب ذخیره نمی‌شود.
+              </p>
+              <div className="mt-3 grid gap-2">
+                <Link
+                  href={`/register?next=${nextParam}`}
+                  className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-brand px-4 py-3 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
+                >
+                  مسیر یادگیری‌ات را شروع کن
+                </Link>
+                <Link
+                  href={`/login?next=${nextParam}`}
+                  className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-line bg-surface px-4 py-3 text-sm font-semibold text-ink-soft transition hover:border-line-strong hover:bg-surface-2 hover:text-ink"
+                >
+                  ادامهٔ یادگیری
+                </Link>
+              </div>
+            </section>
+          )}
+
+          <section className="rounded-[1.75rem] border border-line bg-surface p-4 shadow-card sm:rounded-[2rem] sm:p-5">
+            <h2 className="text-sm font-bold text-ink">مقایسه با دوست</h2>
+            <p className="mt-1.5 text-xs leading-6 text-muted">
+              لینک نتیجهٔ خودت و دوستت را کنار هم بگذار تا امتیاز و شاخص‌ها را
+              مقایسه کنید؛ هیچ داده‌ای از حساب دوستت خوانده نمی‌شود.
+            </p>
+            <Link
+              href="/arena/compare"
+              data-testid="arena-compare-link"
+              className="mt-3 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl border border-line bg-surface-2/50 px-4 py-2.5 text-sm font-bold text-ink-soft transition hover:border-brand/40 hover:bg-brand-soft hover:text-brand-ink"
+            >
+              باز کردن مقایسهٔ آرنا
+              <span aria-hidden="true">←</span>
+            </Link>
           </section>
 
-          <p className="rounded-2xl border border-line bg-surface px-4 py-3 text-[10px] leading-5 text-muted">
+          <p className="rounded-2xl border border-line bg-surface px-4 py-3 text-[11px] leading-6 text-muted">
             لینک این نتیجه عمومی است و فقط انتخاب‌های تو را در خود دارد؛ با باز
             کردن دوباره، همان نتیجه از نو محاسبه می‌شود.
           </p>
         </aside>
       </div>
+
+      <ArenaWhatIf
+        scenario={scenario}
+        originalChoices={evaluation.choices}
+        originalScore={evaluation.score}
+      />
     </div>
   );
 }

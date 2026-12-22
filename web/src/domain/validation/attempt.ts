@@ -7,6 +7,8 @@ export const submittedAnswerSchema = z
     questionId: idField,
     optionId: idField.nullish(),
     textAnswer: z.string().trim().max(2000).nullish(),
+    /** Optional self-rated confidence; never affects scoring or XP. */
+    confidence: z.number().int().min(1).max(3).nullish(),
   })
   .refine(
     (answer) =>
@@ -48,3 +50,22 @@ export const attemptPayloadSchema = z
   });
 
 export type AttemptPayload = z.infer<typeof attemptPayloadSchema>;
+
+/** One-question-at-a-time feedback check; never persists an attempt. */
+export const checkAnswerPayloadSchema = z
+  .object({
+    questionId: idField,
+    optionId: idField.nullish(),
+    textAnswer: z.string().trim().max(2000).nullish(),
+    variant: z.number().int().min(1).max(20).optional(),
+  })
+  .refine(
+    (answer) =>
+      (answer.optionId !== null && answer.optionId !== undefined) ||
+      (answer.textAnswer !== null &&
+        answer.textAnswer !== undefined &&
+        answer.textAnswer.length > 0),
+    { message: "برای بررسی پاسخ، یک گزینه یا متن پاسخ لازم است." },
+  );
+
+export type CheckAnswerPayload = z.infer<typeof checkAnswerPayloadSchema>;

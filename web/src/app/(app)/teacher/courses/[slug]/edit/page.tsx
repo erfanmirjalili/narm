@@ -64,11 +64,12 @@ export default async function EditCoursePage({
   }
 
   const editable = isEditable(course.status);
-  const submittable = canSubmit(course.status);
   const totalQuestions = course.lessons.reduce(
     (sum, lesson) => sum + lesson.questions.length,
     0,
   );
+  const hasRequiredContent = course.lessons.length > 0 && totalQuestions > 0;
+  const submittable = canSubmit(course.status) && hasRequiredContent;
 
   return (
     <div className="space-y-6">
@@ -136,6 +137,10 @@ export default async function EditCoursePage({
                 ارسال برای بازبینی
               </button>
             </form>
+          ) : canSubmit(course.status) ? (
+            <p className="max-w-xs rounded-2xl border border-warn/25 bg-warn-soft px-4 py-3 text-xs leading-6 text-warn-ink">
+              برای ارسال به بازبینی، حداقل یک درس با یک سؤال لازم است.
+            </p>
           ) : null}
         </div>
       </header>

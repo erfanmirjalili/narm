@@ -2,7 +2,7 @@ import "dotenv/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { getLessonForLearner } from "@/server/db/courses";
-import { AttemptError, submitAttempt } from "./attempts";
+import { AttemptError, checkQuestionAnswer, submitAttempt } from "./attempts";
 
 /**
  * Integration tests for the attempt + XP pipeline.
@@ -21,6 +21,7 @@ const ids = {
   variantUserId: "",
   streakUserId: "",
   milestoneUserId: "",
+  graceUserId: "",
   petUserId: "",
   concurrentUserId: "",
   courseId: "",
@@ -92,6 +93,13 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
       },
       select: { id: true },
     });
+    const graceUser = await prisma.user.create({
+      data: {
+        email: `attempt-grace-${suffix}@narm.test`,
+        name: "Grace Learner",
+      },
+      select: { id: true },
+    });
     const petUser = await prisma.user.create({
       data: {
         email: `attempt-pet-${suffix}@narm.test`,
@@ -112,6 +120,7 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
     ids.variantUserId = variantUser.id;
     ids.streakUserId = streakUser.id;
     ids.milestoneUserId = milestoneUser.id;
+    ids.graceUserId = graceUser.id;
     ids.petUserId = petUser.id;
     ids.concurrentUserId = concurrentUser.id;
 
@@ -282,6 +291,7 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
             `attempt-variant-${suffix}@narm.test`,
             `attempt-streak-${suffix}@narm.test`,
             `attempt-milestone-${suffix}@narm.test`,
+            `attempt-grace-${suffix}@narm.test`,
             `attempt-pet-${suffix}@narm.test`,
             `attempt-concurrent-${suffix}@narm.test`,
           ],
@@ -290,6 +300,54 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
     });
     await prisma.course.deleteMany({ where: { id: ids.courseId } });
     await prisma.$disconnect();
+  });
+
+  it("checks one answer for immediate feedback without writing attempts or XP", async () => {
+    const before = await prisma.user.findUniqueOrThrow({
+      where: { id: ids.concurrentUserId },
+      select: { xp: true },
+    });
+    const wrong = await checkQuestionAnswer({
+      lessonId: ids.lessonId,
+      payload: {
+        questionId: ids.firstQuestionId,
+        optionId: ids.firstWrongOptionId,
+        variant: 1,
+      },
+    });
+    expect(wrong.isCorrect).toBe(false);
+    expect(wrong.correctOptionId).toBe(ids.firstCorrectOptionId);
+    expect(wrong.explanation).toBeTruthy();
+
+    const correct = await checkQuestionAnswer({
+      lessonId: ids.lessonId,
+      payload: {
+        questionId: ids.firstQuestionId,
+        optionId: ids.firstCorrectOptionId,
+        variant: 1,
+      },
+    });
+    expect(correct.isCorrect).toBe(true);
+
+    await expect(
+      checkQuestionAnswer({
+        lessonId: ids.lessonId,
+        payload: {
+          questionId: ids.firstQuestionId,
+          optionId: "not-an-option",
+          variant: 1,
+        },
+      }),
+    ).rejects.toMatchObject({ code: "invalid" });
+
+    const after = await prisma.user.findUniqueOrThrow({
+      where: { id: ids.concurrentUserId },
+      select: { xp: true },
+    });
+    expect(after.xp).toBe(before.xp);
+    expect(
+      await prisma.lessonAttempt.count({ where: { userId: ids.concurrentUserId } }),
+    ).toBe(0);
   });
 
   it("awards lesson, per-answer, perfect and daily XP on first completion", async () => {
@@ -314,6 +372,10 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
       streak: 1,
       goalCompleted: true,
     });
+    // A1: advisory mastery feedback accompanies every quiz result.
+    expect(result.mastery.after.evidenceCount).toBeGreaterThanOrEqual(2);
+    expect(result.mastery.title).toBeTruthy();
+    expect(result.mastery.body).toContain("مشورتی");
 
     const user = await prisma.user.findUniqueOrThrow({
       where: { id: ids.userId },
@@ -650,6 +712,47 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
     });
     expect(user.currentStreak).toBe(1);
     expect(user.longestStreak).toBe(7);
+  });
+
+  it("uses an earned grace card to bridge one missed day and can earn another at the milestone", async () => {
+    await prisma.user.update({
+      where: { id: ids.graceUserId },
+      data: {
+        currentStreak: 6,
+        longestStreak: 6,
+        lastActiveDay: new Date("2026-03-08T00:00:00.000Z"),
+        streakGraceCards: 1,
+      },
+    });
+
+    const result = await submitAttempt({
+      userId: ids.graceUserId,
+      lessonId: ids.lessonId,
+      payload: {
+        idempotencyKey: `grace-${suffix}`,
+        answers: answersForBothQuestions(),
+      },
+      now: new Date("2026-03-10T08:30:00.000Z"),
+    });
+
+    expect(result.xp.daily).toMatchObject({
+      streak: 7,
+      graceUsed: 1,
+      graceEarned: 1,
+      graceCards: 1,
+      streakBonus: 50,
+    });
+    const stored = await prisma.user.findUniqueOrThrow({
+      where: { id: ids.graceUserId },
+      select: {
+        currentStreak: true,
+        streakGraceCards: true,
+        lastActiveDay: true,
+      },
+    });
+    expect(stored.currentStreak).toBe(7);
+    expect(stored.streakGraceCards).toBe(1);
+    expect(stored.lastActiveDay?.toISOString().slice(0, 10)).toBe("2026-03-10");
   });
 
   it("rejects a partial answer set so one answer cannot complete a lesson", async () => {

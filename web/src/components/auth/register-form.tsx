@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import { EyeIcon, EyeOffIcon } from "@/components/icons";
 import { registerAction, type AuthFormState } from "@/server/actions/auth";
 
 const initialState: AuthFormState = {};
@@ -11,6 +12,7 @@ const inputClass =
 
 export function RegisterForm({ next }: { next: string }) {
   const [state, formAction, isPending] = useActionState(registerAction, initialState);
+  const [showPassword, setShowPassword] = useState(false);
 
   return (
     <form action={formAction} className="space-y-4" noValidate>
@@ -61,35 +63,34 @@ export function RegisterForm({ next }: { next: string }) {
         <label htmlFor="password" className="text-xs font-bold text-ink-soft">
           رمز عبور
         </label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          required
-          minLength={8}
-          maxLength={72}
-          autoComplete="new-password"
-          className={inputClass}
-          disabled={isPending}
-        />
+        <div className="relative">
+          <input
+            id="password"
+            name="password"
+            type={showPassword ? "text" : "password"}
+            required
+            minLength={8}
+            maxLength={72}
+            autoComplete="new-password"
+            className={`${inputClass} pe-12`}
+            disabled={isPending}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((visible) => !visible)}
+            aria-label={showPassword ? "پنهان کردن رمز عبور" : "نمایش رمز عبور"}
+            aria-pressed={showPassword}
+            aria-controls="password"
+            className="absolute bottom-1.5 end-1.5 grid size-10 place-items-center rounded-xl text-muted transition hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/20"
+          >
+            {showPassword ? (
+              <EyeOffIcon className="size-4.5" />
+            ) : (
+              <EyeIcon className="size-4.5" />
+            )}
+          </button>
+        </div>
         <p className="mt-1 text-xs text-muted">حداقل ۸ کاراکتر.</p>
-      </div>
-
-      <div>
-        <label htmlFor="confirmPassword" className="text-xs font-bold text-ink-soft">
-          تکرار رمز عبور
-        </label>
-        <input
-          id="confirmPassword"
-          name="confirmPassword"
-          type="password"
-          required
-          minLength={8}
-          maxLength={72}
-          autoComplete="new-password"
-          className={inputClass}
-          disabled={isPending}
-        />
       </div>
 
       <button

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loginSchema, registerSchema } from "./auth";
-import { attemptPayloadSchema } from "./attempt";
+import { attemptPayloadSchema, checkAnswerPayloadSchema } from "./attempt";
 
 describe("registerSchema", () => {
   it("accepts a valid registration and normalises the email", () => {
@@ -98,5 +98,49 @@ describe("attemptPayloadSchema", () => {
 
   it("rejects an empty answer list", () => {
     expect(attemptPayloadSchema.safeParse({ ...valid, answers: [] }).success).toBe(false);
+  });
+});
+
+describe("checkAnswerPayloadSchema", () => {
+  it("accepts an option or a text answer", () => {
+    expect(
+      checkAnswerPayloadSchema.safeParse({
+        questionId: "q1",
+        optionId: "o1",
+        variant: 1,
+      }).success,
+    ).toBe(true);
+    expect(
+      checkAnswerPayloadSchema.safeParse({
+        questionId: "q1",
+        textAnswer: "TTL",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("rejects a check without an answer", () => {
+    expect(
+      checkAnswerPayloadSchema.safeParse({
+        questionId: "q1",
+        optionId: null,
+        textAnswer: "   ",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("rejects an invalid variant or oversized text", () => {
+    expect(
+      checkAnswerPayloadSchema.safeParse({
+        questionId: "q1",
+        textAnswer: "x",
+        variant: 0,
+      }).success,
+    ).toBe(false);
+    expect(
+      checkAnswerPayloadSchema.safeParse({
+        questionId: "q1",
+        textAnswer: "x".repeat(2001),
+      }).success,
+    ).toBe(false);
   });
 });

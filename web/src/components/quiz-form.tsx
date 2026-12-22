@@ -14,6 +14,13 @@ import {
   conceptMisconception,
   conceptTakeaway,
 } from "@/domain/learning/concept-feedback";
+import { MASTERY_LABEL } from "@/domain/learning/mastery";
+import type { MasteryFeedback } from "@/domain/learning/mastery-feedback";
+import {
+  CONFIDENCE_LEVELS,
+  CONFIDENCE_META,
+  type CalibrationSummary,
+} from "@/domain/learning/calibration";
 import {
   PET_SPECIES_META,
   type PetSpecies,
@@ -40,6 +47,7 @@ type AttemptAnswerView = {
   misconception?: string | null;
   takeaway?: string | null;
   feedback: { comment: string; nextStep: string; source: "ai" | "fallback" } | null;
+  confidence?: number | null;
 };
 
 type AttemptResult = {
@@ -66,6 +74,9 @@ type AttemptResult = {
       goal: number;
       streak: number;
       goalCompleted: boolean;
+      graceUsed?: number;
+      graceEarned?: number;
+      graceCards?: number;
     };
   };
   /** Daily quests completed by this attempt (server may send an empty list). */
@@ -87,14 +98,31 @@ type AttemptResult = {
     bonus: number;
     paid: number;
   } | null;
+  /** Advisory mastery movement for this lesson (never affects XP). */
+  mastery?: MasteryFeedback;
+  /** Advisory confidence calibration for this attempt. */
+  calibration?: CalibrationSummary;
+};
+
+type CheckResult = {
+  questionId: string;
+  isCorrect: boolean;
+  correctOptionId: string | null;
+  correctText: string | null;
+  explanation: string | null;
+  misconception?: string | null;
+  takeaway?: string | null;
 };
 
 type Draft = {
   optionId: string | null;
   textAnswer: string;
+  confidence: number | null;
 };
 
-const emptyDraft: Draft = { optionId: null, textAnswer: "" };
+type QueueItem = { questionId: string; retry: boolean };
+
+const emptyDraft: Draft = { optionId: null, textAnswer: "", confidence: null };
 
 function isAnswered(question: QuizQuestion, draft: Draft): boolean {
   if (isTextQuestion(question.type)) return draft.textAnswer.trim().length > 0;
@@ -103,6 +131,16 @@ function isAnswered(question: QuizQuestion, draft: Draft): boolean {
 
 function fa(value: number): string {
   return value.toLocaleString("fa-IR");
+}
+
+function draftKeyFor(item: QueueItem): string {
+  return `${item.retry ? "r" : "f"}:${item.questionId}`;
+}
+
+function newIdempotencyKey(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `attempt-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export function QuizForm({
@@ -125,10 +163,18 @@ export function QuizForm({
   conceptualFeedbackEnabled?: boolean;
 }) {
   const router = useRouter();
+  const [queue, setQueue] = useState<QueueItem[]>(() =>
+    questions.map((question) => ({ questionId: question.id, retry: false })),
+  );
+  const [position, setPosition] = useState(0);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [checks, setChecks] = useState<Record<string, CheckResult>>({});
+  const [confidenceOpenKey, setConfidenceOpenKey] = useState<string | null>(null);
+  const [finishedQueue, setFinishedQueue] = useState(false);
   const [result, setResult] = useState<AttemptResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [highlightMissing, setHighlightMissing] = useState(false);
   const idempotencyKey = useRef<string | null>(null);
 
@@ -154,48 +200,148 @@ export function QuizForm({
     );
   }
 
-  function updateDraft(questionId: string, patch: Partial<Draft>) {
-    setDrafts((current) => ({
-      ...current,
-      [questionId]: { ...(current[questionId] ?? emptyDraft), ...patch },
+  const current = queue[position] ?? null;
+  const currentQuestion = current
+    ? questions.find((question) => question.id === current.questionId) ?? null
+    : null;
+  const currentKey = current ? draftKeyFor(current) : "";
+  const currentDraft = drafts[currentKey] ?? emptyDraft;
+  const currentCheck = current ? checks[currentKey] ?? null : null;
+  const currentIndex = currentQuestion
+    ? questions.findIndex((question) => question.id === currentQuestion.id)
+    : 0;
+  const checkedFirstCount = Object.keys(checks).filter((key) =>
+    key.startsWith("f:"),
+  ).length;
+  const retryTotal = queue.filter((item) => item.retry).length;
+  const retryDone = queue
+    .slice(0, position)
+    .filter((item) => item.retry).length;
+  const scorePercent = result
+    ? Math.round((result.score / Math.max(1, result.maxScore)) * 100)
+    : 0;
+  const answeredPercent = result
+    ? 100
+    : Math.round((checkedFirstCount / questions.length) * 100);
+
+  function updateDraft(key: string, patch: Partial<Draft>) {
+    setDrafts((currentDrafts) => ({
+      ...currentDrafts,
+      [key]: { ...(currentDrafts[key] ?? emptyDraft), ...patch },
     }));
   }
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function advance() {
     setError(null);
+    setHighlightMissing(false);
+    setConfidenceOpenKey(null);
+    if (position + 1 < queue.length) {
+      setPosition(position + 1);
+    } else {
+      setFinishedQueue(true);
+    }
+  }
 
-    const unanswered = questions.filter((question) =>
-      !isAnswered(question, drafts[question.id] ?? emptyDraft),
-    );
-    if (unanswered.length > 0) {
+  async function checkCurrent() {
+    if (!current || !currentQuestion) return;
+    setError(null);
+    if (!isAnswered(currentQuestion, currentDraft)) {
       setHighlightMissing(true);
-      setError("هر سؤال را پاسخ بده و بعد ارسال کن.");
+      setError("برای دیدن بازخورد، اول به این سؤال پاسخ بده.");
       return;
     }
     setHighlightMissing(false);
+    setChecking(true);
+    try {
+      const response = await fetch(`/api/lessons/${lessonId}/check`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          isTextQuestion(currentQuestion.type)
+            ? {
+                questionId: currentQuestion.id,
+                textAnswer: currentDraft.textAnswer.trim(),
+                variant,
+              }
+            : {
+                questionId: currentQuestion.id,
+                optionId: currentDraft.optionId,
+                variant,
+              },
+        ),
+      });
 
-    if (!idempotencyKey.current) {
-      idempotencyKey.current =
-        typeof crypto !== "undefined" && "randomUUID" in crypto
-          ? crypto.randomUUID()
-          : `attempt-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      if (response.status === 401) {
+        router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+        return;
+      }
+
+      const payload = (await response.json().catch(() => null)) as
+        | (CheckResult & { error?: string })
+        | { error?: string }
+        | null;
+      if (!response.ok) {
+        setError(payload?.error ?? "بررسی پاسخ انجام نشد. دوباره تلاش کن.");
+        return;
+      }
+
+      const check = payload as CheckResult;
+      setChecks((existing) => ({ ...existing, [currentKey]: check }));
+
+      // Requeue wrong first-pass answers once for a practice retry at the end.
+      // The retry is practice only; the first answer remains the scored one.
+      if (!current.retry && !check.isCorrect) {
+        setQueue((existing) => {
+          const alreadyQueued = existing.some(
+            (item) => item.retry && item.questionId === current.questionId,
+          );
+          return alreadyQueued
+            ? existing
+            : [...existing, { questionId: current.questionId, retry: true }];
+        });
+      }
+    } catch {
+      setError("ارتباط با سرور برقرار نشد. اتصال را بررسی کن و دوباره تلاش کن.");
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  async function submitFinal(requestKey: string) {
+    setError(null);
+    const firstDrafts = questions.map((question) => ({
+      question,
+      draft: drafts[`f:${question.id}`] ?? emptyDraft,
+    }));
+    const unanswered = firstDrafts.filter(
+      ({ question, draft }) => !isAnswered(question, draft),
+    );
+    if (unanswered.length > 0) {
+      setError("هر سؤال را پاسخ بده و بعد نتیجه را ثبت کن.");
+      return;
     }
 
     setPending(true);
     try {
-      const answers = questions.map((question) => {
-        const draft = drafts[question.id] ?? emptyDraft;
+      const answers = firstDrafts.map(({ question, draft }) => {
+        const confidence =
+          draft.confidence === 1 || draft.confidence === 2 || draft.confidence === 3
+            ? { confidence: draft.confidence }
+            : {};
         return isTextQuestion(question.type)
-          ? { questionId: question.id, textAnswer: draft.textAnswer.trim() }
-          : { questionId: question.id, optionId: draft.optionId };
+          ? {
+              questionId: question.id,
+              textAnswer: draft.textAnswer.trim(),
+              ...confidence,
+            }
+          : { questionId: question.id, optionId: draft.optionId, ...confidence };
       });
 
       const response = await fetch(`/api/lessons/${lessonId}/attempt`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          idempotencyKey: idempotencyKey.current,
+          idempotencyKey: requestKey,
           variant,
           answers,
         }),
@@ -225,23 +371,47 @@ export function QuizForm({
     }
   }
 
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || checking) return;
+    if (result) return;
+    if (finishedQueue) {
+      if (!idempotencyKey.current) {
+        idempotencyKey.current = newIdempotencyKey();
+      }
+      await submitFinal(idempotencyKey.current);
+      return;
+    }
+    if (currentCheck) {
+      advance();
+      return;
+    }
+    await checkCurrent();
+  }
+
   function retry() {
     setResult(null);
     setError(null);
     setDrafts({});
+    setChecks({});
+    setQueue(
+      questions.map((question) => ({ questionId: question.id, retry: false })),
+    );
+    setPosition(0);
+    setFinishedQueue(false);
+    setConfidenceOpenKey(null);
+    setHighlightMissing(false);
     idempotencyKey.current = null;
     // The server picks the next variant from the attempt count; refresh so the
     // next round (and the header XP) come from fresh data.
     router.refresh();
   }
 
-  const answeredCount = questions.filter((question) =>
-    isAnswered(question, drafts[question.id] ?? emptyDraft),
-  ).length;
-  const answeredPercent = Math.round((answeredCount / questions.length) * 100);
-  const scorePercent = result
-    ? Math.round((result.score / Math.max(1, result.maxScore)) * 100)
-    : 0;
+  const hasNextAfterCheck = position + 1 < queue.length;
+  const nextLabel = hasNextAfterCheck
+    ? "سؤال بعدی"
+    : "پایان و دیدن نتیجه";
+  const confidenceOpen = confidenceOpenKey === currentKey;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6" noValidate>
@@ -269,16 +439,18 @@ export function QuizForm({
                 نسخهٔ {fa(variant)} از {fa(variantCount)} · سؤال‌های هر دور عوض می‌شوند
               </p>
             ) : (
-              <p className="mt-0.5 text-xs text-muted">بعد از هر پاسخ، بازخورد کامل می‌گیری</p>
+              <p className="mt-0.5 text-xs text-muted">
+                سؤال‌ها یکی‌یکی می‌آیند؛ بعد از هر پاسخ، بازخورد کامل می‌گیری
+              </p>
             )}
           </div>
         </div>
 
         <div className="relative min-w-44 flex-1 sm:max-w-56">
           <div className="mb-1.5 flex items-center justify-between text-[11px]">
-            <span className="text-muted">پیشرفت پاسخ‌ها</span>
+            <span className="text-muted">پیشرفت کوییز</span>
             <span className="rounded-full bg-surface-2 px-2.5 py-0.5 font-bold tabular-nums text-ink-soft ring-1 ring-inset ring-line">
-              {fa(answeredCount)} از {fa(questions.length)} پاسخ داده شده
+              {fa(checkedFirstCount)} از {fa(questions.length)} بررسی شده
             </span>
           </div>
           <ProgressBar
@@ -302,11 +474,12 @@ export function QuizForm({
       {result ? (
         <section
           aria-live="polite"
+          data-testid="quiz-complete"
           className={`relative isolate overflow-hidden rounded-[2rem] border p-5 shadow-lift sm:p-6 ${
- result.xp.levelUp
- ? "border-accent/45 bg-gradient-to-bl from-accent-soft via-surface to-surface"
- : "border-brand/35 bg-gradient-to-bl from-brand-soft via-surface to-surface"
- }`}
+            result.xp.levelUp
+              ? "border-accent/45 bg-gradient-to-bl from-accent-soft via-surface to-surface"
+              : "border-brand/35 bg-gradient-to-bl from-brand-soft via-surface to-surface"
+          }`}
         >
           <div
             aria-hidden="true"
@@ -341,15 +514,19 @@ export function QuizForm({
               <div className="min-w-0">
                 <p className="inline-flex items-center gap-1.5 rounded-full bg-surface/80 px-2.5 py-1 text-[10px] font-bold text-brand-ink ring-1 ring-inset ring-brand/25">
                   <SparklesIcon className="size-3" />
-                  {result.xp.levelUp ? "سطح جدید!" : scorePercent === 100 ? "بی‌نقص!" : "نتیجهٔ کوییز"}
+                  {result.xp.levelUp
+                    ? "سطح جدید!"
+                    : scorePercent === 100
+                      ? "بی‌نقص!"
+                      : "کوییز تمام شد!"}
                 </p>
                 <p className="mt-1.5 text-sm text-muted">
-                  نمرهٔ تو: <strong className="text-base font-bold text-ink">{result.score}</strong> از{" "}
-                  <strong className="text-base font-bold text-ink">{result.maxScore}</strong>
+                  نمرهٔ تو: <strong className="text-base font-bold text-ink">{fa(result.score)}</strong> از{" "}
+                  <strong className="text-base font-bold text-ink">{fa(result.maxScore)}</strong>
                 </p>
                 {result.xp.previousBest > 0 ? (
                   <p className="mt-1 text-xs text-muted">
-                    بهترین نمرهٔ قبلی‌ات: {result.xp.previousBest} از {result.maxScore}
+                    بهترین نمرهٔ قبلی‌ات: {fa(result.xp.previousBest)} از {fa(result.maxScore)}
                   </p>
                 ) : null}
                 <p className="mt-1 text-sm leading-7 text-ink-soft">
@@ -363,7 +540,7 @@ export function QuizForm({
                   ) : result.xp.best >= result.maxScore ? (
                     "این درس را قبلاً بی‌نقص کامل کرده‌ای؛ تکرار برای تمرین است و XP ندارد. یک درس دیگر را امتحان کن."
                   ) : (
-                    `این تلاش XP نداشت؛ برای XP باید از بهترین نمره‌ات (${result.xp.previousBest} از ${result.maxScore}) بهتر شوی.`
+                    `این تلاش XP نداشت؛ برای XP باید از بهترین نمره‌ات (${fa(result.xp.previousBest)} از ${fa(result.maxScore)}) بهتر شوی.`
                   )}
                 </p>
               </div>
@@ -401,7 +578,17 @@ export function QuizForm({
               ) : null}
               {result.xp.daily.streak > 0 ? (
                 <span className="rounded-full border border-warn/25 bg-surface px-2.5 py-1 font-bold text-warn-ink">
-                  🔥 {result.xp.daily.streak} روز پیاپی
+                  🔥 {fa(result.xp.daily.streak)} روز پیاپی
+                </span>
+              ) : null}
+              {(result.xp.daily.graceUsed ?? 0) > 0 ? (
+                <span className="rounded-full bg-warn-soft px-2.5 py-1 font-bold text-warn-ink ring-1 ring-inset ring-warn/25">
+                  کارت مرخصی استریک استفاده شد ({fa(result.xp.daily.graceUsed ?? 0)})
+                </span>
+              ) : null}
+              {(result.xp.daily.graceEarned ?? 0) > 0 ? (
+                <span className="rounded-full bg-accent-soft px-2.5 py-1 font-bold text-accent-ink ring-1 ring-inset ring-accent/25">
+                  یک کارت مرخصی استریک گرفتی
                 </span>
               ) : null}
             </div>
@@ -530,273 +717,467 @@ export function QuizForm({
               );
             })()
           ) : null}
+
+          {result.mastery ? (
+            <div
+              data-testid="quiz-mastery-feedback"
+              data-direction={result.mastery.direction}
+              className={`relative mt-4 rounded-2xl border px-4 py-3.5 ${
+                result.mastery.direction === "up"
+                  ? "border-accent/35 bg-accent-soft/55"
+                  : result.mastery.direction === "down"
+                    ? "border-warn/35 bg-warn-soft/55"
+                    : "border-line bg-surface-2/55"
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 text-xs font-bold text-ink">
+                  <SparklesIcon className="size-3.5 text-brand" />
+                  تسلط این درس
+                </p>
+                <Link
+                  href="/mastery"
+                  className="text-xs font-semibold text-brand-ink transition hover:text-brand"
+                >
+                  نقشهٔ تسلط ←
+                </Link>
+              </div>
+              <p className="mt-1.5 text-sm font-bold leading-6 text-ink">
+                {result.mastery.title}
+              </p>
+              <p className="mt-1 text-xs leading-6 text-muted">
+                {result.mastery.body}
+              </p>
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                <span className="rounded-full bg-surface/85 px-2.5 py-1 text-ink-soft ring-1 ring-inset ring-line">
+                  وضعیت: از {MASTERY_LABEL[result.mastery.before.status]} به{" "}
+                  {MASTERY_LABEL[result.mastery.after.status]}
+                </span>
+                <span className="rounded-full bg-surface/85 px-2.5 py-1 tabular-nums text-ink-soft ring-1 ring-inset ring-line">
+                  امتیاز: از {fa(result.mastery.before.score)} به{" "}
+                  {fa(result.mastery.after.score)}
+                </span>
+              </div>
+            </div>
+          ) : null}
+
+          {result.calibration && result.calibration.rated > 0 ? (
+            <div
+              data-testid="quiz-calibration-feedback"
+              data-tone={result.calibration.tone}
+              className="relative mt-4 rounded-2xl border border-brand/25 bg-surface-2/55 px-4 py-3.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 text-xs font-bold text-brand-ink">
+                  <TargetIcon className="size-3.5" />
+                  اطمینان‌سنجی این کوییز
+                </p>
+                <Link
+                  href="/calibration"
+                  className="text-xs font-semibold text-brand-ink transition hover:text-brand"
+                >
+                  جزئیات بیشتر ←
+                </Link>
+              </div>
+              <p className="mt-1.5 text-sm font-bold leading-6 text-ink">
+                {result.calibration.title}
+              </p>
+              <p className="mt-1 text-xs leading-6 text-muted">
+                {result.calibration.body}
+              </p>
+              <p className="mt-2 text-[11px] font-semibold leading-6 text-ink-soft">
+                {fa(result.calibration.rated)} پاسخ اطمینان‌سنجی‌شده · دقت{" "}
+                {fa(result.calibration.actualAccuracy)}٪ · میانگین اطمینان{" "}
+                {fa(result.calibration.expectedAccuracy)}٪
+              </p>
+            </div>
+          ) : null}
         </section>
       ) : null}
 
-      <ol className="space-y-4">
-        {questions.map((question, index) => {
-          const draft = drafts[question.id] ?? emptyDraft;
-          const answer = resultByQuestion.get(question.id);
-          const missing = highlightMissing && !isAnswered(question, draft);
-
-          return (
-            <li
-              key={question.id}
-              className={`relative overflow-hidden rounded-3xl border bg-surface p-5 shadow-card transition sm:p-6 ${
- missing
- ? "border-danger/60 ring-2 ring-danger/15"
- : answer
- ? answer.isCorrect
- ? "border-accent/45"
- : "border-danger/40"
- : "border-line hover:border-line-strong"
- }`}
+      {!result && finishedQueue ? (
+        <section className="relative overflow-hidden rounded-3xl border border-brand/30 bg-surface p-5 shadow-card sm:p-6">
+          <p className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-bold text-brand-ink ring-1 ring-inset ring-brand/25">
+            <SparklesIcon className="size-3.5" />
+            دور مرور تمام شد
+          </p>
+          <h3 className="mt-2 text-lg font-bold text-ink">
+            آماده‌ای نتیجهٔ کوییز را ببینی؟
+          </h3>
+          <p className="mt-1.5 text-sm leading-7 text-muted">
+            {retryTotal > 0
+              ? "سؤال‌های اشتباه را در دور مرور دوباره دیدی. نمره و XP بر اساس پاسخ‌های دور اول ثبت می‌شود تا سنجش منصفانه بماند."
+              : "همهٔ سؤال‌ها را یک‌بار جواب دادی. با ثبت نتیجه، نمره، XP و تسلط این درس به‌روز می‌شود."}
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={pending}
+              className="inline-flex items-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-bold text-on-brand shadow-[0_16px_34px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <span
-                aria-hidden="true"
-                className={`absolute inset-y-0 start-0 w-1 ${
- missing
- ? "bg-danger"
- : answer
- ? answer.isCorrect
- ? "bg-accent"
- : "bg-danger"
- : "bg-gradient-to-b from-brand to-accent"
- }`}
-              />
-              <fieldset disabled={pending || Boolean(result)}>
-                <legend className="w-full pe-1 text-sm font-bold leading-7 text-ink sm:text-base">
-                  <span
-                    className={`me-2.5 inline-grid size-7 place-items-center rounded-xl text-xs font-bold ${
- answer
- ? answer.isCorrect
- ? "bg-accent-soft text-accent-ink"
- : "bg-danger-soft text-danger-ink"
- : "bg-brand-soft text-brand-ink"
- }`}
-                  >
-                    {fa(index + 1)}
-                  </span>
-                  <QuestionTypeBadge type={question.type} />
-                  <span className="ms-2 inline align-middle">
-                    <QuestionPrompt prompt={question.prompt} type={question.type} />
-                  </span>
-                </legend>
+              <CheckIcon className="size-4" />
+              {pending ? "در حال ثبت…" : "ارسال پاسخ‌ها"}
+            </button>
+            <span className="text-xs text-muted">
+              {fa(questions.length)} سؤال ثبت می‌شود
+            </span>
+          </div>
+        </section>
+      ) : null}
 
-                {isTextQuestion(question.type) ? (
-                  question.type === "FILL_BLANK" ? (
-                    <div className="mt-4 space-y-2">
-                      <input
-                        type="text"
-                        value={draft.textAnswer}
-                        onChange={(event) =>
-                          updateDraft(question.id, { textAnswer: event.target.value })
-                        }
-                        placeholder="پاسخ جای خالی را بنویس…"
-                        aria-label="پاسخ جای خالی"
-                        className="min-h-12 w-full rounded-2xl border border-line bg-surface-2/50 px-4 py-3 text-base text-ink outline-none transition placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-4 focus:ring-brand/15 disabled:bg-surface-2 disabled:text-muted"
-                      />
-                      <p className="text-xs leading-6 text-muted">
-                        فقط پاسخ جای خالی را بنویس؛ تفاوت حروف کوچک و بزرگ یا فاصله‌های اضافه مهم نیست.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="mt-4 space-y-2">
-                      <textarea
-                        value={draft.textAnswer}
-                        onChange={(event) =>
-                          updateDraft(question.id, { textAnswer: event.target.value })
-                        }
-                        rows={3}
-                        placeholder="با کلمات خودت توضیح بده…"
-                        aria-label="توضیح کوتاه"
-                        className="min-h-24 w-full resize-y rounded-2xl border border-line bg-surface-2/50 px-4 py-3 text-base text-ink outline-none transition placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-4 focus:ring-brand/15 disabled:bg-surface-2 disabled:text-muted"
-                      />
-                      <p className="text-xs leading-6 text-muted">
-                        مفاهیم کلیدی را در پاسخ بیاور؛ نمره‌دهی قطعی و بر اساس مفاهیم پاسخ است.
-                      </p>
-                    </div>
-                  )
-                ) : (
-                  <div className="mt-4 grid gap-2.5">
-                    {question.options.map((option) => (
-                      <label
-                        key={option.id}
-                        className={`group/option flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-sm shadow-[0_1px_0_0_rgb(255_255_255/0.03)_inset] transition motion-safe:hover:-translate-y-px has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-brand/20 ${
- answer
- ? option.id === answer.correctOptionId
- ? "border-accent/60 bg-accent-soft font-bold text-accent-ink"
- : option.id === answer.givenOptionId
- ? "border-danger/60 bg-danger-soft text-danger-ink"
- : "border-line bg-surface text-ink-soft opacity-55"
- : "border-line bg-surface-2/40 text-ink-soft hover:border-brand/45 hover:bg-brand-soft/40 has-[:checked]:border-brand has-[:checked]:bg-gradient-to-l has-[:checked]:from-brand-soft has-[:checked]:via-brand-soft/70 has-[:checked]:to-surface has-[:checked]:font-bold has-[:checked]:text-brand-ink has-[:checked]:ring-1 has-[:checked]:ring-brand/40 has-[:checked]:shadow-[0_10px_24px_-18px_color-mix(in_srgb,var(--primary)_80%,transparent)]"
- }`}
-                      >
-                        <input
-                          type="radio"
-                          name={question.id}
-                          value={option.id}
-                          checked={draft.optionId === option.id}
-                          onChange={() =>
-                            updateDraft(question.id, { optionId: option.id })
-                          }
-                          className="size-5 shrink-0 accent-brand"
-                        />
-                        <span className="flex-1 leading-7">{option.text}</span>
-                        {answer && option.id === answer.correctOptionId ? (
-                          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent text-on-accent">
-                            <CheckIcon className="size-3.5" />
-                          </span>
-                        ) : answer && option.id === answer.givenOptionId ? (
-                          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-danger text-on-danger">
-                            <XIcon className="size-3.5" />
-                          </span>
-                        ) : (
-                          <span
-                            aria-hidden="true"
-                            className="size-2 shrink-0 rounded-full bg-line-strong/60 transition group-has-[:checked]/option:bg-brand"
-                          />
-                        )}
-                      </label>
-                    ))}
-                  </div>
-                )}
-              </fieldset>
+      {!result && !finishedQueue && current && currentQuestion ? (
+        <section
+          data-testid="quiz-question"
+          data-question-index={currentIndex}
+          data-retry={current.retry ? "true" : "false"}
+          className={`relative overflow-hidden rounded-3xl border bg-surface p-5 shadow-card transition sm:p-6 ${
+            highlightMissing
+              ? "border-danger/60 ring-2 ring-danger/15"
+              : currentCheck
+                ? currentCheck.isCorrect
+                  ? "border-accent/45"
+                  : "border-danger/40"
+                : "border-line hover:border-line-strong"
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className={`absolute inset-y-0 start-0 w-1 ${
+              highlightMissing
+                ? "bg-danger"
+                : currentCheck
+                  ? currentCheck.isCorrect
+                    ? "bg-accent"
+                    : "bg-danger"
+                  : "bg-gradient-to-b from-brand to-accent"
+            }`}
+          />
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-bold text-ink-soft">
+              {current.retry ? (
+                <>
+                  دور مرور · سؤال {fa(retryDone + 1)} از {fa(retryTotal)}
+                </>
+              ) : (
+                <>
+                  سؤال {fa(currentIndex + 1)} از {fa(questions.length)}
+                </>
+              )}
+            </p>
+            {current.retry ? (
+              <span className="rounded-full border border-warn/30 bg-warn-soft px-2.5 py-1 text-[11px] font-bold text-warn-ink">
+                تمرین دوباره؛ نمرهٔ اصلی تغییر نمی‌کند
+              </span>
+            ) : null}
+          </div>
 
-              {answer ? (
-                <div
-                  className={`mt-5 rounded-2xl border px-4 py-4 text-sm ${
- answer.isCorrect
- ? "border-accent/40 bg-accent-soft text-accent-ink"
- : "border-danger/40 bg-danger-soft text-danger-ink"
- }`}
-                >
-                  <p className="flex items-center gap-1.5 font-bold">
-                    {answer.isCorrect ? (
-                      <>
-                        <span className="grid size-6 place-items-center rounded-full bg-accent text-on-accent">
-                          <CheckIcon className="size-3.5" />
-                        </span>
-                        درست بود
-                      </>
-                    ) : (
-                      <>
-                        <span className="grid size-6 place-items-center rounded-full bg-danger text-on-danger">
-                          <XIcon className="size-3.5" />
-                        </span>
-                        درست نبود
-                      </>
-                    )}
-                  </p>
-                  {!answer.isCorrect ? (
-                    <p className="mt-2 leading-7">
-                      پاسخ درست:{" "}
-                      <strong className="rounded-lg bg-surface/70 px-2 py-0.5 text-ink">
-                        {answer.correctText ??
-                          question.options.find(
-                            (option) => option.id === answer.correctOptionId,
-                          )?.text ??
-                          "—"}
-                      </strong>
-                    </p>
-                  ) : null}
-                  {answer.explanation ? (
-                    <p className="mt-2 leading-7 text-ink-soft">{answer.explanation}</p>
-                  ) : null}
-                  {answer.feedback ? (
-                    <div
-                      data-testid="short-answer-feedback"
-                      className="mt-3 rounded-2xl border border-line bg-surface px-4 py-3 text-ink-soft"
-                    >
-                      <p className="flex items-center gap-1.5 text-xs font-bold text-brand-ink">
-                        <SparklesIcon className="size-3.5" />
-                        بازخورد نوشتاری
-                      </p>
-                      <p className="mt-1 leading-7">{answer.feedback.comment}</p>
-                      <p className="mt-1.5 text-xs leading-6 text-muted">
-                        قدم بعدی: {answer.feedback.nextStep}
-                      </p>
-                    </div>
-                  ) : null}
-                  {conceptualFeedbackEnabled ? (
-                    <div
-                      data-testid="concept-feedback"
-                      className="mt-3 space-y-2.5 rounded-2xl border border-brand/25 bg-gradient-to-bl from-brand-soft/45 via-surface to-surface px-4 py-3.5 text-ink-soft shadow-[0_1px_0_0_rgb(255_255_255/0.04)_inset]"
-                    >
-                      <div className="flex gap-2.5">
-                        <span
-                          aria-hidden="true"
-                          className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-ink"
-                        >
-                          <CheckIcon className="size-3.5" />
-                        </span>
-                        <div>
-                          <p className="text-xs font-bold text-brand-ink">برداشت کلیدی</p>
-                          <p className="mt-1 text-sm leading-7">
-                            {conceptTakeaway({
-                              takeaway: answer.takeaway,
-                              explanation: answer.explanation,
-                              correctText: answer.correctText,
-                            })}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex gap-2.5 border-t border-line-soft pt-2.5">
-                        <span
-                          aria-hidden="true"
-                          className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg bg-danger-soft text-danger-ink"
-                        >
-                          <XIcon className="size-3.5" />
-                        </span>
-                        <div>
-                          <p className="text-xs font-bold text-danger-ink">اشتباه رایج</p>
-                          <p className="mt-1 text-sm leading-7">
-                            {conceptMisconception({
-                              misconception: answer.misconception,
-                              explanation: answer.explanation,
-                              correctText: answer.correctText,
-                            })}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="rounded-xl border border-line bg-surface-2/80 px-3 py-2.5">
-                        <p className="text-xs font-bold text-ink">الان می‌توانی…</p>
-                        <p className="mt-1 text-xs leading-6 text-ink-soft">
-                          {answer.isCorrect
-                            ? "این مفهوم را در یک سؤال تازه به کار ببری و توضیح بدهی چرا پاسخ درست است."
-                            : isTextQuestion(question.type)
-                              ? "این مفهوم را دوباره در درس مرور کنی و پاسخ را با کلمات خودت کامل‌تر بنویسی."
-                              : "این اشتباه را در یک پروندهٔ بسته‌شده بررسی کنی تا باور درست جایگزین شود."}
-                        </p>
-                        {!answer.isCorrect &&
-                        caseFilesEnabled &&
-                        !isTextQuestion(question.type) ? (
-                          <Link
-                            href={`/cases?question=${encodeURIComponent(question.id)}&create=1`}
-                            className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-bold text-on-brand shadow-[0_12px_26px_-16px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:bg-brand-strong"
-                          >
-                            ساختن پرونده برای این اشتباه
-                            <span aria-hidden="true">←</span>
-                          </Link>
-                        ) : null}
-                      </div>
-                    </div>
-                  ) : null}
-                  <TutorPanel
-                    questionId={question.id}
-                    givenOptionId={answer.givenOptionId}
-                    givenText={answer.givenText}
+          <fieldset disabled={pending || checking || Boolean(currentCheck)}>
+            <legend className="w-full pe-1 text-sm font-bold leading-7 text-ink sm:text-base">
+              <QuestionTypeBadge type={currentQuestion.type} />
+              <span className="ms-2 inline align-middle">
+                <QuestionPrompt
+                  prompt={currentQuestion.prompt}
+                  type={currentQuestion.type}
+                />
+              </span>
+            </legend>
+
+            {isTextQuestion(currentQuestion.type) ? (
+              currentQuestion.type === "FILL_BLANK" ? (
+                <div className="mt-4 space-y-2">
+                  <input
+                    type="text"
+                    value={currentDraft.textAnswer}
+                    onChange={(event) =>
+                      updateDraft(currentKey, { textAnswer: event.target.value })
+                    }
+                    placeholder="پاسخ جای خالی را بنویس…"
+                    aria-label="پاسخ جای خالی"
+                    className="min-h-12 w-full rounded-2xl border border-line bg-surface-2/50 px-4 py-3 text-base text-ink outline-none transition placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-4 focus:ring-brand/15 disabled:bg-surface-2 disabled:text-muted"
                   />
+                  <p className="text-xs leading-6 text-muted">
+                    فقط پاسخ جای خالی را بنویس؛ تفاوت حروف کوچک و بزرگ یا فاصله‌های اضافه مهم نیست.
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-4 space-y-2">
+                  <textarea
+                    value={currentDraft.textAnswer}
+                    onChange={(event) =>
+                      updateDraft(currentKey, { textAnswer: event.target.value })
+                    }
+                    rows={3}
+                    placeholder="با کلمات خودت توضیح بده…"
+                    aria-label="توضیح کوتاه"
+                    className="min-h-24 w-full resize-y rounded-2xl border border-line bg-surface-2/50 px-4 py-3 text-base text-ink outline-none transition placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-4 focus:ring-brand/15 disabled:bg-surface-2 disabled:text-muted"
+                  />
+                  <p className="text-xs leading-6 text-muted">
+                    مفاهیم کلیدی را در پاسخ بیاور؛ نمره‌دهی قطعی و بر اساس مفاهیم پاسخ است.
+                  </p>
+                </div>
+              )
+            ) : (
+              <div className="mt-4 grid gap-2.5">
+                {currentQuestion.options.map((option) => (
+                  <label
+                    key={option.id}
+                    className={`group/option flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-sm shadow-[0_1px_0_0_rgb(255_255_255/0.03)_inset] transition motion-safe:hover:-translate-y-px has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-brand/20 ${
+                      currentCheck
+                        ? option.id === currentCheck.correctOptionId
+                          ? "border-accent/60 bg-accent-soft font-bold text-accent-ink"
+                          : option.id === currentDraft.optionId
+                            ? "border-danger/60 bg-danger-soft text-danger-ink"
+                            : "border-line bg-surface text-ink-soft opacity-55"
+                        : "border-line bg-surface-2/40 text-ink-soft hover:border-brand/45 hover:bg-brand-soft/40 has-[:checked]:border-brand has-[:checked]:bg-gradient-to-l has-[:checked]:from-brand-soft has-[:checked]:via-brand-soft/70 has-[:checked]:to-surface has-[:checked]:font-bold has-[:checked]:text-brand-ink has-[:checked]:ring-1 has-[:checked]:ring-brand/40 has-[:checked]:shadow-[0_10px_24px_-18px_color-mix(in_srgb,var(--primary)_80%,transparent)]"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name={`answer-${currentKey}`}
+                      value={option.id}
+                      checked={currentDraft.optionId === option.id}
+                      onChange={() =>
+                        updateDraft(currentKey, { optionId: option.id })
+                      }
+                      className="size-5 shrink-0 accent-brand"
+                    />
+                    <span className="flex-1 leading-7">{option.text}</span>
+                    {currentCheck && option.id === currentCheck.correctOptionId ? (
+                      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent text-on-accent">
+                        <CheckIcon className="size-3.5" />
+                      </span>
+                    ) : currentCheck && option.id === currentDraft.optionId ? (
+                      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-danger text-on-danger">
+                        <XIcon className="size-3.5" />
+                      </span>
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="size-2 shrink-0 rounded-full bg-line-strong/60 transition group-has-[:checked]/option:bg-brand"
+                      />
+                    )}
+                  </label>
+                ))}
+              </div>
+            )}
+
+            <div className="mt-4">
+              <button
+                type="button"
+                data-testid={`confidence-toggle-${currentQuestion.id}`}
+                aria-expanded={confidenceOpen}
+                aria-controls={`confidence-panel-${currentQuestion.id}`}
+                onClick={() =>
+                  setConfidenceOpenKey(confidenceOpen ? null : currentKey)
+                }
+                disabled={Boolean(currentCheck)}
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-dashed border-line bg-surface-2/35 px-3 py-1.5 text-[11px] font-semibold text-muted transition hover:border-brand/35 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                چقدر مطمئنی؟ <span className="font-normal">(اختیاری، روی نمره اثری ندارد)</span>
+                <span aria-hidden="true">{confidenceOpen ? "−" : "+"}</span>
+              </button>
+
+              {confidenceOpen ? (
+                <div
+                  id={`confidence-panel-${currentQuestion.id}`}
+                  data-testid={`confidence-${currentQuestion.id}`}
+                  className="mt-2 flex flex-wrap items-center gap-2 rounded-2xl border border-dashed border-line bg-surface-2/35 px-3.5 py-2.5"
+                >
+                  <div className="flex flex-wrap gap-1.5">
+                    {CONFIDENCE_LEVELS.map((level) => {
+                      const meta = CONFIDENCE_META[level];
+                      const active = currentDraft.confidence === level;
+                      return (
+                        <label
+                          key={level}
+                          title={meta.hint}
+                          className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-brand/20 ${
+                            active
+                              ? "border-brand/50 bg-brand-soft text-brand-ink"
+                              : "border-line bg-surface text-muted hover:border-brand/35 hover:text-ink"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name={`confidence-${currentKey}`}
+                            value={level}
+                            checked={active}
+                            onChange={() =>
+                              updateDraft(currentKey, { confidence: level })
+                            }
+                            className="size-3.5 accent-brand"
+                            aria-label={`${meta.label} برای سؤال ${fa(currentIndex + 1)}`}
+                          />
+                          {meta.label}
+                        </label>
+                      );
+                    })}
+                  </div>
                 </div>
               ) : null}
-            </li>
-          );
-        })}
-      </ol>
+            </div>
+          </fieldset>
 
-      <div className="flex flex-wrap items-center gap-3">
-        {result ? (
-          <>
+          {currentCheck ? (
+            <div
+              data-testid="question-feedback"
+              className={`mt-5 rounded-2xl border px-4 py-4 text-sm ${
+                currentCheck.isCorrect
+                  ? "border-accent/40 bg-accent-soft text-accent-ink"
+                  : "border-danger/40 bg-danger-soft text-danger-ink"
+              }`}
+            >
+              <p className="flex items-center gap-1.5 font-bold">
+                {currentCheck.isCorrect ? (
+                  <>
+                    <span className="grid size-6 place-items-center rounded-full bg-accent text-on-accent">
+                      <CheckIcon className="size-3.5" />
+                    </span>
+                    درست بود
+                  </>
+                ) : (
+                  <>
+                    <span className="grid size-6 place-items-center rounded-full bg-danger text-on-danger">
+                      <XIcon className="size-3.5" />
+                    </span>
+                    درست نبود
+                  </>
+                )}
+              </p>
+              {!currentCheck.isCorrect ? (
+                <p className="mt-2 leading-7">
+                  پاسخ درست:{" "}
+                  <strong className="rounded-lg bg-surface/70 px-2 py-0.5 text-ink">
+                    {currentCheck.correctText ??
+                      currentQuestion.options.find(
+                        (option) => option.id === currentCheck.correctOptionId,
+                      )?.text ??
+                      "—"}
+                  </strong>
+                </p>
+              ) : null}
+              {currentCheck.explanation ? (
+                <p className="mt-2 leading-7 text-ink-soft">
+                  {currentCheck.explanation}
+                </p>
+              ) : null}
+              {!currentCheck.isCorrect ? (
+                <p className="mt-2 text-xs font-semibold leading-6">
+                  {current.retry
+                    ? "این دور فقط برای تمرین است؛ نمرهٔ اصلی بر اساس پاسخ دور اول ثبت می‌شود."
+                    : "این سؤال در پایان برای یک دور مرور دوباره می‌آید؛ نمرهٔ این دور بر اساس همین پاسخ ثبت می‌شود."}
+                </p>
+              ) : current.retry ? (
+                <p className="mt-2 text-xs font-semibold leading-6">
+                  در دور مرور درست شد! 🎯
+                </p>
+              ) : null}
+
+              {conceptualFeedbackEnabled ? (
+                <div
+                  data-testid="concept-feedback"
+                  className="mt-3 space-y-2.5 rounded-2xl border border-brand/25 bg-gradient-to-bl from-brand-soft/45 via-surface to-surface px-4 py-3.5 text-ink-soft shadow-[0_1px_0_0_rgb(255_255_255/0.04)_inset]"
+                >
+                  <div className="flex gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-ink"
+                    >
+                      <CheckIcon className="size-3.5" />
+                    </span>
+                    <div>
+                      <p className="text-xs font-bold text-brand-ink">برداشت کلیدی</p>
+                      <p className="mt-1 text-sm leading-7">
+                        {conceptTakeaway({
+                          takeaway: currentCheck.takeaway,
+                          explanation: currentCheck.explanation,
+                          correctText: currentCheck.correctText,
+                        })}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2.5 border-t border-line-soft pt-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg bg-danger-soft text-danger-ink"
+                    >
+                      <XIcon className="size-3.5" />
+                    </span>
+                    <div>
+                      <p className="text-xs font-bold text-danger-ink">اشتباه رایج</p>
+                      <p className="mt-1 text-sm leading-7">
+                        {conceptMisconception({
+                          misconception: currentCheck.misconception,
+                          explanation: currentCheck.explanation,
+                          correctText: currentCheck.correctText,
+                        })}
+                      </p>
+                    </div>
+                  </div>
+                  {!currentCheck.isCorrect && caseFilesEnabled && !isTextQuestion(currentQuestion.type) ? (
+                    <Link
+                      href={`/cases?question=${encodeURIComponent(currentQuestion.id)}&create=1`}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-bold text-on-brand shadow-[0_12px_26px_-16px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:bg-brand-strong"
+                    >
+                      ساختن پرونده برای این اشتباه
+                      <span aria-hidden="true">←</span>
+                    </Link>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <TutorPanel
+                questionId={currentQuestion.id}
+                givenOptionId={
+                  isTextQuestion(currentQuestion.type)
+                    ? null
+                    : currentDraft.optionId
+                }
+                givenText={
+                  isTextQuestion(currentQuestion.type)
+                    ? currentDraft.textAnswer.trim()
+                    : null
+                }
+              />
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {!result && !finishedQueue && current && currentQuestion ? (
+        <div className="flex flex-wrap items-center gap-3">
+          {currentCheck ? (
+            <button
+              type="submit"
+              data-testid="quiz-next"
+              disabled={checking}
+              className="inline-flex items-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-bold text-on-brand shadow-[0_16px_34px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {nextLabel}
+              <span aria-hidden="true">←</span>
+            </button>
+          ) : (
+            <button
+              type="submit"
+              data-testid="quiz-check"
+              disabled={pending || checking}
+              className="inline-flex items-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-bold text-on-brand shadow-[0_16px_34px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <CheckIcon className="size-4" />
+              {checking ? "در حال بررسی…" : "بررسی پاسخ"}
+            </button>
+          )}
+          <span className="text-xs text-muted">
+            {current.retry
+              ? "می‌توانی پاسخ را دوباره امتحان کنی؛ نمرهٔ اصلی دست نمی‌خورد."
+              : "بعد از بررسی، بازخورد و پاسخ درست را می‌بینی."}
+          </span>
+        </div>
+      ) : null}
+
+      {result ? (
+        <>
+          <div className="flex flex-wrap items-center gap-3">
             {nextLesson ? (
               <Link
                 href={`/courses/${courseSlug}/lessons/${nextLesson.slug}`}
@@ -819,20 +1200,217 @@ export function QuizForm({
               onClick={retry}
               className="rounded-2xl border border-line bg-surface px-5 py-3 text-sm font-semibold text-ink-soft transition hover:border-line-strong hover:bg-surface-2 hover:text-ink"
             >
-              تمرین دوباره
+              تمرین با سؤال‌های تازه
             </button>
-          </>
-        ) : (
-          <button
-            type="submit"
-            disabled={pending}
-            className="inline-flex items-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-bold text-on-brand shadow-[0_16px_34px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <CheckIcon className="size-4" />
-            {pending ? "در حال ثبت…" : "ارسال پاسخ‌ها"}
-          </button>
-        )}
-      </div>
+          </div>
+
+          <section aria-labelledby="quiz-review-heading" className="space-y-3">
+            <h3 id="quiz-review-heading" className="text-base font-bold text-ink">
+              مرور پاسخ‌ها
+            </h3>
+            <ol className="space-y-4">
+              {questions.map((question, index) => {
+                const answer = resultByQuestion.get(question.id);
+                if (!answer) return null;
+                const retryCheck = checks[`r:${question.id}`];
+                return (
+                  <li
+                    key={question.id}
+                    className={`relative overflow-hidden rounded-3xl border bg-surface p-5 shadow-card transition sm:p-6 ${
+                      answer.isCorrect
+                        ? "border-accent/45"
+                        : "border-danger/40"
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`absolute inset-y-0 start-0 w-1 ${
+                        answer.isCorrect ? "bg-accent" : "bg-danger"
+                      }`}
+                    />
+                    <div className="w-full">
+                      <div className="w-full pe-1 text-sm font-bold leading-7 text-ink sm:text-base">
+                        <span
+                          className={`me-2.5 inline-grid size-7 place-items-center rounded-xl text-xs font-bold ${
+                            answer.isCorrect
+                              ? "bg-accent-soft text-accent-ink"
+                              : "bg-danger-soft text-danger-ink"
+                          }`}
+                        >
+                          {fa(index + 1)}
+                        </span>
+                        <QuestionTypeBadge type={question.type} />
+                        <span className="ms-2 inline align-middle">
+                          <QuestionPrompt prompt={question.prompt} type={question.type} />
+                        </span>
+                      </div>
+
+                      {isTextQuestion(question.type) ? (
+                        <div className="mt-3 grid gap-1.5 text-sm">
+                          <p className="leading-7 text-ink-soft">
+                            پاسخ تو:{" "}
+                            <span className="rounded-lg bg-surface-2 px-2 py-0.5 font-semibold text-ink">
+                              {answer.givenText || "—"}
+                            </span>
+                          </p>
+                          {!answer.isCorrect ? (
+                            <p className="leading-7 text-ink-soft">
+                              پاسخ درست:{" "}
+                              <strong className="rounded-lg bg-accent-soft px-2 py-0.5 text-accent-ink">
+                                {answer.correctText ?? "—"}
+                              </strong>
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <div className="mt-3 grid gap-2">
+                          {question.options.map((option) => (
+                            <div
+                              key={option.id}
+                              className={`flex items-center gap-3 rounded-2xl border px-4 py-2.5 text-sm ${
+                                option.id === answer.correctOptionId
+                                  ? "border-accent/60 bg-accent-soft font-bold text-accent-ink"
+                                  : option.id === answer.givenOptionId
+                                    ? "border-danger/60 bg-danger-soft text-danger-ink"
+                                    : "border-line bg-surface text-ink-soft opacity-60"
+                              }`}
+                            >
+                              <span className="flex-1 leading-7">{option.text}</span>
+                              {option.id === answer.correctOptionId ? (
+                                <CheckIcon className="size-4 shrink-0" />
+                              ) : option.id === answer.givenOptionId ? (
+                                <XIcon className="size-4 shrink-0" />
+                              ) : null}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <div
+                        className={`mt-4 rounded-2xl border px-4 py-4 text-sm ${
+                          answer.isCorrect
+                            ? "border-accent/40 bg-accent-soft text-accent-ink"
+                            : "border-danger/40 bg-danger-soft text-danger-ink"
+                        }`}
+                      >
+                        <p className="flex flex-wrap items-center gap-2 font-bold">
+                          {answer.isCorrect ? (
+                            <>
+                              <span className="grid size-6 place-items-center rounded-full bg-accent text-on-accent">
+                                <CheckIcon className="size-3.5" />
+                              </span>
+                              درست بود
+                            </>
+                          ) : (
+                            <>
+                              <span className="grid size-6 place-items-center rounded-full bg-danger text-on-danger">
+                                <XIcon className="size-3.5" />
+                              </span>
+                              درست نبود
+                            </>
+                          )}
+                          {!answer.isCorrect && retryCheck?.isCorrect ? (
+                            <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-bold text-accent-ink">
+                              در دور مرور درست شد
+                            </span>
+                          ) : null}
+                        </p>
+                        {answer.explanation ? (
+                          <p className="mt-2 leading-7 text-ink-soft">{answer.explanation}</p>
+                        ) : null}
+                        {answer.feedback ? (
+                          <div
+                            data-testid="short-answer-feedback"
+                            className="mt-3 rounded-2xl border border-line bg-surface px-4 py-3 text-ink-soft"
+                          >
+                            <p className="flex items-center gap-1.5 text-xs font-bold text-brand-ink">
+                              <SparklesIcon className="size-3.5" />
+                              بازخورد نوشتاری
+                            </p>
+                            <p className="mt-1 leading-7">{answer.feedback.comment}</p>
+                            <p className="mt-1.5 text-xs leading-6 text-muted">
+                              قدم بعدی: {answer.feedback.nextStep}
+                            </p>
+                          </div>
+                        ) : null}
+                        {conceptualFeedbackEnabled ? (
+                          <div
+                            data-testid="concept-feedback"
+                            className="mt-3 space-y-2.5 rounded-2xl border border-brand/25 bg-gradient-to-bl from-brand-soft/45 via-surface to-surface px-4 py-3.5 text-ink-soft shadow-[0_1px_0_0_rgb(255_255_255/0.04)_inset]"
+                          >
+                            <div className="flex gap-2.5">
+                              <span
+                                aria-hidden="true"
+                                className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-ink"
+                              >
+                                <CheckIcon className="size-3.5" />
+                              </span>
+                              <div>
+                                <p className="text-xs font-bold text-brand-ink">برداشت کلیدی</p>
+                                <p className="mt-1 text-sm leading-7">
+                                  {conceptTakeaway({
+                                    takeaway: answer.takeaway,
+                                    explanation: answer.explanation,
+                                    correctText: answer.correctText,
+                                  })}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex gap-2.5 border-t border-line-soft pt-2.5">
+                              <span
+                                aria-hidden="true"
+                                className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg bg-danger-soft text-danger-ink"
+                              >
+                                <XIcon className="size-3.5" />
+                              </span>
+                              <div>
+                                <p className="text-xs font-bold text-danger-ink">اشتباه رایج</p>
+                                <p className="mt-1 text-sm leading-7">
+                                  {conceptMisconception({
+                                    misconception: answer.misconception,
+                                    explanation: answer.explanation,
+                                    correctText: answer.correctText,
+                                  })}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="rounded-xl border border-line bg-surface-2/80 px-3 py-2.5">
+                              <p className="text-xs font-bold text-ink">الان می‌توانی…</p>
+                              <p className="mt-1 text-xs leading-6 text-ink-soft">
+                                {answer.isCorrect
+                                  ? "این مفهوم را در یک سؤال تازه به کار ببری و توضیح بدهی چرا پاسخ درست است."
+                                  : isTextQuestion(question.type)
+                                    ? "این مفهوم را دوباره در درس مرور کنی و پاسخ را با کلمات خودت کامل‌تر بنویسی."
+                                    : "این اشتباه را در یک پروندهٔ بسته‌شده بررسی کنی تا باور درست جایگزین شود."}
+                              </p>
+                              {!answer.isCorrect &&
+                              caseFilesEnabled &&
+                              !isTextQuestion(question.type) ? (
+                                <Link
+                                  href={`/cases?question=${encodeURIComponent(question.id)}&create=1`}
+                                  className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-bold text-on-brand shadow-[0_12px_26px_-16px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:bg-brand-strong"
+                                >
+                                  ساختن پرونده برای این اشتباه
+                                  <span aria-hidden="true">←</span>
+                                </Link>
+                              ) : null}
+                            </div>
+                          </div>
+                        ) : null}
+                        <TutorPanel
+                          questionId={question.id}
+                          givenOptionId={answer.givenOptionId}
+                          givenText={answer.givenText}
+                        />
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        </>
+      ) : null}
     </form>
   );
 }

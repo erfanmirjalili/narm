@@ -60,7 +60,7 @@ test("a guest can enter from the landing page, play, share and reproduce the res
   await page.goto("/arena");
   await expect(page.getByTestId("arena-hub")).toBeVisible();
   await expect(page.getByRole("heading", { name: "آرنای نارم" })).toBeVisible();
-  await expect(page.getByTestId("arena-scenario-card")).toHaveCount(3);
+  await expect(page.getByTestId("arena-scenario-card")).toHaveCount(4);
   // /arena stays indexable while result pages are noindex.
   const hubRobots = await page
     .locator('meta[name="robots"]')
@@ -345,6 +345,35 @@ test("all palettes and system preference render Arena without errors", async ({
   await page.emulateMedia({ colorScheme: "dark" });
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
+test("Arena what-if replay recomputes another path locally and resets", async ({
+  page,
+}) => {
+  await page.goto("/arena/result/last-ticket/v1-0000");
+  await expect(page.getByTestId("arena-result")).toBeVisible();
+  await expect(page.getByTestId("arena-score")).toHaveText("۸۵");
+
+  const whatIf = page.getByTestId("arena-what-if");
+  await expect(whatIf).toBeVisible();
+  await expect(whatIf).toHaveAttribute("data-changed", "false");
+  await expect(page.getByTestId("arena-what-if-score")).toHaveText("۸۵");
+
+  const firstStep = page.getByTestId("arena-what-if-step-0");
+  const alternative = await firstStep
+    .locator("option")
+    .evaluateAll((options) =>
+      options.map((option) => (option as HTMLOptionElement).value),
+    );
+  expect(alternative.length).toBeGreaterThan(1);
+  const changedValue = alternative.find((value) => value !== "0")!;
+  await firstStep.selectOption(changedValue);
+
+  await expect(whatIf).toHaveAttribute("data-changed", "true");
+  await expect(page.getByTestId("arena-what-if-score")).not.toHaveText("۸۵");
+  await page.getByTestId("arena-what-if-reset").click();
+  await expect(whatIf).toHaveAttribute("data-changed", "false");
+  await expect(page.getByTestId("arena-what-if-score")).toHaveText("۸۵");
 });
 
 test("Arena pages do not overflow horizontally at 320px", async ({ page }) => {

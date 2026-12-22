@@ -5,11 +5,22 @@
  * header puts it on the brand gradient (`text-on-brand`), which keeps the mark
  * readable in every theme without a second asset.
  */
-export function BrandMark({ className }: { className?: string }) {
+export function BrandMark({
+  className,
+  width,
+  height,
+}: {
+  className?: string;
+  /** Explicit dimensions for non-CSS renderers such as `next/og`. */
+  width?: number;
+  height?: number;
+}) {
   return (
     <svg
       viewBox="0 0 32 32"
       className={className}
+      width={width}
+      height={height}
       fill="currentColor"
       aria-hidden="true"
       focusable="false"

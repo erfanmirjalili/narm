@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/server/auth/guards";
 import { AVATARS, TIME_ZONE_OPTIONS, isSupportedTimeZone } from "@/domain/settings/options";
@@ -71,7 +72,7 @@ function SectionCard({
           <h2 id={id} className="text-lg font-bold text-ink">
             {title}
           </h2>
-          <p className="mt-1 text-xs leading-6 text-muted">{description}</p>
+          <p className="mt-1 text-sm leading-7 text-muted">{description}</p>
         </div>
       </div>
       <div className="relative mt-5">{children}</div>
@@ -129,7 +130,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="name" className="mb-1.5 block text-xs font-bold text-ink-soft">
+              <label htmlFor="name" className="mb-1.5 block text-sm font-semibold text-ink-soft">
                 نام نمایشی
               </label>
               <input
@@ -144,7 +145,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
               />
             </div>
             <div>
-              <label htmlFor="email" className="mb-1.5 block text-xs font-bold text-ink-soft">
+              <label htmlFor="email" className="mb-1.5 block text-sm font-semibold text-ink-soft">
                 ایمیل
               </label>
               <input
@@ -158,7 +159,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
           </div>
 
           <fieldset className="mt-5">
-            <legend className="mb-2.5 text-xs font-bold text-ink-soft">آواتار</legend>
+            <legend className="mb-2.5 text-sm font-semibold text-ink-soft">آواتار</legend>
             <div className="grid max-w-md grid-cols-2 gap-3">
               {AVATARS.map((avatar) => (
                 <label key={avatar.key} className="cursor-pointer">
@@ -169,7 +170,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                     defaultChecked={settings.avatar === avatar.key}
                     className="peer sr-only"
                   />
-                  <span className="relative flex flex-col items-center gap-2.5 overflow-hidden rounded-3xl border border-line bg-surface-2/50 px-3 py-5 text-xs font-bold text-muted transition hover:border-line-strong peer-checked:border-brand peer-checked:bg-brand-soft peer-checked:text-brand-ink peer-checked:shadow-[0_0_0_3px_color-mix(in_srgb,var(--primary)_15%,transparent)] peer-focus-visible:ring-4 peer-focus-visible:ring-brand/25">
+                  <span className="relative flex flex-col items-center gap-2.5 overflow-hidden rounded-3xl border border-line bg-surface-2/50 px-3 py-5 text-sm font-semibold text-ink-soft transition hover:border-line-strong peer-checked:border-brand peer-checked:bg-brand-soft peer-checked:text-brand-ink peer-checked:shadow-[0_0_0_3px_color-mix(in_srgb,var(--primary)_15%,transparent)] peer-focus-visible:ring-4 peer-focus-visible:ring-brand/25">
                     <span className="absolute -end-6 -top-8 size-20 rounded-full bg-brand/10 blur-xl" />
                     <span className="relative grid size-20 place-items-center overflow-hidden rounded-2xl bg-gradient-to-br from-brand via-brand-strong to-brand-ink shadow-sm ring-4 ring-surface">
                       <AvatarArt avatar={avatar.key} className="size-[4.5rem]" />
@@ -192,7 +193,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
           <div>
             <label
               htmlFor="timeZone"
-              className="mb-1.5 block text-xs font-bold text-ink-soft"
+              className="mb-1.5 block text-sm font-semibold text-ink-soft"
             >
               منطقهٔ زمانی
             </label>
@@ -228,7 +229,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
               />
               <span>
                 <span className="block font-bold">صدای پت</span>
-                <span className="mt-0.5 block text-xs leading-6 text-muted">
+                <span className="mt-0.5 block text-sm leading-6 text-muted">
                   افکت‌های صوتی واکنش‌های پت پخش شوند.
                 </span>
               </span>
@@ -243,7 +244,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
               />
               <span>
                 <span className="block font-bold">بی‌صدا کردن پت</span>
-                <span className="mt-0.5 block text-xs leading-6 text-muted">
+                <span className="mt-0.5 block text-sm leading-6 text-muted">
                   حباب و واکنش‌ها پنهان می‌شوند، خود پت دیده می‌شود.
                 </span>
               </span>
@@ -254,7 +255,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
             <div>
               <label
                 htmlFor="quietHoursStart"
-                className="mb-1.5 block text-xs font-bold text-ink-soft"
+                className="mb-1.5 block text-sm font-semibold text-ink-soft"
               >
                 شروع ساعات آرام
               </label>
@@ -274,7 +275,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
             <div>
               <label
                 htmlFor="quietHoursEnd"
-                className="mb-1.5 block text-xs font-bold text-ink-soft"
+                className="mb-1.5 block text-sm font-semibold text-ink-soft"
               >
                 پایان ساعات آرام
               </label>
@@ -292,14 +293,14 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
               </select>
             </div>
           </div>
-          <p className="mt-3 flex items-center gap-1.5 text-xs leading-6 text-muted">
-            <PaletteIcon className="size-3.5 shrink-0 text-brand" />
+          <p className="mt-3 flex items-center gap-1.5 text-sm leading-7 text-muted">
+            <PaletteIcon className="size-4 shrink-0 text-brand" />
             بازهٔ پیش‌فرض {fa(22)} تا {fa(8)} است و می‌تواند از نیمه‌شب عبور کند.
           </p>
         </SectionCard>
 
-        <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface/90 p-3 shadow-pop backdrop-blur">
-          <span className="px-1 text-xs text-muted">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4 shadow-card">
+          <span className="px-1 text-sm text-muted">
             تغییرات بلافاصله در هدر و داشبورد دیده می‌شوند.
           </span>
           <button
@@ -346,7 +347,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
             <div>
               <label
                 htmlFor="currentPassword"
-                className="mb-1.5 block text-xs font-bold text-ink-soft"
+                className="mb-1.5 block text-sm font-semibold text-ink-soft"
               >
                 رمز عبور فعلی
               </label>
@@ -366,7 +367,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
               <div>
                 <label
                   htmlFor="newPassword"
-                  className="mb-1.5 block text-xs font-bold text-ink-soft"
+                  className="mb-1.5 block text-sm font-semibold text-ink-soft"
                 >
                   رمز عبور جدید
                 </label>
@@ -385,7 +386,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
               <div>
                 <label
                   htmlFor="confirmPassword"
-                  className="mb-1.5 block text-xs font-bold text-ink-soft"
+                  className="mb-1.5 block text-sm font-semibold text-ink-soft"
                 >
                   تکرار رمز جدید
                 </label>
@@ -414,6 +415,24 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
           </div>
         </SectionCard>
       </form>
+
+      <nav
+        aria-label="راهنما و پشتیبانی"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface-2/40 px-4 py-3 text-xs text-muted"
+      >
+        <span>پرسش یا مشکلی داری؟</span>
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Link href="/help" className="font-semibold text-brand-ink transition hover:text-brand">
+            راهنما
+          </Link>
+          <Link href="/privacy" className="font-semibold text-brand-ink transition hover:text-brand">
+            حریم خصوصی
+          </Link>
+          <Link href="/contact" className="font-semibold text-brand-ink transition hover:text-brand">
+            تماس با ما
+          </Link>
+        </span>
+      </nav>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import type { ArenaScenario } from "./types";
 import { lastTicketScenario } from "./scenarios/last-ticket";
 import { fridayRushScenario } from "./scenarios/friday-rush";
 import { duplicateMessageScenario } from "./scenarios/duplicate-message";
+import { hotKeyScenario } from "./scenarios/hot-key";
 
 /**
  * The public Arena catalog. Scenario slugs and option order are part of the
@@ -12,6 +13,7 @@ export const ARENA_SCENARIOS: readonly ArenaScenario[] = [
   lastTicketScenario,
   fridayRushScenario,
   duplicateMessageScenario,
+  hotKeyScenario,
 ];
 
 export const ARENA_FEATURED_SLUG = "last-ticket";

@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ProgressBar } from "@/components/progress-bar";
 import { PetAvatar, type PetReaction } from "@/components/pet-avatar";
 import { PetRoom } from "@/components/pet-room";
+import { XpAmount } from "@/components/xp-amount";
 import { usePetLive } from "@/components/use-pet-live";
 import {
   BoltIcon,
@@ -13,6 +14,7 @@ import {
   SparklesIcon,
 } from "@/components/icons";
 import { PageHeader, SectionHeader } from "@/components/ui";
+import { formatFaNumber } from "@/domain/format";
 import {
   PET_ACTIVITY_LABEL,
   PET_BOND_XP,
@@ -24,6 +26,10 @@ import {
   type PetSpecies,
   type PetView,
 } from "@/domain/pet";
+import {
+  PET_MIRROR_CAVEAT,
+  type PetLearningMirror,
+} from "@/domain/pet-mirror";
 
 type PetResponse = {
   view?: PetView;
@@ -50,9 +56,11 @@ const CARE_BUTTON =
 export function PetStudio({
   initialView,
   petMistake = null,
+  mirror = null,
 }: {
   initialView: PetView;
   petMistake?: ReactNode;
+  mirror?: PetLearningMirror | null;
 }) {
   const [view, setView] = useState(initialView);
   const [bubble, setBubble] = useState<string | null>(null);
@@ -356,7 +364,7 @@ export function PetStudio({
                 <p className="mt-1.5 text-sm font-bold text-ink">
                   امتیاز مراقبت:{" "}
                   <span className="tabular-nums" data-testid="pet-care-score">
-                    {view.careScore.toLocaleString("fa-IR")}
+                    {formatFaNumber(view.careScore)}
                   </span>
                 </p>
               </div>
@@ -372,7 +380,7 @@ export function PetStudio({
             />
             <p className="relative mt-2 text-xs text-muted">
               {view.nextStage
-                ? `${view.remaining.toLocaleString("fa-IR")} امتیاز تا ${PET_STAGE_META[view.nextStage].label}`
+                ? `${formatFaNumber(view.remaining)} امتیاز تا ${PET_STAGE_META[view.nextStage].label}`
                 : "به بالاترین مرحله رسیده است"}
             </p>
           </div>
@@ -422,9 +430,7 @@ export function PetStudio({
                     </span>
                     <span className="tabular-nums">
                       {PET_BOND_XP[item] > 0 ? (
-                        <bdi dir="ltr">
-                          +{PET_BOND_XP[item].toLocaleString("fa-IR")} XP
-                        </bdi>
+                        <XpAmount amount={PET_BOND_XP[item]} signed />
                       ) : (
                         "بدون پاداش"
                       )}
@@ -440,10 +446,8 @@ export function PetStudio({
                   ? (
                       <>
                         پت فعال است و امروز می‌تواند{" "}
-                        <bdi dir="ltr">
-                          +{view.bondXp.toLocaleString("fa-IR")} XP
-                        </bdi>{" "}
-                        به اولین درس اضافه کند.
+                        <XpAmount amount={view.bondXp} signed /> به اولین درس
+                        اضافه کند.
                       </>
                     )
                   : "پت فعال است؛ با رشدش پاداش هم بیشتر می‌شود."}
@@ -532,6 +536,52 @@ export function PetStudio({
           </p>
         ) : null}
       </section>
+
+      {mirror ? (
+        <section
+          aria-labelledby="pet-learning-mirror-heading"
+          data-testid="pet-learning-mirror"
+          data-tone={mirror.tone}
+          className="relative overflow-hidden rounded-[1.75rem] border border-brand/25 bg-gradient-to-bl from-brand-soft/55 via-surface to-surface p-5 shadow-card sm:rounded-[2rem] sm:p-6"
+        >
+          <div
+            aria-hidden="true"
+            className="dot-grid pointer-events-none absolute inset-0 opacity-20"
+          />
+          <div className="relative">
+            <SectionHeader
+              id="pet-learning-mirror-heading"
+              icon={SparklesIcon}
+              title="آینهٔ یادگیری پت"
+              meta="فقط خواندنی · از فعالیت‌های ثبت‌شده"
+            />
+            <p className="mt-3 text-base font-bold leading-8 text-ink">
+              {mirror.headline}
+            </p>
+            <p className="mt-1.5 max-w-3xl text-sm leading-7 text-ink-soft">
+              {mirror.message}
+            </p>
+            <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {mirror.facts.map((fact) => (
+                <div
+                  key={fact.label}
+                  className="rounded-2xl border border-line bg-surface/80 px-3.5 py-3 shadow-soft"
+                >
+                  <dt className="text-[11px] font-semibold text-muted">
+                    {fact.label}
+                  </dt>
+                  <dd className="mt-1 text-lg font-bold tabular-nums text-ink">
+                    {fact.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-4 rounded-2xl border border-dashed border-line-strong bg-surface/70 px-4 py-3 text-[11px] leading-6 text-muted">
+              {PET_MIRROR_CAVEAT}
+            </p>
+          </div>
+        </section>
+      ) : null}
 
       {view.muted ? (
         <p className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-warn/30 bg-warn-soft px-4 py-3 text-xs leading-6 text-warn-ink">

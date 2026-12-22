@@ -21,6 +21,7 @@ import {
   UsersIcon,
 } from "@/components/icons";
 import { PageHeader, SectionHeader } from "@/components/ui";
+import { formatFaDateTime } from "@/domain/format";
 
 export const metadata: Metadata = { title: "مصرف AI" };
 
@@ -54,7 +55,7 @@ function usd(value: number): string {
 }
 
 function timestamp(value: Date): string {
-  return value.toISOString().slice(0, 16).replace("T", " ");
+  return formatFaDateTime(value);
 }
 
 const inputClass =

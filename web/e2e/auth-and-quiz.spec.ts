@@ -30,7 +30,6 @@ test("register, complete a lesson, keep XP and sign out", async ({ page }) => {
   await page.getByLabel("نام نمایشی").fill("کاربر آزمایشی");
   await page.getByLabel("ایمیل", { exact: true }).fill(email);
   await page.getByLabel("رمز عبور", { exact: true }).fill("playwright-1405");
-  await page.getByLabel("تکرار رمز عبور").fill("playwright-1405");
   await page.getByRole("button", { name: "ساخت حساب" }).click();
 
   await expect(page).toHaveURL(/\/courses/);
@@ -38,10 +37,13 @@ test("register, complete a lesson, keep XP and sign out", async ({ page }) => {
     page.getByRole("heading", { name: /سلام کاربر آزمایشی/ }),
   ).toBeVisible();
 
+  await expect(page.getByTestId("first-steps")).toBeVisible();
   await page.getByRole("link", { name: /مبانی طراحی سیستم/ }).click();
+  await expect(page).toHaveURL(/\/courses\/system-design-basics$/);
   await expect(page.getByRole("heading", { name: "مبانی طراحی سیستم" })).toBeVisible();
 
   await page.getByRole("link", { name: /مقیاس‌پذیری/ }).first().click();
+  await expect(page).toHaveURL(/\/lessons\/scalability$/);
   await expect(page.getByRole("heading", { name: "مقیاس‌پذیری (Scalability)" })).toBeVisible();
 
   await answerAllQuestions(page);
@@ -49,8 +51,8 @@ test("register, complete a lesson, keep XP and sign out", async ({ page }) => {
   await page.getByRole("button", { name: "ارسال پاسخ‌ها" }).click();
 
   await expect(page.getByText(/نمرهٔ تو:/)).toBeVisible();
-  const awardText = (await page.getByText(/\+\d+ XP گرفتی/).textContent()) ?? "";
-  const totalMatch = awardText.match(/مجموع: (\d+) XP/);
+  const awardText = (await page.getByText(/\+[۰-۹]+ XP گرفتی/).textContent()) ?? "";
+  const totalMatch = awardText.match(/مجموع: ([۰-۹٬]+) XP/);
   expect(totalMatch).not.toBeNull();
   const totalXp = totalMatch![1];
 
@@ -58,7 +60,7 @@ test("register, complete a lesson, keep XP and sign out", async ({ page }) => {
   const resultCard = page.locator("section[aria-live='polite']");
   await expect(resultCard.getByText(/شروع فعالیت روز/)).toBeVisible();
   await expect(resultCard.getByText(/هدف روزانه/)).toBeVisible();
-  await expect(resultCard.getByText(/1 روز پیاپی/)).toBeVisible();
+  await expect(resultCard.getByText(/۱ روز پیاپی/)).toBeVisible();
 
   // The XP total survives a full reload (it lives in PostgreSQL, not state).
   await page.reload();
@@ -79,7 +81,7 @@ test("register, complete a lesson, keep XP and sign out", async ({ page }) => {
   await expect(
     page
       .getByRole("region", { name: "عادت روزانه" })
-      .getByText("1 روز", { exact: true }),
+      .getByText("۱ روز", { exact: true }),
   ).toBeVisible();
 
   await page.getByRole("button", { name: "منوی حساب کاربری" }).click();

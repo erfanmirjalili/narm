@@ -1,11 +1,11 @@
 /**
  * Weekly leaderboard helpers (S3-F).
  *
- * A "week" is Monday 00:00 to next Monday 00:00 in the viewer's timezone
- * (defaulting to the app timezone, `Asia/Tehran`), as required by
- * docs/sprint-3.md §3.6. The DB stores UTC instants, so the helpers convert
- * local week boundaries into UTC `Date`s; the same helpers serve the query, the
- * UI label and the tests.
+ * A "week" is Saturday 00:00 to next Saturday 00:00 in the viewer's timezone
+ * (defaulting to the app timezone, `Asia/Tehran`), matching the Persian week
+ * used by the weekly plan and Arena. The DB stores UTC instants, so the
+ * helpers convert local week boundaries into UTC `Date`s; the same helpers
+ * serve the query, the UI label and the tests.
  */
 
 import {
@@ -16,11 +16,11 @@ import {
 } from "@/domain/local-day";
 
 export type WeekRange = {
-  /** Inclusive UTC instant of Monday 00:00. */
+  /** Inclusive UTC instant of Saturday 00:00. */
   start: Date;
-  /** Exclusive UTC instant of next Monday 00:00. */
+  /** Exclusive UTC instant of next Saturday 00:00. */
   end: Date;
-  /** `YYYY-MM-DD` of the local Monday, handy for labels/tests. */
+  /** `YYYY-MM-DD` of the local Saturday, handy for labels/tests. */
   startDay: string;
 };
 
@@ -52,20 +52,20 @@ function dayKeyFromMarker(marker: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-/** Monday-started week that contains `date`. */
+/** Saturday-started week that contains `date`. */
 export function weekRangeFor(
   date: Date,
   timeZone: string = APP_TIME_ZONE,
 ): WeekRange {
   const dayMarker = localDayStart(date, timeZone);
-  const weekday = dayMarker.getUTCDay(); // 0 = Sunday
-  const daysSinceMonday = (weekday + 6) % 7;
-  const mondayMarker = addDays(dayMarker, -daysSinceMonday);
+  const weekday = dayMarker.getUTCDay(); // 0 = Sunday, 6 = Saturday
+  const daysSinceSaturday = (weekday + 1) % 7;
+  const saturdayMarker = addDays(dayMarker, -daysSinceSaturday);
 
   return {
-    start: zonedDayStart(mondayMarker, timeZone),
-    end: zonedDayStart(addDays(mondayMarker, 7), timeZone),
-    startDay: dayKeyFromMarker(mondayMarker),
+    start: zonedDayStart(saturdayMarker, timeZone),
+    end: zonedDayStart(addDays(saturdayMarker, 7), timeZone),
+    startDay: dayKeyFromMarker(saturdayMarker),
   };
 }
 

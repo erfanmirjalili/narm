@@ -12,9 +12,11 @@ const inputClass =
 export function LoginForm({
   next,
   registered,
+  reset,
 }: {
   next: string;
   registered?: boolean;
+  reset?: boolean;
 }) {
   const [state, formAction, isPending] = useActionState(loginAction, initialState);
 
@@ -29,6 +31,16 @@ export function LoginForm({
       {state.error ? (
         <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger-ink ring-1 ring-inset ring-danger/25">
           {state.error}
+        </p>
+      ) : null}
+
+      {reset ? (
+        <p
+          role="status"
+          data-testid="login-reset-success"
+          className="rounded-2xl bg-accent-soft px-4 py-3 text-sm leading-6 text-accent-ink ring-1 ring-inset ring-accent/25"
+        >
+          رمز عبور تغییر کرد. حالا با رمز جدید وارد شو.
         </p>
       ) : null}
 
@@ -52,9 +64,17 @@ export function LoginForm({
       </div>
 
       <div>
-        <label htmlFor="password" className="text-xs font-bold text-ink-soft">
-          رمز عبور
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor="password" className="text-xs font-bold text-ink-soft">
+            رمز عبور
+          </label>
+          <Link
+            href="/forgot-password"
+            className="text-xs font-semibold text-brand-ink transition hover:text-brand"
+          >
+            رمز عبور را فراموش کردی؟
+          </Link>
+        </div>
         <input
           id="password"
           name="password"

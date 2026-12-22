@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { requireUser } from "@/server/auth/guards";
-import { getBadgeLibrary, getBadgeSummary } from "@/server/db/badges";
+import { getAchievementAudit } from "@/server/services/badge-audit";
 import { BadgeCard } from "@/components/badge-card";
 import { ProgressBar } from "@/components/progress-bar";
 import { AwardIcon, SparklesIcon } from "@/components/icons";
 import { PageHeader, SectionHeader } from "@/components/ui";
+import { formatFaNumber } from "@/domain/format";
 
 export const metadata: Metadata = {
   title: "دستاوردها",
@@ -16,14 +17,11 @@ function fa(value: number): string {
 
 export default async function AchievementsPage() {
   const user = await requireUser("/achievements");
-  const [badges, summary] = await Promise.all([
-    getBadgeLibrary(user.id),
-    getBadgeSummary(user.id),
-  ]);
+  const audit = await getAchievementAudit(user.id);
+  const { badges, summary } = audit;
+  const lockedCount = Math.max(0, summary.total - summary.earned);
   const percent =
-    summary.totalCount === 0
-      ? 0
-      : Math.round((summary.earnedCount / summary.totalCount) * 100);
+    summary.total === 0 ? 0 : Math.round((summary.earned / summary.total) * 100);
 
   return (
     <div className="space-y-8">
@@ -59,11 +57,11 @@ export default async function AchievementsPage() {
               </p>
               <p className="mt-1 inline-flex items-center gap-2 rounded-full bg-inverse-surface px-3.5 py-1.5 text-sm font-bold ring-1 ring-inset ring-inverse-border">
                 <SparklesIcon className="size-4 text-inverse-success" />
-                {summary.earnedCount} از {summary.totalCount} نشان
+                {summary.earned} از {summary.total} نشان
               </p>
               <p className="mt-2 text-xs leading-6 text-inverse-muted">
-                {summary.lockedCount > 0
-                  ? `${fa(summary.lockedCount)} نشان دیگر منتظر توست.`
+                {lockedCount > 0
+                  ? `${fa(lockedCount)} نشان دیگر منتظر توست.`
                   : "همهٔ نشان‌ها را گرفته‌ای؛ آفرین!"}
               </p>
             </div>
@@ -82,11 +80,24 @@ export default async function AchievementsPage() {
               className="mt-2.5"
             />
             <p className="mt-2 text-[11px] text-inverse-muted">
-              {summary.earnedCount > 0
+              {summary.earned > 0
                 ? "هر نشان یک خاطرهٔ واقعی از مسیر توست."
                 : "با کامل کردن اولین درس، اولین مهر مسیرت ثبت می‌شود."}
             </p>
           </div>
+        </div>
+
+        <div
+          data-testid="badge-audit-summary"
+          className="relative mt-5 rounded-2xl bg-inverse-surface/80 p-4 ring-1 ring-inset ring-inverse-border"
+        >
+          <p className="text-xs font-bold text-inverse-text">
+            ممیزی شفاف نشان‌ها
+            {summary.eligiblePending > 0
+              ? ` · ${formatFaNumber(summary.eligiblePending)} نشان آمادهٔ دریافت`
+              : ""}
+          </p>
+          <p className="mt-1 text-[11px] leading-6 text-inverse-muted">{audit.caveat}</p>
         </div>
       </section>
 
@@ -95,8 +106,8 @@ export default async function AchievementsPage() {
           id="badge-library-title"
           title="کتابخانهٔ نشان‌ها"
           meta={
-            summary.lockedCount > 0
-              ? `${fa(summary.lockedCount)} نشان قفل · شرایط هر کدام را بخوان`
+            lockedCount > 0
+              ? `${fa(lockedCount)} نشان قفل · شرایط و پیشرفت هر کدام را بخوان`
               : "همه باز شده‌اند"
           }
         />

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isPasswordResetToken } from "@/domain/auth/password-reset";
 
 const emailField = z
   .string()
@@ -27,3 +28,30 @@ export const loginSchema = z.object({
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+
+export const forgotPasswordSchema = z.object({
+  email: emailField,
+});
+
+export const resetPasswordSchema = z
+  .object({
+    token: z
+      .string()
+      .trim()
+      .refine(isPasswordResetToken, "این لینک بازیابی معتبر نیست."),
+    password: z
+      .string()
+      .min(8, "رمز عبور جدید باید حداقل ۸ کاراکتر باشد.")
+      .max(72, "رمز عبور جدید نباید بیش از ۷۲ کاراکتر باشد."),
+    confirmPassword: z
+      .string()
+      .min(1, "تکرار رمز جدید را وارد کن.")
+      .max(72, "تکرار رمز عبور نباید بیش از ۷۲ کاراکتر باشد."),
+  })
+  .refine((value) => value.password === value.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "تکرار رمز جدید با رمز یکسان نیست.",
+  });
+
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;

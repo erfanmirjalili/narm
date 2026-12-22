@@ -19,8 +19,6 @@ export type BadgeAwardContext = {
   currentStreak: number;
   /** Level after the XP update that triggered the check. */
   level: number;
-  /** Accepted friendships; supplied by the friendship flow. */
-  friends?: number;
   now?: Date;
 };
 
@@ -32,9 +30,9 @@ export type BadgeAwardContext = {
 export async function collectBadgeStats(
   db: Db,
   userId: string,
-  input: { currentStreak: number; level: number; friends?: number },
+  input: { currentStreak: number; level: number },
 ): Promise<BadgeStats> {
-  const [completedLessons, attempts, totalAnswers] = await Promise.all([
+  const [completedLessons, attempts, totalAnswers, friends] = await Promise.all([
     db.lessonAttempt.findMany({
       where: { userId, completedAt: { not: null } },
       distinct: ["lessonId"],
@@ -45,6 +43,14 @@ export async function collectBadgeStats(
       select: { score: true, maxScore: true },
     }),
     db.attemptAnswer.count({ where: { attempt: { userId } } }),
+    // Accepted friendships in either direction are read from the database so
+    // every evaluation path (attempts and friendship acceptance) agrees.
+    db.friendship.count({
+      where: {
+        status: "ACCEPTED",
+        OR: [{ requesterId: userId }, { addresseeId: userId }],
+      },
+    }),
   ]);
 
   const perfectQuizzes = attempts.filter(
@@ -56,7 +62,7 @@ export async function collectBadgeStats(
     perfectQuizzes,
     currentStreak: Math.max(0, input.currentStreak),
     level: Math.max(1, input.level),
-    friends: Math.max(0, input.friends ?? 0),
+    friends: Math.max(0, friends),
     totalAnswers,
   };
 }

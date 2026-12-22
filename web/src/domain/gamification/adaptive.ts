@@ -37,16 +37,20 @@ export type WeekActivity = {
 };
 
 /**
- * Fills the seven local days ending today with the stored counters, oldest
- * first. Days without a `StreakDay` row are zero-filled so the chart always
- * renders a full week instead of collapsing around gaps.
+ * Fills a seven-day local week starting at `startDay` (a UTC-midnight marker)
+ * with the stored counters, oldest first. Days without a `StreakDay` row are
+ * zero-filled so the chart always renders a full week instead of collapsing
+ * around gaps; days after today simply stay empty.
  */
-export function buildWeekActivity(
+export function buildWeekActivityRange(
   rows: readonly StreakDayRow[],
-  now: Date,
-  timeZone: string = APP_TIME_ZONE,
+  startDay: Date,
 ): WeekActivity {
-  const today = localDayStart(now, timeZone);
+  const startMarker = Date.UTC(
+    startDay.getUTCFullYear(),
+    startDay.getUTCMonth(),
+    startDay.getUTCDate(),
+  );
   const byDay = new Map<number, StreakDayRow>();
   for (const row of rows) {
     // `StreakDay.day` is already a UTC-midnight calendar marker; normalise it
@@ -60,8 +64,8 @@ export function buildWeekActivity(
   }
 
   const days: WeekActivityDay[] = [];
-  for (let offset = 6; offset >= 0; offset -= 1) {
-    const day = addDays(today, -offset);
+  for (let offset = 0; offset < 7; offset += 1) {
+    const day = new Date(startMarker + offset * 24 * 60 * 60 * 1000);
     const stored = byDay.get(day.getTime());
     const entry: WeekActivityDay = stored
       ? { ...stored, day, active: stored.answers > 0 || stored.lessons > 0 }
@@ -80,6 +84,19 @@ export function buildWeekActivity(
   );
 
   return { days, totals };
+}
+
+/**
+ * Fills the seven local days ending today with the stored counters, oldest
+ * first. Used by the dashboard's rolling activity chart.
+ */
+export function buildWeekActivity(
+  rows: readonly StreakDayRow[],
+  now: Date,
+  timeZone: string = APP_TIME_ZONE,
+): WeekActivity {
+  const today = localDayStart(now, timeZone);
+  return buildWeekActivityRange(rows, addDays(today, -6));
 }
 
 /** A weak topic as the dashboard shows it, with the link to its lesson. */

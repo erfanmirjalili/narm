@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
+import { answerAllQuestions } from "./answer-questions";
 
 /**
  * Sprint 6 MVP through the real UI:
@@ -36,7 +37,6 @@ async function register(page: Page, email: string, name = "یادگیرندهٔ 
   await page.getByLabel("نام نمایشی").fill(name);
   await page.getByLabel("ایمیل", { exact: true }).fill(email);
   await page.getByLabel("رمز عبور", { exact: true }).fill(password);
-  await page.getByLabel("تکرار رمز عبور").fill(password);
   await page.getByRole("button", { name: "ساخت حساب" }).click();
   await expect(page).toHaveURL(/\/courses/);
 }
@@ -266,7 +266,7 @@ test("closed case lifecycle: wrong cause stays, waiting is enforced, closure pay
   await expect(page.getByTestId("case-outcome")).toContainText(
     "تأیید با فاصله درست بود؛ پرونده بسته شد",
   );
-  await expect(page.getByTestId("case-reward")).toContainText("12 XP");
+  await expect(page.getByTestId("case-reward")).toContainText("۱۲ XP");
   await expect(page.getByTestId("case-reward")).toContainText("گرفتی");
   await expect(page.getByTestId("case-panel")).toContainText("پرونده بسته شد");
   await expect(page.getByTestId("case-mastery")).toContainText(
@@ -481,25 +481,25 @@ test("quiz conceptual feedback shows takeaways, misconceptions and a direct case
     page.getByRole("heading", { name: "مقیاس‌پذیری (Scalability)" }),
   ).toBeVisible();
 
-  // Answer the first question correctly and the second one incorrectly.
-  await page
-    .locator(`input[type="radio"][value="${correctOption(first).id}"]`)
-    .check();
-  await page
-    .locator(`input[type="radio"][value="${wrongOption(second).id}"]`)
-    .check();
-  // The variant also contains fill-in-the-blank and short-answer questions;
-  // the server only commits an attempt when every question is answered.
-  const blocks = page.locator("fieldset");
-  const blockCount = await blocks.count();
-  for (let index = 2; index < blockCount; index += 1) {
-    const block = blocks.nth(index);
-    if ((await block.locator("textarea").count()) > 0) {
-      await block.locator("textarea").first().fill("پاسخ آزمایشی");
-    } else {
-      await block.locator('input[type="text"]').first().fill("پاسخ آزمایشی");
+  // Answer the first question correctly and the second one incorrectly; the
+  // rest of the variant is fill-in-the-blank and short-answer questions.
+  await answerAllQuestions(page, "پاسخ آزمایشی", async ({ index, retry, block, fill }) => {
+    if (retry) {
+      await fill();
+      return;
     }
-  }
+    if (index === 0) {
+      await block
+        .locator(`input[type="radio"][value="${correctOption(first).id}"]`)
+        .check();
+    } else if (index === 1) {
+      await block
+        .locator(`input[type="radio"][value="${wrongOption(second).id}"]`)
+        .check();
+    } else {
+      await fill();
+    }
+  });
   await page.getByRole("button", { name: "ارسال پاسخ‌ها" }).click();
 
   await expect(page.getByText(/نمرهٔ تو:/)).toBeVisible();

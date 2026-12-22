@@ -5,6 +5,7 @@ import { RULES } from "@/domain/gamification/rules";
 import {
   addDays,
   APP_TIME_ZONE,
+  daysBetween,
   localDayStart,
   zonedDayStart,
 } from "@/domain/local-day";
@@ -21,6 +22,10 @@ export type DailyStatus = {
   xpToday: number;
   dailyCap: number;
   goalAnswers: number;
+  graceCards: number;
+  graceMax: number;
+  /** True when the alive streak is currently covered by a grace card. */
+  gracePending: boolean;
 };
 
 /**
@@ -42,7 +47,12 @@ export async function getDailyStatus(
   const [user, day, xp] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
-      select: { currentStreak: true, longestStreak: true, lastActiveDay: true },
+      select: {
+        currentStreak: true,
+        longestStreak: true,
+        lastActiveDay: true,
+        streakGraceCards: true,
+      },
     }),
     prisma.streakDay.findUnique({
       where: { userId_day: { userId, day: today } },
@@ -57,13 +67,17 @@ export async function getDailyStatus(
   const currentStreak = user?.currentStreak ?? 0;
   const lessonsToday = day?.lessonsCompleted ?? 0;
   const answersToday = day?.totalAnswers ?? 0;
+  const graceCards = user?.streakGraceCards ?? 0;
+  const streak = displayStreak({
+    lastActiveDay: user?.lastActiveDay ?? null,
+    today,
+    currentStreak,
+    graceCards,
+  });
+  const gap = user?.lastActiveDay ? daysBetween(user.lastActiveDay, today) : 0;
 
   return {
-    streak: displayStreak({
-      lastActiveDay: user?.lastActiveDay ?? null,
-      today,
-      currentStreak,
-    }),
+    streak,
     longestStreak: Math.max(user?.longestStreak ?? 0, currentStreak),
     activeToday: day !== null,
     lessonsToday,
@@ -73,5 +87,8 @@ export async function getDailyStatus(
     xpToday: xp._sum.amount ?? 0,
     dailyCap: RULES.dailyXpCap,
     goalAnswers: DAILY_REWARDS.goalAnswers,
+    graceCards,
+    graceMax: DAILY_REWARDS.graceMax,
+    gracePending: streak > 0 && gap > 1,
   };
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addDays, localDayStart } from "@/domain/local-day";
 import {
   buildWeekActivity,
+  buildWeekActivityRange,
   pickNextStep,
   type StreakDayRow,
   type WeakTopic,
@@ -81,6 +82,32 @@ describe("buildWeekActivity", () => {
     expect(week.days[5].active).toBe(true);
     expect(week.totals.activeDays).toBe(1);
     expect(week.totals.answers).toBe(0);
+  });
+
+  it("builds a fixed week range starting at the given marker", () => {
+    const start = addDays(TODAY, -2);
+    const week = buildWeekActivityRange(
+      [
+        {
+          day: start,
+          lessons: 1,
+          answers: 3,
+          correct: 2,
+        },
+      ],
+      start,
+    );
+
+    expect(week.days).toHaveLength(7);
+    expect(week.days[0].day).toEqual(start);
+    expect(week.days[0]).toMatchObject({ active: true, answers: 3 });
+    expect(week.days[1]).toMatchObject({ active: false, answers: 0 });
+    expect(week.totals).toEqual({
+      lessons: 1,
+      answers: 3,
+      correct: 2,
+      activeDays: 1,
+    });
   });
 });
 

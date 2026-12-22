@@ -1,3 +1,5 @@
+import os from "node:os";
+import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000";
@@ -35,6 +37,10 @@ export default defineConfig({
       LLM_PROVIDER: "mock",
       TUTOR_PROVIDER: "mock",
       FEEDBACK_PROVIDER: "mock",
+      // Password-reset emails go to a temp JSON outbox the test can read,
+      // never to a real inbox or the network.
+      EMAIL_PROVIDER: "outbox",
+      EMAIL_OUTBOX_DIR: path.join(os.tmpdir(), "narm-e2e-outbox"),
     },
   },
 });

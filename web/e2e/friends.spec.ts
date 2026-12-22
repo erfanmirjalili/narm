@@ -17,7 +17,6 @@ async function register(page: Page, name: string, email: string) {
   await page.getByLabel("نام نمایشی").fill(name);
   await page.getByLabel("ایمیل", { exact: true }).fill(email);
   await page.getByLabel("رمز عبور", { exact: true }).fill(PASSWORD);
-  await page.getByLabel("تکرار رمز عبور").fill(PASSWORD);
   await page.getByRole("button", { name: "ساخت حساب" }).click();
   await expect(page).toHaveURL(/\/courses/);
 }
@@ -111,9 +110,9 @@ test.describe("friends and leaderboard", () => {
     const rowA = page.getByTestId(`leaderboard-row-${userA.id}`);
     const rowB = page.getByTestId(`leaderboard-row-${userB.id}`);
     await expect(rowA).toContainText(nameA);
-    await expect(rowA).toContainText("10");
+    await expect(rowA).toContainText("۱۰");
     await expect(rowB).toContainText(nameB);
-    await expect(rowB).toContainText("40");
+    await expect(rowB).toContainText("۴۰");
     await expect(rowB).toHaveAttribute("aria-current", "true");
     await expect(page.getByTestId("leaderboard-empty")).toHaveCount(0);
     await expect(page.getByText("999")).toHaveCount(0);
@@ -126,7 +125,7 @@ test.describe("friends and leaderboard", () => {
       "aria-current",
       "true",
     );
-    await expect(page.getByTestId(`leaderboard-row-${userB.id}`)).toContainText("40");
+    await expect(page.getByTestId(`leaderboard-row-${userB.id}`)).toContainText("۴۰");
 
     // 6. Removing the friend empties the board but keeps the viewer's row.
     await page.goto("/friends");

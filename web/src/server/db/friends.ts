@@ -102,6 +102,93 @@ export async function deleteFriendshipByPairKey(pairKey: string): Promise<boolea
   return result.count === 1;
 }
 
+/** Creates an already-accepted row (used when an invite link is accepted). */
+export async function createAcceptedFriendship(input: {
+  requesterId: string;
+  addresseeId: string;
+  pairKey: string;
+}) {
+  return prisma.friendship.create({
+    data: {
+      requesterId: input.requesterId,
+      addresseeId: input.addresseeId,
+      pairKey: input.pairKey,
+      status: "ACCEPTED",
+    },
+    select: { id: true },
+  });
+}
+
+export type FriendInviteRecord = {
+  token: string;
+  inviterId: string;
+  expiresAt: Date;
+};
+
+export async function getFriendInviteByInviter(
+  inviterId: string,
+): Promise<FriendInviteRecord | null> {
+  return prisma.friendInvite.findUnique({
+    where: { inviterId },
+    select: { token: true, inviterId: true, expiresAt: true },
+  });
+}
+
+export type FriendInviteWithInviter = FriendInviteRecord & {
+  inviter: {
+    name: string | null;
+    email: string;
+    level: number;
+    xp: number;
+  };
+};
+
+export async function getFriendInviteByToken(
+  token: string,
+): Promise<FriendInviteWithInviter | null> {
+  return prisma.friendInvite.findUnique({
+    where: { token },
+    select: {
+      token: true,
+      inviterId: true,
+      expiresAt: true,
+      inviter: {
+        select: { name: true, email: true, level: true, xp: true },
+      },
+    },
+  });
+}
+
+/** One row per inviter; regenerating replaces the token and expiry. */
+export async function upsertFriendInvite(input: {
+  inviterId: string;
+  token: string;
+  expiresAt: Date;
+}): Promise<FriendInviteRecord> {
+  return prisma.friendInvite.upsert({
+    where: { inviterId: input.inviterId },
+    create: {
+      inviterId: input.inviterId,
+      token: input.token,
+      expiresAt: input.expiresAt,
+    },
+    update: {
+      token: input.token,
+      expiresAt: input.expiresAt,
+    },
+    select: { token: true, inviterId: true, expiresAt: true },
+  });
+}
+
+export async function deleteFriendInviteByInviter(
+  inviterId: string,
+): Promise<boolean> {
+  const result = await prisma.friendInvite.deleteMany({
+    where: { inviterId },
+  });
+  return result.count === 1;
+}
+
 export async function listIncomingRequests(userId: string): Promise<FriendshipView[]> {
   const rows = await prisma.friendship.findMany({
     where: { addresseeId: userId, status: "PENDING" },

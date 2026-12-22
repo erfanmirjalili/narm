@@ -10,11 +10,14 @@ import { PixelPet } from "@/components/pixel-pet";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { XpBar, XpStrip } from "@/components/xp-bar";
 import type { PetSpecies } from "@/domain/pet";
+import { formatFaNumber } from "@/domain/format";
 import {
+  AwardIcon,
   BoltIcon,
   BookIcon,
   ChartIcon,
   CheckIcon,
+  FlameIcon,
   LayersIcon,
   MenuIcon,
   PawIcon,
@@ -42,7 +45,7 @@ type NavGroup = {
 
 function navGroupsForRole(
   role: CurrentUser["role"],
-  options: { caseFilesEnabled: boolean },
+  options: { caseFilesEnabled: boolean; arenaEnabled: boolean },
 ): NavGroup[] {
   const courses: NavLink = {
     href: "/courses",
@@ -57,39 +60,50 @@ function navGroupsForRole(
     icon: LayersIcon,
   };
 
-  if (role === "ADMIN") {
+  if (role === "ADMIN" || role === "TEACHER") {
     return [
       {
         label: "فضای کاری",
         links: [
           courses,
           teacherPanel,
-          {
-            href: "/admin/moderation",
-            label: "بازبینی",
-            match: (path) => path.startsWith("/admin/moderation"),
-            icon: CheckIcon,
-          },
-          {
-            href: "/admin/ai-usage",
-            label: "مصرف AI",
-            match: (path) => path.startsWith("/admin/ai-usage"),
-            icon: BoltIcon,
-          },
-          {
-            href: "/admin/analytics",
-            label: "تحلیل",
-            match: (path) => path.startsWith("/admin/analytics"),
-            icon: ChartIcon,
-          },
+          ...(role === "ADMIN"
+            ? [
+                {
+                  href: "/admin/moderation",
+                  label: "بازبینی",
+                  match: (path: string) => path.startsWith("/admin/moderation"),
+                  icon: CheckIcon,
+                },
+                {
+                  href: "/admin/ai-usage",
+                  label: "مصرف AI",
+                  match: (path: string) => path.startsWith("/admin/ai-usage"),
+                  icon: BoltIcon,
+                },
+                {
+                  href: "/admin/analytics",
+                  label: "تحلیل",
+                  match: (path: string) => path.startsWith("/admin/analytics"),
+                  icon: ChartIcon,
+                },
+                {
+                  href: "/admin/badges",
+                  label: "ممیزی نشان‌ها",
+                  match: (path: string) => path.startsWith("/admin/badges"),
+                  icon: AwardIcon,
+                },
+              ]
+            : []),
         ],
       },
     ];
   }
 
+  // Four learner-facing groups keep the rail scannable: Learn, Practice,
+  // Compete and Me. Every route stays reachable; grouping is the only change.
   const learning: NavLink[] = [
     courses,
-    ...(role === "TEACHER" ? [teacherPanel] : []),
     {
       href: "/dashboard",
       label: "پیشرفت من",
@@ -102,11 +116,20 @@ function navGroupsForRole(
       match: (path) => path === "/mastery",
       icon: ChartIcon,
     },
+  ];
+
+  const practice: NavLink[] = [
     {
       href: "/review",
       label: "مرور",
       match: (path) => path === "/review",
       icon: SparklesIcon,
+    },
+    {
+      href: "/notebook",
+      label: "دفتر اشتباه‌ها",
+      match: (path) => path === "/notebook",
+      icon: BookIcon,
     },
     ...(options.caseFilesEnabled
       ? [
@@ -120,7 +143,7 @@ function navGroupsForRole(
       : []),
   ];
 
-  const motivation: NavLink[] = [
+  const compete: NavLink[] = [
     {
       href: "/leaderboard",
       label: "لیدربورد",
@@ -133,17 +156,50 @@ function navGroupsForRole(
       match: (path) => path === "/friends",
       icon: UsersIcon,
     },
+    ...(options.arenaEnabled
+      ? [
+          {
+            href: "/arena",
+            label: "آرنا",
+            match: (path: string) => path.startsWith("/arena"),
+            icon: BoltIcon,
+          },
+        ]
+      : []),
+  ];
+
+  const me: NavLink[] = [
     {
       href: "/pet",
       label: "پت من",
       match: (path) => path === "/pet",
       icon: PawIcon,
     },
+    {
+      href: "/portfolio",
+      label: "کارنامهٔ شواهد",
+      match: (path) => path === "/portfolio",
+      icon: AwardIcon,
+    },
+    {
+      href: "/insights",
+      label: "بینش یادگیری",
+      match: (path) => path === "/insights",
+      icon: ChartIcon,
+    },
+    {
+      href: "/calibration",
+      label: "اطمینان‌سنجی",
+      match: (path) => path === "/calibration",
+      icon: TargetIcon,
+    },
   ];
 
   return [
     { label: "یادگیری", links: learning },
-    { label: "انگیزه و همراه", links: motivation },
+    { label: "تمرین", links: practice },
+    { label: "رقابت", links: compete },
+    { label: "من", links: me },
   ];
 }
 
@@ -164,12 +220,75 @@ function Brand({ compact = false }: { compact?: boolean }) {
       {!compact ? (
         <span className="flex flex-col leading-none">
           <span className="text-lg font-bold text-ink">نارم</span>
-          <span className="mt-1 hidden text-[10px] font-medium text-muted xl:block">
+          <span className="mt-1 hidden text-[11px] font-medium text-muted xl:block">
             میز یادگیری زنده
           </span>
         </span>
       ) : null}
     </Link>
+  );
+}
+
+function NavLinkItem({
+  link,
+  active,
+  petSpecies,
+  onNavigate,
+}: {
+  link: NavLink;
+  active: boolean;
+  petSpecies: PetSpecies | null;
+  onNavigate?: () => void;
+}) {
+  // Prefetch on intent (hover, focus, touch) instead of on viewport entry.
+  // Every sidebar link points at a dynamic, DB-backed page; default viewport
+  // prefetching made each page load fan out into a dozen layout renders and
+  // duplicate auth/user/pet queries before the learner clicked anything.
+  const [prefetchOnIntent, setPrefetchOnIntent] = useState(false);
+  const Icon = link.icon;
+
+  return (
+    <li>
+      <Link
+        href={link.href}
+        prefetch={prefetchOnIntent && !active ? null : false}
+        onMouseEnter={() => setPrefetchOnIntent(true)}
+        onFocus={() => setPrefetchOnIntent(true)}
+        onTouchStart={() => setPrefetchOnIntent(true)}
+        onClick={onNavigate}
+        aria-current={active ? "page" : undefined}
+        className={`group relative flex min-h-11 items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold transition [@media(max-height:820px)]:min-h-9 [@media(max-height:820px)]:gap-2 [@media(max-height:820px)]:py-1.5 ${
+ active
+ ? "bg-gradient-to-l from-brand-soft via-brand-soft/70 to-surface text-brand-ink shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_28%,transparent)]"
+ : "text-ink-soft hover:bg-surface-2 hover:text-ink"
+ }`}
+      >
+        <span
+          aria-hidden="true"
+          className={`grid size-8 shrink-0 place-items-center rounded-xl transition [@media(max-height:820px)]:size-7 ${
+ active
+ ? "bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-on-brand shadow-[0_8px_18px_-10px_color-mix(in_srgb,var(--primary)_90%,transparent)]"
+ : "bg-surface-2 text-muted ring-1 ring-inset ring-line-soft group-hover:bg-surface-3 group-hover:text-ink"
+ }`}
+        >
+          {link.href === "/pet" && petSpecies ? (
+            <PixelPet
+              species={petSpecies}
+              className="h-6 w-7 drop-shadow-[0_2px_3px_rgba(0,0,0,0.28)]"
+            />
+          ) : (
+            <Icon className="size-4" />
+          )}
+        </span>
+        <span className="truncate">{link.label}</span>
+        {active ? (
+          <span
+            aria-hidden="true"
+            className="absolute -end-3 top-1/2 h-7 w-1 -translate-y-1/2 rounded-s-full bg-gradient-to-b from-brand to-accent"
+          />
+        ) : null}
+      </Link>
+    </li>
   );
 }
 
@@ -185,57 +304,23 @@ function NavItems({
   onNavigate?: () => void;
 }) {
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 [@media(max-height:820px)]:space-y-2.5">
       {groups.map((group) => (
         <div key={group.label}>
-          <p className="mb-2 flex items-center gap-2 px-3 text-[10px] font-bold text-muted">
+          <p className="mb-2 flex items-center gap-2 px-3 text-[11px] font-bold text-muted [@media(max-height:820px)]:mb-1">
             <span aria-hidden="true" className="h-px w-3 bg-line-strong" />
             {group.label}
           </p>
-          <ul className="space-y-1">
-            {group.links.map((link) => {
-              const active = link.match(pathname);
-              const Icon = link.icon;
-              return (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    onClick={onNavigate}
-                    aria-current={active ? "page" : undefined}
-                    className={`group relative flex min-h-11 items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold transition ${
- active
- ? "bg-gradient-to-l from-brand-soft via-brand-soft/70 to-surface text-brand-ink shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_28%,transparent)]"
- : "text-ink-soft hover:bg-surface-2 hover:text-ink"
- }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`grid size-8 shrink-0 place-items-center rounded-xl transition ${
- active
- ? "bg-gradient-to-br from-brand via-brand-strong to-brand-ink text-on-brand shadow-[0_8px_18px_-10px_color-mix(in_srgb,var(--primary)_90%,transparent)]"
- : "bg-surface-2 text-muted ring-1 ring-inset ring-line-soft group-hover:bg-surface-3 group-hover:text-ink"
- }`}
-                    >
-                      {link.href === "/pet" && petSpecies ? (
-                        <PixelPet
-                          species={petSpecies}
-                          className="h-6 w-7 drop-shadow-[0_2px_3px_rgba(0,0,0,0.28)]"
-                        />
-                      ) : (
-                        <Icon className="size-4" />
-                      )}
-                    </span>
-                    <span className="truncate">{link.label}</span>
-                    {active ? (
-                      <span
-                        aria-hidden="true"
-                        className="absolute -end-3 top-1/2 h-7 w-1 -translate-y-1/2 rounded-s-full bg-gradient-to-b from-brand to-accent"
-                      />
-                    ) : null}
-                  </Link>
-                </li>
-              );
-            })}
+          <ul className="space-y-1 [@media(max-height:820px)]:space-y-0.5">
+            {group.links.map((link) => (
+              <NavLinkItem
+                key={link.href}
+                link={link}
+                active={link.match(pathname)}
+                petSpecies={petSpecies}
+                onNavigate={onNavigate}
+              />
+            ))}
           </ul>
         </div>
       ))}
@@ -247,15 +332,18 @@ export function AppShell({
   user,
   children,
   caseFilesEnabled = true,
+  arenaEnabled = true,
   petSpecies = null,
 }: {
   user: CurrentUser;
   children: ReactNode;
   caseFilesEnabled?: boolean;
+  arenaEnabled?: boolean;
   petSpecies?: PetSpecies | null;
 }) {
   const pathname = usePathname() ?? "";
-  const groups = navGroupsForRole(user.role, { caseFilesEnabled });
+  const groups = navGroupsForRole(user.role, { caseFilesEnabled, arenaEnabled });
+  const isLearner = user.role === "LEARNER";
 
   // Desktop rail: always open so navigation never hides behind a click. Lesson
   // pages are the one exception — the quiz lives at the bottom of the lesson
@@ -337,33 +425,35 @@ export function AppShell({
           ) : null}
 
           <div className="ms-auto flex items-center gap-1.5 sm:gap-2">
-            {user.streak > 0 ? (
+            {isLearner && user.streak > 0 ? (
               <span
-                title={`${user.streak} روز پیاپی`}
+                title={`${formatFaNumber(user.streak)} روز پیاپی`}
                 className="hidden h-9 items-center gap-1.5 rounded-full border border-warn/30 bg-warn-soft px-3 text-xs font-bold text-warn-ink sm:inline-flex"
               >
-                <span aria-hidden="true" className="text-base leading-none">
-                  🔥
-                </span>
-                <span className="tabular-nums">{user.streak}</span>
+                <FlameIcon className="size-4 text-warn-ink" />
+                <span className="tabular-nums">{formatFaNumber(user.streak)}</span>
               </span>
             ) : null}
-            <div
-              data-testid="header-xp"
-              className="hidden rounded-2xl border border-line bg-surface/85 px-3 py-1.5 shadow-soft lg:block"
-            >
-              <XpBar xp={user.xp} level={user.level} />
-            </div>
+            {isLearner ? (
+              <div
+                data-testid="header-xp"
+                className="hidden rounded-2xl border border-line bg-surface/85 px-3 py-1.5 shadow-soft lg:block"
+              >
+                <XpBar xp={user.xp} level={user.level} />
+              </div>
+            ) : null}
             <ThemeSwitcher />
             <AccountMenu user={user} />
           </div>
         </div>
-        <div
-          data-testid="header-xp-mobile"
-          className="relative border-t border-line/70 px-3 py-1.5 lg:hidden"
-        >
-          <XpStrip xp={user.xp} level={user.level} />
-        </div>
+        {isLearner ? (
+          <div
+            data-testid="header-xp-mobile"
+            className="relative border-t border-line/70 px-3 py-1.5 lg:hidden"
+          >
+            <XpStrip xp={user.xp} level={user.level} />
+          </div>
+        ) : null}
       </header>
 
       {showRail ? (
@@ -376,14 +466,17 @@ export function AppShell({
             aria-hidden="true"
             className="dot-grid pointer-events-none absolute inset-0 opacity-20 [mask-image:linear-gradient(to_bottom,black,transparent_60%)]"
           />
-          <nav aria-label="ناوبری اصلی" className="relative flex-1 overflow-y-auto p-3">
+          <nav
+            aria-label="ناوبری اصلی"
+            className="relative min-h-0 flex-1 overflow-y-auto p-3 [@media(max-height:820px)]:p-2"
+          >
             <NavItems
               groups={groups}
               pathname={pathname}
               petSpecies={petSpecies}
             />
           </nav>
-          <div className="relative m-3 mt-0 overflow-hidden rounded-2xl border border-dashed border-line-strong bg-surface-2/60 p-3.5">
+          <div className="relative m-3 mt-0 hidden shrink-0 overflow-hidden rounded-2xl border border-dashed border-line-strong bg-surface-2/60 p-3.5 [@media(min-height:820px)]:block">
             <ArchitectureMotif
               variant="stack"
               className="pointer-events-none absolute -bottom-6 -end-5 h-24 w-auto text-brand/15"
@@ -394,7 +487,7 @@ export function AppShell({
               </span>
               هر روز یک قدم
             </div>
-            <p className="relative mt-2 text-[11px] leading-5 text-muted">
+            <p className="relative mt-2 text-xs leading-5 text-muted">
               یک کوییز کوتاه امروز، مسیر فردا را روشن‌تر می‌کند.
             </p>
           </div>
@@ -439,7 +532,7 @@ export function AppShell({
                 <XIcon className="size-4.5" />
               </button>
             </div>
-            <nav aria-label="ناوبری موبایل" className="flex-1 overflow-y-auto p-3">
+            <nav aria-label="ناوبری موبایل" className="min-h-0 flex-1 overflow-y-auto p-3">
               <NavItems
                 groups={groups}
                 pathname={pathname}

@@ -13,6 +13,9 @@
 # testing
 /coverage
 
+# local email outbox (development password reset links)
+/.local/
+
 # next.js
 /.next/
 /out/

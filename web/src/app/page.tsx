@@ -474,7 +474,7 @@ export default async function Home() {
                     تازه در نارم · بدون ثبت‌نام
                   </span>
                   <span className="inline-flex min-h-9 items-center rounded-full border border-line bg-surface-2 px-3 py-1.5 text-[11px] font-semibold text-muted">
-                    ۳ سناریو · حدود ۳ دقیقه
+                    {ARENA_SCENARIOS.length.toLocaleString("fa-IR")} سناریو · حدود ۳ دقیقه
                   </span>
                 </div>
                 <h2
@@ -498,7 +498,7 @@ export default async function Home() {
               </Link>
             </div>
 
-            <ul className="relative mt-5 grid gap-2.5 sm:grid-cols-3">
+            <ul className="relative mt-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
               {ARENA_SCENARIOS.map((scenario, index) => (
                 <li
                   key={scenario.slug}
@@ -692,7 +692,16 @@ export default async function Home() {
             <strong className="text-ink">نارم</strong> · یادگیری بازی‌وار طراحی سیستم
           </span>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
+          <Link href="/help" className="transition hover:text-ink">
+            راهنما
+          </Link>
+          <Link href="/privacy" className="transition hover:text-ink">
+            حریم خصوصی
+          </Link>
+          <Link href="/contact" className="transition hover:text-ink">
+            تماس
+          </Link>
           <Link href="/login" className="transition hover:text-ink">
             ورود
           </Link>

@@ -1,18 +1,32 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
+import { CopyLinkButton } from "@/components/copy-link-button";
+import { ProgressBar } from "@/components/progress-bar";
 import { XpAmount } from "@/components/xp-amount";
-import { CheckIcon, TrophyIcon, UserIcon, UsersIcon, XIcon } from "@/components/icons";
+import { CheckIcon, ShareIcon, TargetIcon, TrophyIcon, UserIcon, UsersIcon, XIcon } from "@/components/icons";
 import { PageHeader, SectionHeader } from "@/components/ui";
+import { formatFaDate, formatFaNumber } from "@/domain/format";
+import { FRIEND_INVITE_TTL_DAYS } from "@/domain/social/friend-invite";
+import { STUDY_PACT_TARGET } from "@/domain/social/study-pact";
 import { requireUser } from "@/server/auth/guards";
+import { getActiveFriendInvite } from "@/server/services/friend-invites";
 import { getFriendsOverview } from "@/server/services/friends";
+import { getStudyPactOverview } from "@/server/services/study-pact";
 import { displayName } from "@/server/db/friends";
+import { requestBaseUrl } from "@/server/http/base-url";
 import {
   acceptFriendAction,
+  createFriendInviteAction,
   declineFriendAction,
   removeFriendAction,
+  revokeFriendInviteAction,
   sendFriendRequestAction,
 } from "@/server/actions/friends";
+import {
+  acceptStudyPactAction,
+  setStudyPactAction,
+} from "@/server/actions/study-pact";
 
 export const metadata: Metadata = { title: "دوستان" };
 
@@ -27,6 +41,14 @@ const OK_MESSAGES: Record<string, string> = {
   accepted: "درخواست دوستی پذیرفته شد.",
   declined: "درخواست دوستی رد شد.",
   removed: "دوستی حذف شد.",
+  "pact-created": "عهد مطالعه ثبت شد؛ حالا دوستت باید تأییدش کند.",
+  "pact-updated": "هدف عهد به‌روز شد و دوباره منتظر تأیید دوستت است.",
+  "pact-unchanged": "همین هدف از قبل ثبت شده بود.",
+  "pact-accepted": "عهد مطالعه پذیرفته شد.",
+  "pact-already-accepted": "این عهد از قبل پذیرفته شده بود.",
+  "invite-created": "لینک دعوت ساخته شد. آن را برای دوستت بفرست.",
+  "invite-revoked": "لینک دعوت لغو شد.",
+  "invite-accepted": "دعوت دوستی پذیرفته شد؛ حالا با هم دوست هستید.",
 };
 
 function fa(value: number): string {
@@ -36,7 +58,16 @@ function fa(value: number): string {
 export default async function FriendsPage({ searchParams }: FriendsPageProps) {
   const user = await requireUser("/friends");
   const { ok, error } = await searchParams;
-  const { friends, incoming, outgoing } = await getFriendsOverview(user.id);
+  const [{ friends, incoming, outgoing }, pactOverview, activeInvite, baseUrl] =
+    await Promise.all([
+      getFriendsOverview(user.id),
+      getStudyPactOverview(user.id),
+      getActiveFriendInvite(user.id),
+      requestBaseUrl(),
+    ]);
+  const inviteUrl = activeInvite
+    ? `${baseUrl}/invite/${activeInvite.token}`
+    : null;
 
   return (
     <div className="space-y-7">
@@ -46,13 +77,21 @@ export default async function FriendsPage({ searchParams }: FriendsPageProps) {
         title="دوستان"
         description="دوست اضافه کن، درخواست‌ها را بپذیر و رتبهٔ هفتگی‌تان را ببین. لیدربورد فقط دوستان تأییدشده و خودت را نشان می‌دهد."
         actions={
-          <Link
-            href="/leaderboard"
-            className="inline-flex items-center gap-2 rounded-2xl bg-brand px-4 py-2.5 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
-          >
-            <TrophyIcon className="size-4" />
-            لیدربورد هفتگی
-          </Link>
+          <>
+            <Link
+              href="/leaderboard"
+              className="inline-flex items-center gap-2 rounded-2xl bg-brand px-4 py-2.5 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
+            >
+              <TrophyIcon className="size-4" />
+              لیدربورد هفتگی
+            </Link>
+            <Link
+              href="/arena/compare"
+              className="inline-flex items-center gap-2 rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm font-bold text-ink-soft shadow-sm transition hover:border-brand/40 hover:bg-brand-soft hover:text-brand-ink"
+            >
+              مقایسهٔ نتیجهٔ آرنا
+            </Link>
+          </>
         }
       />
 
@@ -140,6 +179,92 @@ export default async function FriendsPage({ searchParams }: FriendsPageProps) {
             ارسال درخواست
           </button>
         </form>
+      </section>
+
+      <section
+        aria-labelledby="invite-link-title"
+        data-testid="friend-invite-section"
+        className="space-y-3"
+      >
+        <SectionHeader
+          id="invite-link-title"
+          icon={ShareIcon}
+          title="لینک دعوت دوستان"
+          meta={
+            activeInvite
+              ? `فعال تا ${formatFaDate(activeInvite.expiresAt)}`
+              : "لینک اختصاصی و قابل‌لغو"
+          }
+        />
+        <p className="text-xs leading-6 text-muted">
+          لینک بساز و برای دوستت بفرست. او با باز کردن لینک و پذیرفتن دعوت،
+          مستقیم با تو دوست می‌شود و لیدربورد هفتگی‌تان فعال می‌شود؛ بدون
+          نیاز به وارد کردن ایمیل.
+        </p>
+
+        {inviteUrl && activeInvite ? (
+          <div className="space-y-3 rounded-3xl border border-brand/25 bg-surface p-4 shadow-card sm:p-5">
+            <label
+              htmlFor="invite-link"
+              className="block text-xs font-bold text-ink-soft"
+            >
+              لینک دعوت تو
+            </label>
+            <input
+              id="invite-link"
+              data-testid="invite-link"
+              type="text"
+              readOnly
+              value={inviteUrl}
+              dir="ltr"
+              className="w-full rounded-2xl border border-line bg-surface-2/50 px-4 py-3 text-xs text-ink outline-none selection:bg-brand/20 focus:border-brand focus:ring-4 focus:ring-brand/15"
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <CopyLinkButton value={inviteUrl} />
+              <form action={createFriendInviteAction}>
+                <button
+                  type="submit"
+                  data-testid="regenerate-invite-link"
+                  className="inline-flex min-h-11 items-center rounded-2xl border border-line bg-surface px-4 py-2.5 text-xs font-semibold text-ink-soft transition hover:border-line-strong hover:bg-surface-2 hover:text-ink"
+                >
+                  ساخت لینک جدید
+                </button>
+              </form>
+              <form action={revokeFriendInviteAction}>
+                <button
+                  type="submit"
+                  data-testid="revoke-invite-link"
+                  className="inline-flex min-h-11 items-center rounded-2xl border border-line bg-surface px-4 py-2.5 text-xs font-semibold text-muted transition hover:border-danger/40 hover:bg-danger-soft hover:text-danger-ink"
+                >
+                  لغو لینک
+                </button>
+              </form>
+            </div>
+            <p className="text-[11px] leading-6 text-muted">
+              با «ساخت لینک جدید» یا «لغو لینک»، لینک‌هایی که قبلاً فرستاده‌ای از
+              کار می‌افتند. این لینک تا {formatFaDate(activeInvite.expiresAt)}{" "}
+              معتبر است و می‌توانی آن را برای چند دوست بفرستی.
+            </p>
+          </div>
+        ) : (
+          <form
+            action={createFriendInviteAction}
+            className="rounded-3xl border border-dashed border-line-strong bg-surface p-4 shadow-card sm:p-5"
+          >
+            <button
+              type="submit"
+              data-testid="create-invite-link"
+              className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-brand px-5 py-2.5 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
+            >
+              <ShareIcon className="size-4" />
+              ساخت لینک دعوت
+            </button>
+            <p className="mt-2 text-[11px] leading-6 text-muted">
+              لینک به‌صورت خودکار بعد از {formatFaNumber(FRIEND_INVITE_TTL_DAYS)}{" "}
+              روز منقضی می‌شود و هر زمان می‌توانی لغوش کنی.
+            </p>
+          </form>
+        )}
       </section>
 
       {incoming.length > 0 ? (
@@ -266,6 +391,239 @@ export default async function FriendsPage({ searchParams }: FriendsPageProps) {
                 </form>
               </li>
             ))}
+          </ul>
+        )}
+      </section>
+
+      <section
+        aria-labelledby="study-pact-title"
+        data-testid="study-pact-section"
+        className="space-y-3"
+      >
+        <SectionHeader
+          id="study-pact-title"
+          icon={TargetIcon}
+          title="عهد مطالعهٔ هفته"
+          meta="اختیاری · بدون اثر روی XP، استریک یا دسترسی"
+        />
+        <p className="text-xs leading-6 text-muted">
+          با هر دوست تأییدشده می‌توانی برای این هفته عهد ببندی که هر کدام چند
+          درس را کامل کنید (از {fa(STUDY_PACT_TARGET.min)} تا{" "}
+          {fa(STUDY_PACT_TARGET.max)} درس). پیشرفت از درس‌های کامل‌شدهٔ همین هفته
+          حساب می‌شود و اگر نرسیدید هیچ چیزی کم یا قفل نمی‌شود.
+        </p>
+
+        {pactOverview.entries.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-line-strong bg-surface p-6 text-center text-sm text-muted">
+            وقتی دوست تأییدشده داشته باشی، می‌توانی اینجا با او عهد مطالعه ببندی.
+          </div>
+        ) : (
+          <ul className="grid gap-3 md:grid-cols-2">
+            {pactOverview.entries.map((entry) => {
+              const pact = entry.pact;
+              const accepted = Boolean(pact?.accepted);
+              return (
+                <li
+                  key={entry.friend.id}
+                  data-testid={`study-pact-${entry.friend.id}`}
+                  data-pact-status={
+                    !pact ? "none" : accepted ? "accepted" : "pending"
+                  }
+                  className="rounded-3xl border border-line bg-surface p-4 shadow-card sm:p-5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <Avatar name={entry.friend.name} size="sm" />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-ink">
+                          {entry.friend.name}
+                        </p>
+                        <p className="text-[11px] text-muted">
+                          {!pact
+                            ? "هنوز عهدی برای این هفته ندارید."
+                            : accepted
+                              ? `عهد فعال: هر کدام ${fa(pact.targetLessons)} درس`
+                              : `پیشنهاد ${fa(pact.targetLessons)} درس برای این هفته`}
+                        </p>
+                      </div>
+                    </div>
+                    {pact ? (
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 ring-inset ${
+                          accepted
+                            ? "bg-accent-soft text-accent-ink ring-accent/25"
+                            : "bg-warn-soft text-warn-ink ring-warn/25"
+                        }`}
+                      >
+                        {accepted
+                          ? "فعال"
+                          : entry.canAccept
+                            ? "منتظر پاسخ تو"
+                            : "منتظر تأیید دوستت"}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {!pact ? (
+                    <form
+                      action={setStudyPactAction}
+                      className="mt-4 flex flex-wrap items-end gap-2"
+                    >
+                      <input
+                        type="hidden"
+                        name="friendId"
+                        value={entry.friend.id}
+                      />
+                      <label className="flex flex-col gap-1 text-[11px] font-semibold text-muted">
+                        تعداد درس هر نفر
+                        <input
+                          type="number"
+                          name="target"
+                          required
+                          min={STUDY_PACT_TARGET.min}
+                          max={STUDY_PACT_TARGET.max}
+                          step={1}
+                          defaultValue={STUDY_PACT_TARGET.defaultTarget}
+                          inputMode="numeric"
+                          aria-label={`هدف عهد مطالعه با ${entry.friend.name}`}
+                          className="w-24 rounded-xl border border-line bg-surface-2/50 px-3 py-2 text-sm font-bold text-ink outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
+                        />
+                      </label>
+                      <button
+                        type="submit"
+                        data-testid={`study-pact-set-${entry.friend.id}`}
+                        className="inline-flex min-h-10 items-center rounded-xl bg-brand px-4 py-2 text-xs font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
+                      >
+                        بستن عهد هفته
+                      </button>
+                    </form>
+                  ) : null}
+
+                  {pact && !accepted && entry.canAccept ? (
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                      <form action={acceptStudyPactAction}>
+                        <input type="hidden" name="pactId" value={pact.id} />
+                        <button
+                          type="submit"
+                          data-testid={`study-pact-accept-${pact.id}`}
+                          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-bold text-on-accent shadow-sm transition hover:brightness-105"
+                        >
+                          <CheckIcon className="size-3.5" />
+                          پذیرفتن عهد
+                        </button>
+                      </form>
+                      <form
+                        action={setStudyPactAction}
+                        className="flex items-center gap-1.5"
+                      >
+                        <input
+                          type="hidden"
+                          name="friendId"
+                          value={entry.friend.id}
+                        />
+                        <input
+                          type="number"
+                          name="target"
+                          required
+                          min={STUDY_PACT_TARGET.min}
+                          max={STUDY_PACT_TARGET.max}
+                          step={1}
+                          defaultValue={pact.targetLessons}
+                          aria-label={`تغییر هدف عهد با ${entry.friend.name}`}
+                          className="w-20 rounded-xl border border-line bg-surface-2/50 px-2.5 py-2 text-xs font-bold text-ink outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
+                        />
+                        <button
+                          type="submit"
+                          className="inline-flex min-h-10 items-center rounded-xl border border-line bg-surface px-3 py-2 text-[11px] font-bold text-ink-soft transition hover:border-brand/40 hover:bg-brand-soft hover:text-brand-ink"
+                        >
+                          تغییر هدف
+                        </button>
+                      </form>
+                    </div>
+                  ) : null}
+
+                  {pact && !accepted && !entry.canAccept ? (
+                    <p className="mt-3 rounded-2xl border border-dashed border-line-strong bg-surface-2/45 px-3.5 py-2.5 text-xs leading-6 text-muted">
+                      پیشنهاد تو ثبت شد؛ وقتی دوستت آن را بپذیرد، پیشرفت هر دو
+                      همین‌جا نشان داده می‌شود.
+                    </p>
+                  ) : null}
+
+                  {pact && accepted && entry.mine && entry.theirs ? (
+                    <div className="mt-4 space-y-3">
+                      <div>
+                        <div className="mb-1.5 flex items-center justify-between text-xs">
+                          <span className="font-bold text-ink">پیشرفت تو</span>
+                          <span className="font-semibold tabular-nums text-muted">
+                            {entry.mine.label}
+                          </span>
+                        </div>
+                        <ProgressBar
+                          value={entry.mine.percent}
+                          label={`پیشرفت تو در عهد با ${entry.friend.name}`}
+                          size="sm"
+                          tone={entry.mine.reached ? "accent" : "brand"}
+                        />
+                      </div>
+                      <div>
+                        <div className="mb-1.5 flex items-center justify-between text-xs">
+                          <span className="font-bold text-ink">
+                            پیشرفت {entry.friend.name}
+                          </span>
+                          <span className="font-semibold tabular-nums text-muted">
+                            {entry.theirs.label}
+                          </span>
+                        </div>
+                        <ProgressBar
+                          value={entry.theirs.percent}
+                          label={`پیشرفت ${entry.friend.name} در عهد مطالعه`}
+                          size="sm"
+                          tone={entry.theirs.reached ? "accent" : "brand"}
+                        />
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {pact ? (
+                    <details className="mt-3 rounded-2xl border border-line bg-surface-2/35 px-3.5 py-2.5">
+                      <summary className="cursor-pointer text-[11px] font-semibold text-muted">
+                        تغییر هدف این هفته
+                      </summary>
+                      <form
+                        action={setStudyPactAction}
+                        className="mt-2.5 flex flex-wrap items-center gap-2"
+                      >
+                        <input
+                          type="hidden"
+                          name="friendId"
+                          value={entry.friend.id}
+                        />
+                        <input
+                          type="number"
+                          name="target"
+                          required
+                          min={STUDY_PACT_TARGET.min}
+                          max={STUDY_PACT_TARGET.max}
+                          step={1}
+                          defaultValue={pact.targetLessons}
+                          aria-label={`هدف جدید عهد با ${entry.friend.name}`}
+                          className="w-20 rounded-xl border border-line bg-surface px-2.5 py-2 text-xs font-bold text-ink outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
+                        />
+                        <button
+                          type="submit"
+                          className="inline-flex min-h-9 items-center rounded-xl border border-line bg-surface px-3 py-1.5 text-[11px] font-bold text-ink-soft transition hover:border-brand/40 hover:bg-brand-soft hover:text-brand-ink"
+                        >
+                          ثبت هدف جدید
+                        </button>
+                        <span className="text-[11px] text-muted">
+                          هدف جدید دوباره باید توسط دوستت تأیید شود.
+                        </span>
+                      </form>
+                    </details>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

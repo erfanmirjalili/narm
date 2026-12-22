@@ -97,6 +97,7 @@ export function ArenaRunner({ scenario }: { scenario: ArenaScenario }) {
   const [choices, setChoices] = useState<number[]>([]);
   const [outcome, setOutcome] = useState<StepOutcome | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
+  const submittedRef = useRef(false);
 
   const legendRef = useRef<HTMLLegendElement>(null);
   const nextButtonRef = useRef<HTMLButtonElement>(null);
@@ -157,7 +158,19 @@ export function ArenaRunner({ scenario }: { scenario: ArenaScenario }) {
 
     if (isLast) {
       const code = encodeArenaChoices(scenario, choices);
-      if (code) router.push(arenaResultPath(scenario.slug, code));
+      if (code) {
+        if (!submittedRef.current) {
+          submittedRef.current = true;
+          // Anonymous weekly aggregate only; failure never blocks the result.
+          void fetch("/api/arena/plays", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ scenarioSlug: scenario.slug, code }),
+            keepalive: true,
+          }).catch(() => {});
+        }
+        router.push(arenaResultPath(scenario.slug, code));
+      }
       return;
     }
 
@@ -174,6 +187,7 @@ export function ArenaRunner({ scenario }: { scenario: ArenaScenario }) {
     setChoices([]);
     setMetrics(initialArenaMetrics(scenario));
     setOutcome(null);
+    submittedRef.current = false;
     focusPromptRef.current = true;
   }
 

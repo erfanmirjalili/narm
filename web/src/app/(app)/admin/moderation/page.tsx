@@ -15,6 +15,7 @@ import {
   XIcon,
 } from "@/components/icons";
 import { PageHeader, SectionHeader } from "@/components/ui";
+import { formatFaDateTime } from "@/domain/format";
 
 export const metadata: Metadata = { title: "صف بازبینی" };
 
@@ -240,8 +241,11 @@ export default async function ModerationPage({ searchParams }: ModerationPagePro
                   {entry.actor?.name ?? entry.actor?.email ?? "—"} ·{" "}
                   <span dir="ltr">{entry.targetType}</span>
                 </span>
-                <time className="text-muted" dir="ltr">
-                  {entry.createdAt.toISOString().slice(0, 16).replace("T", " ")}
+                <time
+                  className="text-muted"
+                  dateTime={entry.createdAt.toISOString()}
+                >
+                  {formatFaDateTime(entry.createdAt)}
                 </time>
               </li>
             ))}

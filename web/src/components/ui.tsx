@@ -67,6 +67,36 @@ export function PageHeader({
 }
 
 /**
+ * Accessible inline help: a native <details> disclosure with an info icon so
+ * dense rules stay out of the primary reading flow without relying on a
+ * hover-only `title` tooltip.
+ */
+export function InfoHint({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className="group relative inline-block align-middle">
+      <summary
+        aria-label={label}
+        className="grid size-5 cursor-pointer list-none place-items-center rounded-full border border-line bg-surface-2 text-[10px] font-bold text-muted transition hover:border-line-strong hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden"
+      >
+        <span aria-hidden="true">i</span>
+      </summary>
+      <span
+        role="note"
+        className="absolute end-0 top-7 z-30 block w-64 rounded-2xl border border-line bg-surface p-3 text-xs font-normal leading-6 text-ink-soft shadow-pop"
+      >
+        {children}
+      </span>
+    </details>
+  );
+}
+
+/**
  * Small section heading with a layered gradient tick. Keeps the title as the
  * heading text only (meta / actions live beside it) so accessible names stay
  * exact.

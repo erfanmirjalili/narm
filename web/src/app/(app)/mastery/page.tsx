@@ -81,10 +81,30 @@ export default async function MasteryPage() {
           </div>
           <ProgressBar value={percentSecure} label="درصد دروس تثبیت‌شده" size="md" tone="accent" />
           <p className="mt-3 text-xs leading-6 text-muted">
-            «تثبیت‌شده» یعنی دست‌کم یک تأیید درست با فاصله ثبت شده و بعد از آن پاسخ غلطی نیامده است.
-            با مرور فاصله‌دار و بستن پرونده‌های اشتباه، این نقشه کامل‌تر می‌شود.
+            «تثبیت‌شده» یعنی دست‌کم یک شاهد «تأیید درست با فاصله» ثبت شده باشد و
+            بعد از آن پاسخ غلطی نیامده باشد. شواهد از کوییزها و جلسه‌های مرور
+            واقعی ساخته می‌شوند؛ با زدن یک کوییز و بعد یک مرور فاصله‌دار، این
+            نقشه کامل‌تر می‌شود.
           </p>
         </div>
+        {data.totals.practicing === 0 && data.totals.secure === 0 ? (
+          <div
+            data-testid="mastery-empty"
+            className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-dashed border-line-strong bg-surface p-5 shadow-card"
+          >
+            <p className="max-w-xl text-sm leading-7 text-muted">
+              هنوز هیچ شاهدی برای درس‌ها ثبت نشده است. با باز کردن یک درس و زدن
+              کوییز آن، اولین شاهد ساخته می‌شود.
+            </p>
+            <Link
+              href="/courses"
+              className="inline-flex items-center gap-1.5 rounded-2xl bg-brand px-5 py-2.5 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
+            >
+              شروع درس
+              <span aria-hidden="true">←</span>
+            </Link>
+          </div>
+        ) : null}
       </section>
 
       {data.courses.map((course) => (
@@ -166,7 +186,7 @@ export default async function MasteryPage() {
                       href={`/courses/${course.slug}/lessons/${lesson.slug}`}
                       className="inline-flex items-center gap-1 text-xs font-bold text-brand-ink transition hover:text-brand"
                     >
-                      {summary.status === "new" ? "شروع درس" : "تمرین دوباره"}
+                      {summary.status === "new" ? "باز کردن درس" : "تمرین دوباره"}
                       <span aria-hidden="true">←</span>
                     </Link>
                   </div>

@@ -46,11 +46,6 @@ export async function registerAction(
     return { error: firstIssueMessage(parsed.error) };
   }
 
-  const confirmPassword = formData.get("confirmPassword");
-  if (typeof confirmPassword !== "string" || confirmPassword !== parsed.data.password) {
-    return { error: "تکرار رمز عبور با رمز یکسان نیست." };
-  }
-
   // Hashing is intentionally expensive (bcrypt cost 12), so cap signup
   // attempts before touching it.
   const ip = await clientAddress();
