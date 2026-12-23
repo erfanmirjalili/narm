@@ -1,14 +1,14 @@
 /**
- * Study Pet rules (S4-D) — pure, deterministic and dependency-free.
+ * Study Pet identity and presentation rules — pure and dependency-free.
  *
- * The pet is mostly cosmetic: it never changes scores, access or limits. It
- * does grant one small, capped XP "bond" bonus on the first completed lesson of
- * a local day, but only for learners who have activated their pet by petting
- * or feeding it. Care interactions themselves never write XP. Care score and
- * stage are derived from persisted learning facts (completed attempts,
- * completed quests, active days) plus a small, capped bonus from
- * petting/feeding. Reactions are seeded rows picked with a deterministic
- * weighted hash, so tests never depend on `Math.random`.
+ * The companion's growth, personality, daily wish, memories and keepsakes
+ * live in `src/domain/companion.ts`. This module keeps the shared identity
+ * (species/stage types and labels), legacy reaction data, deterministic
+ * reaction picker, mood and quiet-hours helpers used across the app.
+ *
+ * The only XP effect of the pet remains the tiny `pet_bond` bonus on the first
+ * completed lesson of a local day, already clamped by the global daily cap.
+ * Nothing in this module writes XP, scores or access decisions.
  */
 
 export const PET_SPECIES = ["DOG", "CAT", "CRAB"] as const;
@@ -34,6 +34,11 @@ export const PET_SPECIES_META: Record<
   CRAB: { label: "خرچنگ", glyph: "🦀" },
 };
 
+/**
+ * Stage labels for reactions, shares and recaps. The companion grows through
+ * four active stages (`BABY`, `SMALL`, `TEEN`, `ADULT`); `MASTER` remains in
+ * the enum and seed data so old shares/reactions stay readable.
+ */
 export const PET_STAGE_META: Record<
   PetStage,
   { label: string; minScore: number }
@@ -45,19 +50,8 @@ export const PET_STAGE_META: Record<
   MASTER: { label: "استاد", minScore: 600 },
 };
 
-/** Weights for persisted learning facts and the capped interaction bonus. */
-export const PET_CARE = {
-  lessonCompleted: 10,
-  questCompleted: 15,
-  activeDay: 5,
-  /** Interactions alone can add at most this much, so the pet cannot be maxed by clicking. */
-  bonusCap: 60,
-  interaction: { pet: 2, feed: 3, play: 2 },
-} as const;
-
 export const PET_BUBBLE_COOLDOWN_MS = 10 * 60 * 1000;
 export const PET_BUBBLE_MIN_GAP_MS = 3 * 60 * 1000;
-export const PET_INTERACTION_COOLDOWN_MS = 60 * 1000;
 
 /**
  * XP "bond" bonus paid with the first completed lesson of a local day.
@@ -78,8 +72,6 @@ export const PET_BOND_XP: Record<PetStage, number> = {
 export function petBondXpFor(stage: PetStage): number {
   return PET_BOND_XP[stage] ?? 0;
 }
-
-export type PetInteraction = "pet" | "feed" | "play";
 
 /**
  * Mood is a presentation-only state derived from the learner's local time and
@@ -151,88 +143,6 @@ export function pickIdleAction(
   const value =
     typeof seed === "number" ? seed >>> 0 : hashSeed(String(seed));
   return pool[value % pool.length]!;
-}
-
-/** Everything the dashboard card needs; safe to pass to a client component. */
-export type PetView = {
-  species: PetSpecies;
-  careScore: number;
-  stage: PetStage;
-  nextStage: PetStage | null;
-  remaining: number;
-  percent: number;
-  /** True once the learner has petted, fed or played with the pet at least once. */
-  active: boolean;
-  /** Presentation-only mood derived from local time, streak and today's activity. */
-  mood: PetMood;
-  /** XP the next first lesson of the day can pay for this stage (0..5). */
-  bondXp: number;
-  canChangeSpecies: boolean;
-  muted: boolean;
-  soundEnabled: boolean;
-  quiet: boolean;
-  /** True when bubble presentation is currently suppressed. */
-  bubbleSuppressed: boolean;
-};
-
-export function careScoreFor(input: {
-  lessons: number;
-  quests: number;
-  activeDays: number;
-  bonus: number;
-}): number {
-  const safe = (value: number) => Math.max(0, Math.trunc(value));
-  const bonus = Math.min(safe(input.bonus), PET_CARE.bonusCap);
-  return (
-    safe(input.lessons) * PET_CARE.lessonCompleted +
-    safe(input.quests) * PET_CARE.questCompleted +
-    safe(input.activeDays) * PET_CARE.activeDay +
-    bonus
-  );
-}
-
-export function stageFor(careScore: number): PetStage {
-  const score = Math.max(0, careScore);
-  let stage: PetStage = "BABY";
-  for (const candidate of PET_STAGES) {
-    if (score >= PET_STAGE_META[candidate].minScore) stage = candidate;
-  }
-  return stage;
-}
-
-export type StageProgress = {
-  stage: PetStage;
-  nextStage: PetStage | null;
-  /** Care still needed for the next stage (0 at the top stage). */
-  remaining: number;
-  /** 0–100 progress inside the current stage. */
-  percent: number;
-};
-
-export function stageProgressFor(careScore: number): StageProgress {
-  const score = Math.max(0, careScore);
-  const stage = stageFor(score);
-  const index = PET_STAGES.indexOf(stage);
-  const nextStage = PET_STAGES[index + 1] ?? null;
-
-  if (!nextStage) {
-    return { stage, nextStage: null, remaining: 0, percent: 100 };
-  }
-
-  const current = PET_STAGE_META[stage].minScore;
-  const next = PET_STAGE_META[nextStage].minScore;
-  const span = Math.max(1, next - current);
-  return {
-    stage,
-    nextStage,
-    remaining: Math.max(0, next - score),
-    percent: Math.min(100, Math.round(((score - current) / span) * 100)),
-  };
-}
-
-/** Species may only change while the pet is a baby or small child. */
-export function canChangeSpecies(stage: PetStage): boolean {
-  return stage === "BABY" || stage === "SMALL";
 }
 
 /** Quiet-time window in the learner's local hour; the window may wrap midnight. */

@@ -13,7 +13,7 @@
 | [`uml/sequence-quiz.md`](./uml/sequence-quiz.md) | ✅ | توالی ارسال کوییز، نمره‌دهی سمت سرور، XP و پت |
 | [`uml/sequence-ai-tutor.md`](./uml/sequence-ai-tutor.md) | ✅ | توالی Tutor با cache، سقف هزینه، guardrail و fallback (طرح آینده) |
 | [`database.md`](./database.md) | ✅ v1.2 | ERD، جدول‌های Sprint 2 تا 6، ناورداها، ایندکس و migration |
-| [`decisions.md`](./decisions.md) | ✅ | ۴۳ ADR (پلتفرم، دیتابیس، ORM، Auth، LLM، تعیین سطح، مرور، AI تألیف، پت و حالت زنده، شواهد و پروندهٔ بسته، …) |
+| [`decisions.md`](./decisions.md) | ✅ | ۵۱ ADR (پلتفرم، دیتابیس، ORM، Auth، LLM، تعیین سطح، مرور، AI تألیف، همراه یادگیری، شواهد و پروندهٔ بسته، CSP، …) |
 | [`architecture.md`](./architecture.md) | ✅ | لایه‌ها، جریان ثبت پاسخ، تعیین سطح، مرور، AI، امنیت، Sprint 6، تست |
 | [`sprint-1.md`](./sprint-1.md) | ✅ | محدوده، کارهای انجام‌شده، قواعد XP، DoD، دمو، ریسک‌ها |
 | [`sprint-2.md`](./sprint-2.md) | ✅ | چرخش نسخه، تعیین سطح، مرور، ۶ درس جدید، AI تألیف، تست و دمو |

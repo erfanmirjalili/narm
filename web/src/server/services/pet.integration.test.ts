@@ -2,19 +2,25 @@ import "dotenv/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { addDays, localDayStart, zonedDayStart } from "@/domain/local-day";
-import { PET_BUBBLE_COOLDOWN_MS, PET_CARE } from "@/domain/pet";
+import { PET_BUBBLE_COOLDOWN_MS } from "@/domain/pet";
+import { companionLessonMemory } from "@/domain/companion";
+import { recordCompanionMemories } from "./companion-memories";
 import {
   PetError,
-  changePetSpecies,
+  adoptCompanion,
+  getPetBond,
+  getPetPresence,
   getPetView,
-  interactWithPet,
+  setPetAccessory,
   takePetBubble,
 } from "./pet";
 
 /**
- * S4-D against PostgreSQL: care is derived from learning facts, interactions are
- * capped and rate-limited, species lock at the teen stage, and quiet hours mute
- * bubbles without writing cooldown state. Nothing here touches XP.
+ * Companion-that-remembers redesign against PostgreSQL: one-shot adoption,
+ * daily-capped growth from real learning facts, shared memories, study-driven
+ * personality/daily wish, stage-unlocked keepsakes, gentle absence, quiet/mute
+ * bubble suppression and cascade cleanup. Nothing here writes XP on read or
+ * lets interactions create growth.
  */
 const hasDatabase = Boolean(process.env.DATABASE_URL);
 const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -23,7 +29,11 @@ const ZONE = "Asia/Tehran";
 const NOW = new Date("2026-12-10T09:00:00.000Z"); // 12:30 in Tehran
 const TODAY = localDayStart(NOW, ZONE);
 const YESTERDAY = addDays(TODAY, -1);
-const REACTION_CODES = [`test_pet_small_quest_a_${suffix}`, `test_pet_small_quest_b_${suffix}`];
+const TWO_DAYS_AGO = addDays(TODAY, -2);
+const REACTION_CODES = [
+  `test_pet_small_quest_a_${suffix}`,
+  `test_pet_small_quest_b_${suffix}`,
+];
 
 const ids = {
   basic: "",
@@ -31,33 +41,32 @@ const ids = {
   teen: "",
   muted: "",
   quiet: "",
+  away: "",
   cascade: "",
   course: "",
   lesson: "",
 };
 
-describe.skipIf(!hasDatabase)("study pet (integration)", () => {
+describe.skipIf(!hasDatabase)("companion that remembers (integration)", () => {
   beforeAll(async () => {
     if (!hasDatabase) return;
 
-    const [course] = await Promise.all([
-      prisma.course.create({
-        data: {
-          slug: SLUG,
-          title: "دورهٔ تست پت",
-          description: "throwaway",
-          status: "PUBLISHED",
-        },
-        select: { id: true },
-      }),
-    ]);
+    const course = await prisma.course.create({
+      data: {
+        slug: SLUG,
+        title: "درس آزمایشی همراه",
+        description: "throwaway",
+        status: "PUBLISHED",
+      },
+      select: { id: true },
+    });
     ids.course = course.id;
 
     const lesson = await prisma.lesson.create({
       data: {
         courseId: ids.course,
-        slug: "pet-lesson",
-        title: "درس تست پت",
+        slug: "companion-lesson",
+        title: "درس آزمایشی",
         content: "throwaway",
         order: 0,
       },
@@ -65,29 +74,37 @@ describe.skipIf(!hasDatabase)("study pet (integration)", () => {
     });
     ids.lesson = lesson.id;
 
-    const [basic, facts, teen, muted, quiet, cascade] = await Promise.all([
+    const [basic, facts, teen, muted, quiet, away, cascade] = await Promise.all([
       prisma.user.create({
-        data: { email: `pet-basic-${suffix}@narm.test` },
+        data: { email: `pet-basic-${suffix}@narm.test`, timeZone: ZONE },
         select: { id: true },
       }),
       prisma.user.create({
-        data: { email: `pet-facts-${suffix}@narm.test` },
+        data: { email: `pet-facts-${suffix}@narm.test`, timeZone: ZONE },
         select: { id: true },
       }),
       prisma.user.create({
-        data: { email: `pet-teen-${suffix}@narm.test` },
+        data: { email: `pet-teen-${suffix}@narm.test`, timeZone: ZONE },
         select: { id: true },
       }),
       prisma.user.create({
-        data: { email: `pet-muted-${suffix}@narm.test` },
+        data: { email: `pet-muted-${suffix}@narm.test`, timeZone: ZONE },
         select: { id: true },
       }),
       prisma.user.create({
-        data: { email: `pet-quiet-${suffix}@narm.test` },
+        data: { email: `pet-quiet-${suffix}@narm.test`, timeZone: ZONE },
         select: { id: true },
       }),
       prisma.user.create({
-        data: { email: `pet-cascade-${suffix}@narm.test` },
+        data: {
+          email: `pet-away-${suffix}@narm.test`,
+          timeZone: ZONE,
+          lastActiveDay: addDays(TODAY, -4),
+        },
+        select: { id: true },
+      }),
+      prisma.user.create({
+        data: { email: `pet-cascade-${suffix}@narm.test`, timeZone: ZONE },
         select: { id: true },
       }),
     ]);
@@ -96,8 +113,35 @@ describe.skipIf(!hasDatabase)("study pet (integration)", () => {
     ids.teen = teen.id;
     ids.muted = muted.id;
     ids.quiet = quiet.id;
+    ids.away = away.id;
     ids.cascade = cascade.id;
 
+    // Facts learner: 30 capped growth today + 14 yesterday = 44 -> SMALL.
+    // A large legacy careBonus is ignored.
+    await prisma.pet.create({
+      data: {
+        userId: ids.facts,
+        name: "مهر",
+        species: "DOG",
+        careBonus: 60,
+        adoptedAt: NOW,
+      },
+    });
+    // Teen learner: three perfect growth days (30 each) = 90 -> TEEN.
+    await prisma.pet.create({
+      data: { userId: ids.teen, name: "دریا", species: "CRAB", adoptedAt: NOW },
+    });
+    await prisma.pet.create({
+      data: { userId: ids.muted, name: "آرام", species: "CAT", adoptedAt: NOW },
+    });
+    await prisma.pet.create({
+      data: { userId: ids.quiet, name: "سایه", species: "CAT", adoptedAt: NOW },
+    });
+    await prisma.pet.create({
+      data: { userId: ids.away, name: "خفته", species: "CAT", adoptedAt: NOW },
+    });
+
+    const expiresAt = zonedDayStart(addDays(TODAY, 1), ZONE);
     await Promise.all([
       prisma.lessonAttempt.createMany({
         data: Array.from({ length: 2 }, () => ({
@@ -109,7 +153,7 @@ describe.skipIf(!hasDatabase)("study pet (integration)", () => {
         })),
       }),
       prisma.lessonAttempt.createMany({
-        data: Array.from({ length: 8 }, () => ({
+        data: Array.from({ length: 3 }, () => ({
           userId: ids.teen,
           lessonId: ids.lesson,
           score: 3,
@@ -119,10 +163,27 @@ describe.skipIf(!hasDatabase)("study pet (integration)", () => {
       }),
       prisma.streakDay.createMany({
         data: [
-          { userId: ids.facts, day: TODAY, lessonsCompleted: 1 },
-          { userId: ids.facts, day: YESTERDAY, lessonsCompleted: 1 },
-          { userId: ids.teen, day: TODAY, lessonsCompleted: 1 },
-          { userId: ids.teen, day: YESTERDAY, lessonsCompleted: 1 },
+          {
+            userId: ids.facts,
+            day: TODAY,
+            lessonsCompleted: 2,
+            totalAnswers: 2,
+            correctAnswers: 2,
+          },
+          {
+            userId: ids.facts,
+            day: YESTERDAY,
+            lessonsCompleted: 1,
+            totalAnswers: 2,
+            correctAnswers: 2,
+          },
+          ...[TODAY, YESTERDAY, TWO_DAYS_AGO].map((day) => ({
+            userId: ids.teen,
+            day,
+            lessonsCompleted: 2,
+            totalAnswers: 2,
+            correctAnswers: 2,
+          })),
         ],
       }),
       prisma.quest.createMany({
@@ -131,41 +192,28 @@ describe.skipIf(!hasDatabase)("study pet (integration)", () => {
             userId: ids.facts,
             day: TODAY,
             code: "quest-1",
-            kind: "COMPLETE_LESSON",
-            title: "test",
+            kind: "COMPLETE_LESSON" as const,
+            title: "کوئست آزمایشی",
             description: "test",
             target: 1,
             rewardXp: 10,
-            status: "COMPLETED",
+            status: "COMPLETED" as const,
             completedAt: NOW,
-            expiresAt: zonedDayStart(addDays(TODAY, 1), ZONE),
+            expiresAt,
           },
-          {
+          ...[TODAY, YESTERDAY, TWO_DAYS_AGO].map((day) => ({
             userId: ids.teen,
-            day: TODAY,
+            day,
             code: "quest-1",
-            kind: "COMPLETE_LESSON",
-            title: "test",
+            kind: "COMPLETE_LESSON" as const,
+            title: "کوئست آزمایشی",
             description: "test",
             target: 1,
             rewardXp: 10,
-            status: "COMPLETED",
+            status: "COMPLETED" as const,
             completedAt: NOW,
-            expiresAt: zonedDayStart(addDays(TODAY, 1), ZONE),
-          },
-          {
-            userId: ids.teen,
-            day: TODAY,
-            code: "quest-2",
-            kind: "COMPLETE_LESSON",
-            title: "test",
-            description: "test",
-            target: 1,
-            rewardXp: 10,
-            status: "COMPLETED",
-            completedAt: NOW,
-            expiresAt: zonedDayStart(addDays(TODAY, 1), ZONE),
-          },
+            expiresAt,
+          })),
         ],
       }),
       prisma.userSetting.create({
@@ -191,7 +239,7 @@ describe.skipIf(!hasDatabase)("study pet (integration)", () => {
             species: "DOG",
             stage: "SMALL",
             event: "QUEST_COMPLETED",
-            text: "تست کوئست",
+            text: "کوئستت تمام شد!",
             weight: 5,
           },
           {
@@ -199,7 +247,7 @@ describe.skipIf(!hasDatabase)("study pet (integration)", () => {
             species: "DOG",
             stage: "SMALL",
             event: "QUEST_COMPLETED",
-            text: "تست کوئست دوم",
+            text: "کوئستت تمام شد، آفرین.",
             weight: 5,
           },
         ],
@@ -217,111 +265,231 @@ describe.skipIf(!hasDatabase)("study pet (integration)", () => {
     await prisma.user.deleteMany({ where: { email: { contains: suffix } } });
   });
 
-  it("starts as a baby dog without writing a row on read", async () => {
-    const view = await getPetView(ids.basic, NOW, ZONE);
-
-    expect(view).toMatchObject({
+  it("keeps an unadopted learner read-only and adopts once with a memory", async () => {
+    const before = await getPetView(ids.basic, NOW, ZONE);
+    expect(before).toMatchObject({
+      adopted: false,
+      name: null,
       species: "DOG",
-      careScore: 0,
       stage: "BABY",
-      nextStage: "SMALL",
-      remaining: 40,
-      percent: 0,
-      canChangeSpecies: true,
+      growthScore: 0,
+      dailyWish: null,
+      memories: [],
       muted: false,
       soundEnabled: true,
       quiet: false,
       bubbleSuppressed: false,
     });
+    expect(before.absence.daysAway).toBe(0);
     await expect(
       prisma.pet.findUnique({ where: { userId: ids.basic } }),
     ).resolves.toBeNull();
+    await expect(getPetBond(ids.basic, NOW)).resolves.toBeNull();
+    await expect(
+      getPetPresence(
+        { id: ids.basic, streak: 0, timeZone: ZONE, lastActiveDay: null },
+        NOW,
+      ),
+    ).resolves.toBeNull();
+
+    await expect(
+      adoptCompanion(ids.basic, { name: "!", species: "CAT" }, NOW, ZONE),
+    ).rejects.toMatchObject({ code: "invalid" });
+    await expect(
+      prisma.pet.findUnique({ where: { userId: ids.basic } }),
+    ).resolves.toBeNull();
+
+    const adopted = await adoptCompanion(
+      ids.basic,
+      { name: "  نارنج  ", species: "CAT" },
+      NOW,
+      ZONE,
+    );
+    expect(adopted).toMatchObject({
+      adopted: true,
+      name: "نارنج",
+      species: "CAT",
+      stage: "BABY",
+      personality: { key: "steady" },
+      absence: { daysAway: 0, resting: false },
+    });
+    expect(adopted.dailyWish?.kind).toBe("lesson");
+    expect(adopted.memories).toHaveLength(1);
+    expect(adopted.memories[0]).toMatchObject({ kind: "ADOPTION" });
+    expect(adopted.memories[0]?.title).toContain("نارنج");
+
+    await expect(
+      adoptCompanion(ids.basic, { name: "دیگری", species: "DOG" }, NOW, ZONE),
+    ).rejects.toBeInstanceOf(PetError);
+    const stored = await prisma.pet.findUniqueOrThrow({
+      where: { userId: ids.basic },
+      select: { name: true, species: true },
+    });
+    expect(stored).toEqual({ name: "نارنج", species: "CAT" });
+    await expect(prisma.petMemory.count({ where: { userId: ids.basic } })).resolves.toBe(1);
+
+    const bond = await getPetBond(ids.basic, NOW);
+    expect(bond).toEqual({ species: "CAT", stage: "BABY", bonus: 0 });
+
+    const presence = await getPetPresence(
+      { id: ids.basic, streak: 0, timeZone: ZONE, lastActiveDay: null },
+      NOW,
+    );
+    expect(presence).toEqual({
+      species: "CAT",
+      streak: 0,
+      scene: "day",
+      asleep: false,
+      timeZone: ZONE,
+    });
   });
 
-  it("derives a larger stage from lessons, quests and active days", async () => {
+  it("derives daily-capped growth from persisted facts without writing on read", async () => {
     const view = await getPetView(ids.facts, NOW, ZONE);
 
-    expect(view.careScore).toBe(2 * 10 + 1 * 15 + 2 * 5);
+    expect(view).toMatchObject({
+      adopted: true,
+      name: "مهر",
+      species: "DOG",
+    });
+    expect(view.growthScore).toBe(44);
+    expect(view.todayGrowth).toBe(30);
+    expect(view.dailyCap).toBe(30);
     expect(view.stage).toBe("SMALL");
     expect(view.nextStage).toBe("TEEN");
-    expect(view.canChangeSpecies).toBe(true);
+    expect(view.percent).toBeGreaterThan(0);
+    expect(view.stats).toMatchObject({
+      activeDays: 2,
+      lessons: 2,
+      quests: 1,
+    });
+    expect(view.dailyWish?.kind).toBe("rest");
+    expect(view.bondXp).toBe(1);
+
+    const bond = await getPetBond(ids.facts, NOW);
+    expect(bond).toEqual({ species: "DOG", stage: "SMALL", bonus: 1 });
+
+    const petBefore = await prisma.pet.findUniqueOrThrow({
+      where: { userId: ids.facts },
+      select: { updatedAt: true, name: true, accessoryKey: true },
+    });
+    const memoriesBefore = await prisma.petMemory.count({
+      where: { userId: ids.facts },
+    });
+
+    await getPetView(ids.facts, NOW, ZONE);
+    await getPetView(ids.facts, NOW, ZONE);
+
+    const petAfter = await prisma.pet.findUniqueOrThrow({
+      where: { userId: ids.facts },
+      select: { updatedAt: true, name: true, accessoryKey: true },
+    });
+    expect(petAfter).toEqual(petBefore);
+    await expect(
+      prisma.petMemory.count({ where: { userId: ids.facts } }),
+    ).resolves.toBe(memoriesBefore);
   });
 
-  it("adds a capped, rate-limited care bonus without touching XP", async () => {
-    const first = await interactWithPet(ids.basic, "pet", NOW, ZONE);
-    expect(first.careScore).toBe(PET_CARE.interaction.pet);
+  it("unlocks optional keepsakes by stage and never gates XP or growth", async () => {
+    const facts = await getPetView(ids.facts, NOW, ZONE);
+    expect(
+      facts.accessories.map((item) => [item.key, item.unlocked, item.equipped]),
+    ).toEqual([
+      ["bookmark", true, false],
+      ["scarf", false, false],
+      ["lamp", false, false],
+    ]);
 
     await expect(
-      interactWithPet(ids.basic, "feed", new Date(NOW.getTime() + 30_000), ZONE),
-    ).rejects.toMatchObject({ code: "cooldown" });
+      setPetAccessory(ids.basic, "bookmark", NOW, ZONE),
+    ).rejects.toMatchObject({ code: "locked" });
+    await expect(
+      prisma.pet.findUniqueOrThrow({
+        where: { userId: ids.basic },
+        select: { accessoryKey: true },
+      }),
+    ).resolves.toEqual({ accessoryKey: null });
 
-    const fed = await interactWithPet(
-      ids.basic,
-      "feed",
-      new Date(NOW.getTime() + 61_000),
-      ZONE,
-    );
-    expect(fed.careScore).toBe(
-      PET_CARE.interaction.pet + PET_CARE.interaction.feed,
-    );
-
-    const played = await interactWithPet(
-      ids.basic,
-      "play",
-      new Date(NOW.getTime() + 122_000),
-      ZONE,
-    );
-    expect(played.careScore).toBe(
-      PET_CARE.interaction.pet +
-        PET_CARE.interaction.feed +
-        PET_CARE.interaction.play,
-    );
-
-    await prisma.pet.update({
-      where: { userId: ids.basic },
-      data: { careBonus: PET_CARE.bonusCap - 1 },
-    });
-    const petted = await interactWithPet(
-      ids.basic,
-      "pet",
-      new Date(NOW.getTime() + 4 * 60_000),
-      ZONE,
-    );
-    expect(petted.careScore).toBe(PET_CARE.bonusCap);
-
-    const again = await interactWithPet(
-      ids.basic,
-      "feed",
-      new Date(NOW.getTime() + 5 * 60_000),
-      ZONE,
-    );
-    expect(again.careScore).toBe(PET_CARE.bonusCap);
-
-    const user = await prisma.user.findUniqueOrThrow({
-      where: { id: ids.basic },
+    const userXpBefore = await prisma.user.findUniqueOrThrow({
+      where: { id: ids.facts },
       select: { xp: true },
     });
-    expect(user.xp).toBe(0);
-  });
+    const equipped = await setPetAccessory(ids.facts, "bookmark", NOW, ZONE);
+    expect(equipped.equippedAccessory).toBe("bookmark");
+    expect(equipped.growthScore).toBe(facts.growthScore);
+    expect(
+      equipped.accessories.find((item) => item.key === "bookmark")?.equipped,
+    ).toBe(true);
 
-  it("changes species while small but locks it from the teen stage", async () => {
-    const changed = await changePetSpecies(ids.basic, "CAT", NOW, ZONE);
-    expect(changed.species).toBe("CAT");
-    await expect(getPetView(ids.basic, NOW, ZONE)).resolves.toMatchObject({
-      species: "CAT",
-    });
+    const reloaded = await getPetView(ids.facts, NOW, ZONE);
+    expect(reloaded.equippedAccessory).toBe("bookmark");
+
+    const cleared = await setPetAccessory(ids.facts, null, NOW, ZONE);
+    expect(cleared.equippedAccessory).toBeNull();
 
     const teen = await getPetView(ids.teen, NOW, ZONE);
-    expect(teen.careScore).toBe(8 * 10 + 2 * 15 + 2 * 5);
-    expect(teen.stage).toBe("TEEN");
-    expect(teen.canChangeSpecies).toBe(false);
+    expect(teen).toMatchObject({
+      stage: "TEEN",
+      growthScore: 90,
+      todayGrowth: 30,
+    });
+    expect(teen.accessories.map((item) => [item.key, item.unlocked])).toEqual([
+      ["bookmark", true],
+      ["scarf", true],
+      ["lamp", false],
+    ]);
+    await expect(
+      setPetAccessory(ids.teen, "lamp", NOW, ZONE),
+    ).rejects.toMatchObject({ code: "locked" });
+    const scarfed = await setPetAccessory(ids.teen, "scarf", NOW, ZONE);
+    expect(scarfed.equippedAccessory).toBe("scarf");
 
-    await expect(
-      changePetSpecies(ids.teen, "CRAB", NOW, ZONE),
-    ).rejects.toBeInstanceOf(PetError);
-    await expect(
-      prisma.pet.findUnique({ where: { userId: ids.teen } }),
-    ).resolves.toBeNull();
+    const userXpAfter = await prisma.user.findUniqueOrThrow({
+      where: { id: ids.facts },
+      select: { xp: true },
+    });
+    expect(userXpAfter.xp).toBe(userXpBefore.xp);
+  });
+
+  it("records shared memories idempotently and shows newest first", async () => {
+    const at = NOW;
+    const draft = companionLessonMemory({
+      userId: ids.facts,
+      attemptId: `mem-${suffix}`,
+      lessonTitle: "کسرها",
+      score: 2,
+      maxScore: 3,
+      occurredAt: at,
+    });
+    await Promise.all([
+      recordCompanionMemories(prisma, ids.facts, [draft]),
+      recordCompanionMemories(prisma, ids.facts, [draft]),
+    ]);
+    await recordCompanionMemories(prisma, ids.facts, [
+      {
+        ...draft,
+        eventKey: `quest-mem-${suffix}`,
+        kind: "QUEST",
+        title: "کوئست به یاد ماندنی",
+        occurredAt: new Date(at.getTime() + 60_000),
+      },
+    ]);
+
+    const rows = await prisma.petMemory.findMany({
+      where: { userId: ids.facts },
+      orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+    });
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.title).toBe("کوئست به یاد ماندنی");
+
+    const view = await getPetView(ids.facts, NOW, ZONE);
+    expect(view.memories.map((memory) => memory.kind)).toEqual([
+      "QUEST",
+      "LESSON",
+    ]);
+    expect(view.memories.every((memory) => memory.dateLabel.length > 0)).toBe(
+      true,
+    );
   });
 
   it("shows one seeded bubble per cooldown and avoids an immediate repeat", async () => {
@@ -345,33 +513,80 @@ describe.skipIf(!hasDatabase)("study pet (integration)", () => {
     expect(second?.text).not.toBe(first?.text);
   });
 
-  it("returns no bubble while the pet is muted or during quiet hours", async () => {
+  it("suppresses bubbles when muted or during quiet hours without writing state", async () => {
     const mutedView = await getPetView(ids.muted, NOW, ZONE);
-    expect(mutedView).toMatchObject({ muted: true, quiet: false, bubbleSuppressed: true });
+    expect(mutedView).toMatchObject({
+      adopted: true,
+      muted: true,
+      quiet: false,
+      bubbleSuppressed: true,
+    });
     await expect(takePetBubble(ids.muted, NOW, ZONE)).resolves.toBeNull();
     await expect(
-      prisma.pet.findUnique({ where: { userId: ids.muted } }),
-    ).resolves.toBeNull();
+      prisma.pet.findUniqueOrThrow({
+        where: { userId: ids.muted },
+        select: { lastBubbleAt: true },
+      }),
+    ).resolves.toEqual({ lastBubbleAt: null });
 
     const quietView = await getPetView(ids.quiet, NOW, ZONE);
-    expect(quietView).toMatchObject({ muted: false, quiet: true, bubbleSuppressed: true });
+    expect(quietView).toMatchObject({
+      adopted: true,
+      muted: false,
+      quiet: true,
+      bubbleSuppressed: true,
+    });
     await expect(takePetBubble(ids.quiet, NOW, ZONE)).resolves.toBeNull();
     await expect(
-      prisma.pet.findUnique({ where: { userId: ids.quiet } }),
-    ).resolves.toBeNull();
+      prisma.pet.findUniqueOrThrow({
+        where: { userId: ids.quiet },
+        select: { lastBubbleAt: true },
+      }),
+    ).resolves.toEqual({ lastBubbleAt: null });
   });
 
-  it("deletes the pet and settings with the account", async () => {
-    await interactWithPet(ids.cascade, "pet", NOW, ZONE);
+  it("greets warmly after quiet days and lets the companion nap", async () => {
+    const view = await getPetView(ids.away, NOW, ZONE);
+    expect(view.absence.daysAway).toBe(4);
+    expect(view.absence.resting).toBe(true);
+    expect(view.absence.note).toContain("استراحت");
+    expect(view.mood).toBe("sleepy");
+    expect(view.growthScore).toBe(0);
+
+    const presence = await getPetPresence(
+      {
+        id: ids.away,
+        streak: 0,
+        timeZone: ZONE,
+        lastActiveDay: addDays(TODAY, -4),
+      },
+      NOW,
+    );
+    expect(presence).toMatchObject({ asleep: true, species: "CAT" });
+  });
+
+  it("deletes the companion and its memories with the account", async () => {
+    await adoptCompanion(
+      ids.cascade,
+      { name: "رفتنی", species: "DOG" },
+      NOW,
+      ZONE,
+    );
     await prisma.userSetting.create({
       data: { userId: ids.cascade, petMuted: false },
     });
+    await expect(
+      prisma.petMemory.count({ where: { userId: ids.cascade } }),
+    ).resolves.toBe(1);
 
     await prisma.user.delete({ where: { id: ids.cascade } });
 
     await expect(
       prisma.pet.findUnique({ where: { userId: ids.cascade } }),
     ).resolves.toBeNull();
+    await expect(
+      prisma.petMemory.count({ where: { userId: ids.cascade } }),
+    ).resolves.toBe(0);
     await expect(
       prisma.userSetting.findUnique({ where: { userId: ids.cascade } }),
     ).resolves.toBeNull();

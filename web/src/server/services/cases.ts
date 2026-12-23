@@ -26,6 +26,8 @@ import {
 import { resolveCaseStage, type CaseQuestionData } from "@/server/services/case-stage";
 import { recordEvidence } from "@/server/services/evidence";
 import { awardXp } from "@/server/services/xp";
+import { companionCaseClosedMemory } from "@/domain/companion";
+import { recordCompanionMemoriesBestEffort } from "@/server/services/companion-memories";
 
 export type CaseErrorCode =
   | "invalid"
@@ -519,10 +521,20 @@ export async function submitCaseStep(input: {
         data: { result: outcome as unknown as Prisma.InputJsonValue },
       });
 
-      return { outcome, duplicate: false };
+      return { outcome, duplicate: false, questionPrompt: caseRow.question.prompt ?? "" };
     },
     { timeout: 15_000, maxWait: 10_000 },
   );
+
+  if (result.outcome.closed) {
+    await recordCompanionMemoriesBestEffort(userId, [
+      companionCaseClosedMemory({
+        caseId: result.outcome.caseId,
+        prompt: result.questionPrompt ?? "",
+        occurredAt: now,
+      }),
+    ]);
+  }
 
   const detail = await getCaseDetail(userId, caseId, now);
   return {

@@ -3,42 +3,17 @@ import {
   PET_ACTIVITY_LABEL,
   PET_BOND_XP,
   PET_BUBBLE_COOLDOWN_MS,
-  PET_CARE,
   PET_IDLE_ACTIONS,
   bubbleEventFor,
-  canChangeSpecies,
   canShowBubble,
-  careScoreFor,
   hashSeed,
   isQuietHour,
   petBondXpFor,
   petMoodFor,
   pickIdleAction,
   pickReaction,
-  stageFor,
-  stageProgressFor,
   type PetReactionCandidate,
 } from "./pet";
-
-describe("careScoreFor", () => {
-  it("weights completed lessons, quests and active days", () => {
-    expect(
-      careScoreFor({ lessons: 2, quests: 1, activeDays: 3, bonus: 0 }),
-    ).toBe(2 * 10 + 1 * 15 + 3 * 5);
-  });
-
-  it("caps the interaction bonus so clicking cannot max the pet", () => {
-    expect(
-      careScoreFor({ lessons: 0, quests: 0, activeDays: 0, bonus: 10_000 }),
-    ).toBe(PET_CARE.bonusCap);
-  });
-
-  it("ignores negative and fractional counts", () => {
-    expect(
-      careScoreFor({ lessons: -4, quests: 0.9, activeDays: 1.9, bonus: -3 }),
-    ).toBe(PET_CARE.activeDay);
-  });
-});
 
 describe("petBondXpFor", () => {
   it("pays a small, stage-based bonus and never more than five XP", () => {
@@ -48,69 +23,6 @@ describe("petBondXpFor", () => {
     expect(petBondXpFor("ADULT")).toBe(3);
     expect(petBondXpFor("MASTER")).toBe(5);
     expect(Math.max(...Object.values(PET_BOND_XP))).toBe(5);
-  });
-});
-
-describe("stageFor", () => {
-  it("maps care score to the five fixed stages", () => {    const cases: Array<[number, string]> = [
-      [0, "BABY"],
-      [39, "BABY"],
-      [40, "SMALL"],
-      [119, "SMALL"],
-      [120, "TEEN"],
-      [299, "TEEN"],
-      [300, "ADULT"],
-      [599, "ADULT"],
-      [600, "MASTER"],
-      [10_000, "MASTER"],
-    ];
-
-    for (const [score, stage] of cases) {
-      expect(stageFor(score)).toBe(stage);
-    }
-  });
-
-  it("treats negative scores as a baby and never regresses a master", () => {
-    expect(stageFor(-50)).toBe("BABY");
-    expect(stageFor(600)).toBe("MASTER");
-  });
-});
-
-describe("stageProgressFor", () => {
-  it("reports the remaining care and percentage inside the stage", () => {
-    expect(stageProgressFor(0)).toEqual({
-      stage: "BABY",
-      nextStage: "SMALL",
-      remaining: 40,
-      percent: 0,
-    });
-    expect(stageProgressFor(20)).toEqual({
-      stage: "BABY",
-      nextStage: "SMALL",
-      remaining: 20,
-      percent: 50,
-    });
-    expect(stageProgressFor(80).stage).toBe("SMALL");
-    expect(stageProgressFor(80).nextStage).toBe("TEEN");
-  });
-
-  it("is complete at the top stage", () => {
-    expect(stageProgressFor(600)).toEqual({
-      stage: "MASTER",
-      nextStage: null,
-      remaining: 0,
-      percent: 100,
-    });
-  });
-});
-
-describe("canChangeSpecies", () => {
-  it("locks the species from the teen stage onward", () => {
-    expect(canChangeSpecies("BABY")).toBe(true);
-    expect(canChangeSpecies("SMALL")).toBe(true);
-    expect(canChangeSpecies("TEEN")).toBe(false);
-    expect(canChangeSpecies("ADULT")).toBe(false);
-    expect(canChangeSpecies("MASTER")).toBe(false);
   });
 });
 

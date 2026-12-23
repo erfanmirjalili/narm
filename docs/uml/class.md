@@ -204,18 +204,31 @@ classDiagram
   class Pet {
     +String id
     +String userId
+    +String name
+    +DateTime adoptedAt
     +PetSpecies species
-    +Int carePoints
-    +PetStage stage
-    +DateTime lastReactionAt
+    +String accessoryKey
+    +DateTime lastBubbleAt
+    +String lastReactionCode
+  }
+
+  class PetMemory {
+    +String id
+    +String userId
+    +String eventKey
+    +PetMemoryKind kind
+    +String title
+    +String detail
+    +DateTime occurredAt
   }
 
   class PetReaction {
     +String id
-    +String species
+    +String code
+    +PetSpecies species
     +PetStage stage
-    +String event
-    +String template
+    +PetEvent event
+    +String text
     +Int weight
   }
 
@@ -263,9 +276,19 @@ classDiagram
     +weakTopics(userId, days) TopicScore[]
   }
 
+  class CompanionRules {
+    +companionDailyGrowth(day) int
+    +companionStageFor(growth) CompanionStage
+    +companionPersonalityFor(facts) Personality
+    +pickCompanionDailyWish(input) Wish
+    +companionAbsenceFor(facts) Absence
+    +unlockedAccessories(stage) string[]
+  }
+
   class PetReactionEngine {
     +onEvent(event, pet, prefs) Bubble?
-    +stageFor(carePoints) PetStage
+    +stageFor(growth) CompanionStage
+    +personalityFor(facts) Personality
   }
 
   class LlmGateway {
@@ -287,6 +310,7 @@ classDiagram
   User "1" --> "*" Quest
   User "1" --> "*" UserBadge
   User "1" --> "1" Pet
+  User "1" --> "*" PetMemory
   User "1" --> "*" AiUsageLog
   User "1" --> "*" StreakDay
   User "1" --> "0..1" PlacementResult
@@ -313,6 +337,7 @@ classDiagram
   Friendship --> User : addressee
 
   Pet "1" --> "*" PetReaction : uses templates
+  Pet "1" --> "*" PetMemory : remembers
 
   XpEngine ..> XpEvent : creates
   XpEngine ..> User : updates
@@ -321,6 +346,7 @@ classDiagram
   ScoringService ..> AttemptAnswer : creates
   QuestPlanner ..> Quest : creates
   PetReactionEngine ..> PetReaction : selects
+  PetReactionEngine ..> CompanionRules : delegates
   LlmGateway ..> AiUsageLog : logs
   AnalyticsService ..> LessonAttempt : reads
 ```
@@ -334,10 +360,11 @@ classDiagram
 - **`LlmGateway` تنها دروازه:** هیچ سرویسی مستقیماً به SDK پرووایدر وابسته نیست؛
   تعویض Mock/واقعی فقط env است.
 - **`PetReaction` داده‌محور:** متن‌ها در دیتابیس‌اند تا افزودن واکنش نیاز به deploy نداشته باشد.
+- **`Pet` و `PetMemory` (ADR-051):** هویت یک‌باره، رشد/شخصیت/آرزو/یادگاری مشتق و خاطره‌های idempotent؛ `Pet` ستون مرحله یا امتیاز مراقبت ندارد و خاطره‌ها فقط خط زمانی‌اند (بدون XP/قفل).
 - **`AiUsageLog` و `AuditLog` جدا:** یکی برای هزینه/کارایی، دیگری برای پاسخگویی اقدامات مدیریتی.
-- **کلاس‌های `S3+`:** `Badge`/`UserBadge`/`Quest`/`Friendship`/`Pet`/`PetReaction`/
-  `AiUsageLog`/`AuditLog` فقط هدف طراحی‌اند و هنوز در schema نیستند؛ پیاده‌سازی
-  Sprint 2 شامل تعیین سطح، مرور و کش تولید کوییز است.
+- **کلاس‌های `S3+`:** `Badge`/`UserBadge`/`Quest`/`Friendship`/`Pet`/`PetMemory`/`PetReaction`/
+  `AiUsageLog`/`AuditLog` اکنون در schema هستند؛ این نمودار تصویر طراحی جاری است و
+  پیاده‌سازی Sprint ۶ با migrationهای تاریخ‌دار آمده است.
 - **قیدهای یکتا:** `Enrollment(userId, courseId)`، `UserBadge(userId, badgeId)`،
   `Quest(userId, day, code)`، `LessonAttempt(userId, idempotencyKey)`،
   `PlacementResult(userId)`، `ReviewSession(userId, idempotencyKey)`،

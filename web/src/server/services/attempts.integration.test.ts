@@ -2,6 +2,7 @@ import "dotenv/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { getLessonForLearner } from "@/server/db/courses";
+import { addDays, localDayStart } from "@/domain/local-day";
 import { AttemptError, checkQuestionAnswer, submitAttempt } from "./attempts";
 
 /**
@@ -124,10 +125,21 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
     ids.petUserId = petUser.id;
     ids.concurrentUserId = concurrentUser.id;
 
-    // An activated SMALL-stage pet: 40 care points from the capped care bonus.
-    // Only the first completed lesson of the day may add its +1 XP bond.
+    // An adopted companion with three past learning days: 3 × (10 + 4) = 42
+    // growth points, enough for SMALL. Legacy `careBonus` is intentionally
+    // ignored. Only the first completed lesson of the day may add its +1 XP.
     await prisma.pet.create({
       data: { userId: petUser.id, species: "CAT", careBonus: 40 },
+    });
+    const today = localDayStart(new Date());
+    await prisma.streakDay.createMany({
+      data: [1, 2, 3].map((offset) => ({
+        userId: petUser.id,
+        day: addDays(today, -offset),
+        lessonsCompleted: 1,
+        totalAnswers: 2,
+        correctAnswers: 2,
+      })),
     });
 
     const course = await prisma.course.create({
@@ -437,6 +449,15 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
     });
     expect(user.xp).toBe(61);
     expect(sum._sum.amount).toBe(user.xp);
+
+    // Both completed attempts left one shared lesson memory each; replay
+    // protection and memory uniqueness keep the timeline accurate.
+    const memories = await prisma.petMemory.findMany({
+      where: { userId: ids.petUserId },
+      orderBy: { occurredAt: "asc" },
+    });
+    expect(memories).toHaveLength(2);
+    expect(memories.every((memory) => memory.kind === "LESSON")).toBe(true);
   });
 
   it("returns the original quiz result when the same key is retried", async () => {    const replay = await submitAttempt({

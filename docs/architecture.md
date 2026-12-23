@@ -12,12 +12,13 @@ src/
 │  ├─ (app)/                صفحه‌های محافظت‌شده + layout با سایدبار راست و XP
 │  │  ├─ courses/           فهرست، جزئیات و درس
 │  │  ├─ cases/             پرونده‌های اشتباه بسته + تسلط (Sprint 6)
-│  │  ├─ pet/               اتاق پت + اشتباه روزانه (Sprint 6)
+│  │  ├─ pet/               اتاق همراه یادگیری، دفترچهٔ خاطره‌ها + اشتباه روزانه (Sprint 6)
 │  │  └─ dashboard/         امروز برای تو، آمار، دوره‌های من، فعالیت اخیر
 │  ├─ api/health/           liveness + دیتابیس
 │  ├─ api/auth/[...]        هندلر Auth.js
 │  ├─ api/lessons/[id]/     POST پاسخ کوییز
 │  ├─ api/cases/            POST ساخت پرونده و مرحلهٔ بعد (Sprint 6)
+│  ├─ api/pet/             POST اکشن‌های همراه: adopt | bubble | accessory
 │  ├─ api/pet/mistake/      POST پاسخ اشتباه روزانهٔ پت (Sprint 6)
 │  ├─ api/reminders/run/    زمان‌بند یادآور استریک (FR-38)
 │  └─ reminders/unsubscribe/ لغو یادآور استریک با توکن
@@ -25,6 +26,7 @@ src/
 │                             (case-runner، pet-mistake-card، quiz-form، …)
 ├─ domain/                  منطق خالص، بدون Prisma/Next/React
 │  ├─ gamification/         قواعد XP/سطح + استریک و پاداش روزانه
+│  ├─ companion.ts          قواعد خالص همراه: رشد/سقف، مرحله، شخصیت، آرزو، خاطره، یادگاری، غیبت
 │  ├─ learning/             پروندهٔ بسته، تسلط، اشتباه پت، بازخورد مفهومی
 │  ├─ notifications/        قواعد خالص یادآور استریک
 │  ├─ local-day.ts          مرز روز محلی (Asia/Tehran)
@@ -39,9 +41,9 @@ src/
 ├─ server/                  فقط سرور
 │  ├─ auth/                 password، config، guard، redirect، throttle store
 │  ├─ actions/              Server Actions (ثبت‌نام/ورود/خروج/ثبت‌نام دوره)
-│  ├─ db/                   کوئری‌های خواندن + قفل تراکنشی XP (`locks.ts`)
+│  ├─ db/                   کوئری‌های خواندن + قفل تراکنشی XP (`locks.ts`) و `companion.ts`
 │  ├─ http/                 خواندن مشترک بدنهٔ JSON با سقف بایت
-│  └─ services/             تراکنش‌ها و نوشتن (attempts، cases، xp، evidence، pet-mistakes)
+│  └─ services/             تراکنش‌ها و نوشتن (attempts، cases، xp، evidence، companion-memories، pet-mistakes)
 ├─ proxy.ts                  CSP با nonce تازه برای هر درخواست
 ├─ lib/prisma.ts            کلاینت singleton
 ├─ lib/features.ts          پرچم‌های محیطی سرور برای Sprint 6
@@ -458,58 +460,74 @@ QuizForm (client)
 - تحلیل ادمین عمداً روی روز محلی تهران می‌ماند تا اعداد سراسری بین ادمین‌ها ثابت
   باشد (ADR-027)؛ منطقهٔ شخصی روی گزارش سراسری اثر ندارد.
 
-## ۹٫۶ Study Pet نیمه‌کازمتیک (S4-D)
+## ۹٫۶ همراه یادگیری که به یاد می‌آورد (بازطراحی S4-D · ADR-051)
 
-- `src/domain/pet.ts`: قواعد خالص و بدون وابستگی — گونه‌ها/مراحل/رویدادها،
-  `careScoreFor` (درس ۱۰، کوئست ۱۵، روز فعال ۵، سقف ۶۰ برای تعامل)،
-  `stageFor`/`stageProgressFor` با آستانه‌های `0/40/120/300/600`،
-  `canChangeSpecies` (فقط baby/small)، `petBondXpFor` (`0/1/2/3/5` بر اساس
-  مرحله)، `petMoodFor` (خواب‌آلود/افتخار/سرحال/کنجکاو/آرام از ساعت، سکوت،
-  استریک، درس امروز و فعال‌بودن)، `pickIdleAction` از استخر وابسته به حال‌وهوا،
-  `isQuietHour` با پنجرهٔ چرخشی، `canShowBubble` (۱۰ دقیقه) و `pickReaction`
-  وزن‌دار با hash قطعی FNV-1a. هیچ‌کدام `Math.random` یا شبکه ندارند.
-- `src/domain/pet-reactions.ts`: ۱۲۰ ردیف seed (۳ گونه × ۵ مرحله × ۴ رویداد × ۲
-  متن) با کد یکتا؛ seed با `upsert` آن‌ها را idempotent می‌نویسد و ردیف‌های
-  قدیمی/ناشناس را پاک می‌کند.
-- `src/server/services/pet.ts`: `getPetView` فقط‌خواندنی است و امتیاز/مرحله را
-  از شمارش `LessonAttempt.completedAt != null`، `Quest.COMPLETED` و
-  `StreakDay(lessonsCompleted > 0)` به‌علاوهٔ `Pet.careBonus` می‌سازد؛ خواندن
-  اتاق پت ردیف `Pet` نمی‌سازد. حال‌وهوا هم از همان view و با شمارش درس‌های
-  امروز/استریک محاسبه می‌شود و فقط نمایشی است. `getPetBond` برای مسیر تلاش،
-  مرحله و پاداش را محاسبه می‌کند و در نبود `Pet` مقدار `null` می‌دهد.
-  `interactWithPet` (نوازش/غذا/بازی، cooldown یک‌دقیقه، سقف ۶۰)،
-  `changePetSpecies` (قفل از teen) و `takePetBubble` (سکوت/ساعات آرام/cooldown
-  → `null` بدون نوشتن) تنها مسیرهای نوشتن‌اند.
-- `src/server/services/attempts.ts`: پس از XP درس/روزانه/کوئست، اگر پت فعال
-  باشد و اولین درس کامل‌شدهٔ روز محلی باشد، یک `XpEvent` با
-  `reason=pet_bond` و `sourceId=کلید روز محلی` در همان تراکنش نوشته می‌شود؛
-  مقدار با باقی‌ماندهٔ سقف روزانه `Math.min` می‌شود و
-  `createMany + skipDuplicates` روی قید یکتای `(userId, reason, sourceId)`
-  پرداخت دوباره را حتی در تلاش‌های هم‌زمان غیرممکن می‌کند.
-- `POST /api/pet` با Zod discriminated union (`pet|feed|play|bubble|species`)؛
-  احراز هویت دوباره سمت سرور و خطای ۴۲۹/۴۰۹ برای cooldown/قفل. پاسخ فقط `view`
-  یا `bubble` است؛ نوشتن XP فقط در مسیر attempt انجام می‌شود و پاسخ API پت هیچ
-  XP/نمره/دسترسی‌ای برنمی‌گرداند.
-- `src/components/pet-avatar.tsx`: آواتار CSS-only با حرکت محیطی مستقل از واکنش،
-  واکنش کوتاه به نوازش/غذا/بازی/حباب، جشن و کاغذرنگی برای نتیجهٔ کوییز و
-  اندازهٔ وابسته به مرحله؛ همهٔ انیمیشن‌ها زیر
-  `prefers-reduced-motion: no-preference` هستند.
-- `src/components/use-pet-live.ts`: قلاب حالت زنده؛ هر ۴–۶ ثانیه یک حرکت از
-  استخر حال‌وهوا انتخاب می‌کند، در تب مخفی متوقف می‌شود، با کاهش حرکت یا خاموش
-  بودن حالت زنده به ژست آرام/چرت برمی‌گردد و در `pet-studio` با
-  `localStorage` ذخیره می‌شود.
-- `src/components/pet-studio.tsx` در `/pet`: اتاق کامل با پیش‌نمایش بزرگ،
-  صحنهٔ روز/شب، گالری گونه‌ها، امتیاز مراقبت، حال‌وهوا، فعالیت فعلی، نوار
-  پیشرفت، دکمه‌های نوازش/غذا/بازی/حباب و زمان‌بندی پاداش همراهی. کارت حجیم
-  داشبورد حذف شده تا پت فقط یک همراه کوچک گوشه و یک اتاق مستقل باشد؛ حباب در
-  `aria-live="polite"` و با `data-testid` تست می‌شود؛ بی‌صدا/ساعات آرام دکمهٔ
-  حباب را غیرفعال و دلیل را نشان می‌دهد.
-- `src/components/quiz-form.tsx`: پس از کوییز، به‌جای ردیف عریض داخل کارت نتیجه،
-  یک جملهٔ تشویقی به `CornerPet` می‌فرستد تا بالای پنل گوشه به‌شکل حباب دیده
-  شود؛ نمره و XP از این واکنش اثر نمی‌گیرند.
-- پت هیچ نشان/کوئست/محدودیتی نمی‌سازد و نمره/دسترسی را تغییر نمی‌دهد؛ تنها اثر
-  بازی‌وارش پاداش همراهی کوچک و سقف‌دار است. `soundEnabled` فقط نمایش است و
-  موتور صوتی در MVP وجود ندارد.
+> چرخهٔ قدیمی «امتیاز مراقبت / نوازش/غذا/بازی / گالری گونه‌ها / پنج مرحلهٔ
+> `MASTER`» بازنشسته شد. داده‌ها و ستون‌های قدیمی برای سازگاری افزودنی
+> باقی مانده‌اند ولی در قواعد جدید خوانده نمی‌شوند و API فقط سه اکشن
+> `adopt | bubble | accessory` را می‌پذیرد. جزئیات تاریخی در ADR-029/030/031.
+
+- `src/domain/companion.ts`: قواعد خالص و تست‌پذیر همراه:
+  `companionDayRawGrowth`/`companionDailyGrowth`/`companionGrowthFor` با سقف هر
+  دسته و سقف روزانهٔ `COMPANION_GROWTH` (درس `۱۰` حداکثر `۲`/روز، کوئست `۶`
+  حداکثر `۳`/روز، پروندهٔ بسته `۱۲` حداکثر `۲`/روز، روز یادگیری `۴`، سقف کل
+  `۳۰` در روز)؛ `companionStageFor`/`companionStageProgressFor` با چهار مرحلهٔ
+  `BABY → SMALL → TEEN → ADULT` و آستانه‌های `0/30/90/200`؛ اعتبارسنجی/نرمال‌سازی
+  نام همراه (`۲–۲۰` نویسه)؛ `companionPersonalityFor` با شاخه‌های قطعی
+  `steady/curious/brave/adventurous` از عادت‌های مطالعه؛ `pickCompanionDailyWish`
+  برای یک آرزوی روزانه از مرورهای موعددار/کوئست‌های باز/درس ضعیف/درس تازه یا
+  استراحت؛ مرتب‌سازی و بریدن خاطره‌ها؛ یادگاری‌های مرحله‌ای
+  (`bookmark` در SMALL، `scarf` در TEEN، `lamp` در ADULT)؛ `companionAbsenceFor`
+  برای غیبت آرام (بیش از سه روز → `resting` و پیام گرم بازگشت، بدون جریمه)؛
+  و سازندگان خالص خاطره (`companionAdoptionMemory`, `companionLessonMemory`,
+  `companionQuestMemory`, `companionReviewMemory`, `companionCaseClosedMemory`,
+  `companionStageMemory`) با `eventKey` یکتا. هیچ‌کدام `Math.random`، شبکه، Prisma
+  یا React ندارند.
+- `src/domain/pet.ts`: قواعد مشترک هویت/گزینه‌ها/واکنش/حال‌وهوا/ساعات آرام و
+  پاداش همراهی (`petBondXpFor` با `۰/۱/۲/۳/۵` برای سازگاری نوع مرحله، اما رشد
+  جدید فقط چهار مرحله و پاداش `۰/۱/۲/۳` می‌سازد) را نگه می‌دارد.
+  `PET_ACTIVITY_LABEL`, `petMoodFor`, `pickIdleAction`, `pickReaction`,
+  `isQuietHour`, `canShowBubble` و `bubbleEventFor` بدون تغییر رفتار برای
+  حالت زنده/حباب استفاده می‌شوند.
+- `src/server/db/companion.ts`: فقط‌خواندنی — `loadCompanionProgress` شمارش‌های
+  واقعی (`LessonAttempt.completedAt != null`، `Quest.COMPLETED`، پرونده‌های
+  `CLOSED`، `StreakDay(lessonsCompleted > 0)`، مرورها و درس‌های متمایز) را با
+  مرز روز محلی `timeZone` جمع می‌زند و `growthScore`/`todayGrowth`/`stats`/
+  `streak`/`lastActiveDay` را برمی‌گرداند؛ `loadCompanionMemories` خاطره‌ها را
+  مرتب و با تاریخ محلی فارسی برمی‌گرداند. هیچ نوشتنی روی خواندن نیست.
+- `src/server/services/companion-memories.ts`: `recordCompanionMemories` با
+  `createMany({ skipDuplicates: true })` روی `eventKey` یکتا idempotent است؛
+  `recordCompanionMemoriesBestEffort` خطا را می‌بلعد/لاگ می‌کند تا مسیر
+  یادگیری هرگز به‌خاطر خاطره rollback/شکست نخورد.
+- `src/server/services/pet.ts`: `getPetView` فقط‌خواندنی است و بدون ردیف `Pet`
+  حالت `adopted: false` (بدون ساخت ردیف/خاطره/XP) برمی‌گرداند؛ `adoptCompanion`
+  در یک تراکنش همراه (نام/گونه/`adoptedAt`) و خاطرهٔ `ADOPTION` را می‌سازد و
+  انتخاب دوباره را با `locked` رد می‌کند (P2002 هم `locked`)؛
+  `setPetAccessory` یادگاری را فقط اگر برای مرحلهٔ مشتق باز باشد ذخیره می‌کند و
+  `null` آن را برمی‌دارد؛ `takePetBubble` فقط برای همراه انتخاب‌شده و با احترام
+  به سکوت/ساعات آرام/cooldown (بدون نوشتن در حالت مسدود) کار می‌کند؛
+  `getPetBond` مرحله/پاداش را از رشد مشتق می‌کند و در نبود `Pet` `null` می‌دهد؛
+  `getPetPresence` فقط گونه/استریک/صحنه/خواب را با یک کوئری می‌خواند.
+- `src/server/services/attempts.ts`: پس از commit تراکنش نمره/XP/کوئست/شاهد،
+  خاطرهٔ درس (`lesson:{attemptId}`) و خاطرهٔ هر کوئست کامل‌شده
+  (`quest:{attemptId}:{code}`) را best-effort ثبت می‌کند؛ پرداخت `pet_bond`
+  مثل قبل فقط برای اولین درس کامل‌شدهٔ روز محلی و مشمول سقف روزانه است.
+  `review.ts` پس از commit خاطرهٔ مرور (`review:{reviewSessionId}`) و
+  `cases.ts` پس از بسته‌شدن پرونده خاطرهٔ `case:{caseId}` را best-effort ثبت
+  می‌کنند. هیچ‌کدام نمره/XP/دسترسی را تغییر نمی‌دهند و پاسخ‌ها/idempotency
+  حفظ می‌شوند.
+- `POST /api/pet` با Zod discriminated union (`adopt | bubble | accessory`)؛
+  احراز هویت، سقف بدنهٔ ۲KB و `Cache-Control: no-store` سمت سرور؛ نگاشت خطاها
+  به `400/404/409/429`. پاسخ فقط `view`/`bubble` است و هیچ XP/نمره/دسترسی‌ای
+  برنمی‌گرداند یا نمی‌سازد.
+- `src/components/pet-studio.tsx` در `/pet`: پیش از انتخاب، فرم یک‌بارهٔ نام و
+  گونه (سگ/گربه/خرچنگ) را نشان می‌دهد؛ بعد از آن اتاق و دفترچهٔ خاطره‌ها شامل
+  نام/گونه/مرحله، حال‌وهوا/فعالیت/حباب، یادداشت غیبت آرام، آرزوی روزانه،
+  امتیاز رشد و سقف امروز، شخصیت مطالعه‌محور، زمان‌بندی پاداش همراهی،
+  یادگاری‌های اختیاری، خط زمانی خاطره‌ها، آینهٔ یادگیری فقط‌خواندنی و
+  اشتباه روزانهٔ پت. `PetAvatar`, `PetRoom`, `PixelPet` و `usePetLive` بدون
+  تغییر هویت بصری استفاده می‌شوند؛ `petMistake`, `mirror`, `soundEnabled` و
+  `quiet` حفظ شده‌اند.
 
 ## ۹٫۷ پت گوشه‌ای پیکسلی (S5-A)
 
@@ -534,7 +552,7 @@ QuizForm (client)
   (`celebrate`/`happy`/`sad`) واکنش می‌دهد و سپس حباب را نشان می‌دهد. پت هیچ
   صدا، شبکه، XP یا نوشتن دیتابیس تولید نمی‌کند.
 - `src/server/services/pet.ts`: `getPetPresence` فقط گونه/مرحله/آخرین روز فعال
-  را با یک کوئری ایندکس‌شده می‌خواند و برخلاف `getPetView` شمارش سنگین مراقبت
+  را با یک کوئری ایندکس‌شده می‌خواند و برخلاف `getPetView` شمارش تجمیعی رشد
   را تکرار نمی‌کند. `(app)/layout.tsx` آن را فقط برای یادگیرنده می‌گیرد و در
   نبود ردیف `Pet` پنلی رندر نمی‌شود.
 - `next.config.ts` نشان dev نکست را به گوشهٔ مقابل برده و پنل با

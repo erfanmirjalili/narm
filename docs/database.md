@@ -188,7 +188,8 @@ erDiagram
 | `User.aiBlockedAt/aiBlockReason` | suspend دسترسی AI توسط ادمین (S4-A) | nullable؛ ورود/درس/کوییز را نمی‌بندد |
 | `AiSetting` | سقف نرخ/بودجهٔ روزانه و کلیدهای خاموش‌کردن Tutor/بازخورد (S4-A) | ردیف یکتای `global`؛ نبودش یعنی env + فعال؛ `updatedById` FK اختیاری `SetNull` |
 | `UserSetting` | صدا/سکوت/ساعات آرام پت + ترجیح و وضعیت یادآور استریک (S4-C/FR-38) | `userId` یکتا؛ FK آبشاری؛ ساعت‌ها ۰–۲۳؛ `studyReminderEnabled` پیش‌فرض `false`؛ `reminderUnsubscribeToken` یکتای nullable؛ `lastReminderSentOn` تاریخ محلی آخرین ارسال |
-| `Pet` | وضعیت پت (S4-D) | `userId` یکتا؛ FK آبشاری؛ `careBonus` فقط حداکثر ۶۰؛ مراحل/امتیاز مشتق‌اند |
+| `Pet` | هویت یک‌بارهٔ همراه یادگیری (S4-D، بازطراحی ADR-051) | `userId` یکتا؛ FK آبشاری؛ `name` پیش‌فرض «همراه» برای ردیف‌های قدیمی؛ `adoptedAt`؛ `species`؛ `accessoryKey` اختیاری؛ `careBonus`/`lastInteractionAt` فقط سازگاری افزودنی و بی‌اثر در قواعد جدید؛ مراحل/رشد مشتق‌اند |
+| `PetMemory` | دفترچهٔ خاطره‌های مشترک همراه (ADR-051) | `eventKey` یکتا؛ FK کاربر آبشاری؛ index `(userId, occurredAt)`؛ فقط نمایشی و بدون XP/قفل |
 | `PetReaction` | متن‌های از پیش‌نوشتهٔ واکنش (S4-D) | `code` یکتا؛ index `(species, stage, event, weight)`؛ seed ۱۲۰ ردیف |
 | `LeagueGroup` + `LeagueMembership` | گروه‌های هفتگی هم‌سطح برای لیگ اختیاری (FR-50) | `LeagueGroup`: `(weekStart, tier, groupNumber)` یکتا و index `(weekStart, tier)`؛ `LeagueMembership`: `(userId, weekStart)` یکتا، index `(groupId)` و `(weekStart, tier)`؛ FK گروه/کاربر آبشاری؛ enum `LeagueTier` |
 
@@ -228,6 +229,8 @@ erDiagram
 همهٔ جدول‌ها و فیلدهای برنامه‌ریزی‌شدهٔ Sprint 4 پیاده شدند (`AiUsageLog`،
 `User.aiBlockedAt/aiBlockReason`، `AiSetting`، `User.timeZone/avatar`،
 `UserSetting`، `Pet` و `PetReaction`). جدول جدیدی برای Sprint 4 باقی نمانده است.
+در بازطراحی همراه یادگیری (ADR-051) جدول افزودنی `PetMemory` و ستون‌های
+`Pet.name`/`adoptedAt`/`accessoryKey` اضافه شدند؛ ستون‌های قدیمی حذف نشدند.
 
 > `User` در Sprint 2 فیلدهای `currentStreak`, `longestStreak`, `lastActiveDay` را
 > دارد. روز فعالیت با `User.timeZone` (پیش‌فرض `Asia/Tehran`) محاسبه می‌شود؛
@@ -287,12 +290,19 @@ erDiagram
     کاربر دارد، هیچ XP/دسترسی‌ای را تغییر نمی‌دهد و با حذف کاربر آبشاری پاک
     می‌شود (S4-C).
 23. `Pet` حداکثر یک ردیف به‌ازای کاربر دارد و نمره/دسترسی را تغییر نمی‌دهد.
-    امتیاز مراقبت و مرحله از شمارش `LessonAttempt` کامل‌شده، `Quest.COMPLETED`
-    و `StreakDay` فعال به‌علاوهٔ `careBonus` (حداکثر ۶۰) مشتق می‌شوند؛
-    `PetReaction` فقط دادهٔ seed‌شده است و متن کاربر/AI ندارد. تنها اثر XP پت،
+    در بازطراحی همراه یادگیری (ADR-051) هویت نام/گونه **یک‌بار** در `Pet` ذخیره
+    می‌شود؛ ردیف‌های قدیمی با پیش‌فرض‌های `name="همراه"` و `adoptedAt=now()`
+    به‌عنوان همراه انتخاب‌شده پذیرفته می‌شوند. رشد روزانه (`COMPANION_GROWTH`،
+    سقف `۳۰`/روز) و مرحلهٔ چهارگانه (`BABY/SMALL/TEEN/ADULT` با آستانه‌های
+    `0/30/90/200`) در `src/domain/companion.ts` از درس کامل‌شده (۱۰، سقف ۲)،
+    کوئست کامل‌شده (۶، سقف ۳)، پروندهٔ بسته (۱۲، سقف ۲) و روز یادگیری (۴)
+    مشتق می‌شوند و خواندن صفحه هیچ نوشتنی ندارد. `careBonus`/`lastInteractionAt`
+    فقط برای سازگاری افزودنی‌اند و در رشد/پاداش اثری ندارند؛ `accessoryKey` فقط
+    یادگاری بازشدهٔ مرحله است. `PetMemory` (`eventKey` یکتا) تنها خط زمانی
+    idempotent و بهترین‌تلاش پس از commit یادگیری است. تنها اثر XP همراه،
     `XpEvent(reason=pet_bond, sourceId=کلید روز محلی)` است که مسیر attempt فقط
     با اولین درس روز و محدود به باقی‌ماندهٔ سقف روزانه می‌نویسد. حال‌وهوا و
-    حرکت محیطی پت مشتق و نمایشی‌اند و ستون دیتابیسی ندارند (S4-D).
+    حرکت محیطی همراه مشتق و نمایشی‌اند و ستون دیتابیسی ندارند (S4-D).
 24. `LearningEvidence.eventKey` یکتاست و هر ردیف به پاسخ/جلسهٔ واقعی گره خورده
     است؛ درج با `skipDuplicates` تکرار شبکه را بی‌اثر می‌کند و تلاش مستقل جدید
     ردیف جدید می‌سازد. این جدول هیچ XP/قفل/رتبه/استریک/کوئستی نمی‌سازد (S6).
@@ -337,6 +347,12 @@ erDiagram
     `resolutionNote` و یک `AuditLog` (`CONTENT_REPORT_RESOLVED` یا
     `CONTENT_REPORT_DISMISSED`) انجام می‌شود؛ گزارش بسته‌شده تغییرناپذیر است و
     این گذار XP/استریک/دسترسی را تغییر نمی‌دهد.
+35. `PetMemory.eventKey` یکتاست و هر خاطره فقط با رویداد واقعی (انتخاب همراه،
+    درس، کوئست، مرور، بستن پرونده یا مرحله) و با کلید یکتای همان منبع ساخته
+    می‌شود؛ درج‌ها idempotent (`skipDuplicates`) و پس از commit مسیر اصلی
+    best-effort هستند. `Pet.adoptedAt` و نام/گونه پس از انتخاب تغییر نمی‌کنند،
+    `accessoryKey` فقط یکی از یادگاری‌های قفل‌گشایی‌شدهٔ مرحله یا `null` است و
+    خاطره/یادگاری هیچ XP، دسترسی یا قفل محتوایی نمی‌سازد.
 
 ## ۶. استراتژی migration و seed
 
@@ -366,6 +382,10 @@ erDiagram
   `/admin/moderation` برای `ADMIN` خوانده می‌شود و در prompt هیچ provider AI
   فرستاده نمی‌شود. `CourseRating` فقط مقدار عددی و کلید کاربر/دوره دارد و
   میانگین/شمارش عمومی نمایش داده می‌شود.
+- `Pet.name`، `Pet.species`، `Pet.accessoryKey` و `PetMemory` (عنوان/شرح تولیدشده
+  از رویدادهای یادگیری خود کاربر) فقط در `/pet` و پاسخ‌های API صاحب حساب دیده
+  می‌شوند و در prompt هیچ provider AI فرستاده نمی‌شوند؛ حذف حساب آن‌ها را آبشاری
+  پاک می‌کند.
 - زمان‌ها UTC؛ محاسبهٔ «روز» با منطقهٔ زمانی ثابت `Asia/Tehran` انجام می‌شود.
 - حذف حساب کاربر: حذف آبشاری + پاک‌شدن cache لیدربورد.
 
@@ -390,6 +410,7 @@ erDiagram
 | اشتباه روزانهٔ پت | `PetMistakeDay(userId, day)` یکتا + `(userId, createdAt)`؛ `PetMistake(active, order)` |
 | امتیاز دوره | `CourseRating(userId, courseId)` یکتا + `(courseId)` برای گروه‌بندی میانگین |
 | گزارش محتوا و صف | `ContentReport(status, createdAt)` برای صف `OPEN` + `(reporterId, targetKey)` یکتا + `(courseId)`/`(lessonId)` |
+| خاطره‌های همراه | `PetMemory(eventKey)` یکتا + `(userId, occurredAt)` |
 
 ## ۹. نقشهٔ مهاجرت از فاز ۰
 
@@ -401,4 +422,4 @@ erDiagram
 | ۴ | `AiUsageLog`, `User.aiBlockedAt/aiBlockReason`, `AuditAction` جدید — migration `20261210104535_sprint4_ai_usage`؛ `User.timeZone/avatar` + `UserSetting` — migration `20261210130000_sprint4_profile_settings`؛ `Pet`, `PetReaction` — migration `20261210140000_sprint4_pet`؛ `AiSetting` + `AI_SETTINGS_UPDATED` — migration `20261210124438_sprint4_ai_settings` |
 | ۵ | `ResultShare` — migration `20261211140000_sprint5_result_share`؛ آواتار پیکسلی بدون تغییر schema (`20261213100000_pixel_avatars`) |
 | ۶ | enumهای شاهد/پرونده/پت، `LearningEvidence`، `CaseFile`، `CaseFileAnswer`، `CaseRewardClaim`، `PetMistake`، `PetMistakeOption`، `PetMistakeDay` و ستون‌های اختیاری `Question.misconception/takeaway` — migration `20261219000000_sprint6_learning_evidence` (فقط افزودنی، بدون backfill) |
-| ۶+ | `PasswordResetToken` — migration `20261222000000_password_reset`؛ `FriendInvite` — migration `20261222010000_friend_invites`؛ ستون‌های یادآور استریک روی `UserSetting` — migration `20261223000000_study_reminders` (فقط افزودنی، پیش‌فرض خاموش، بدون backfill)؛ `LeagueGroup`/`LeagueMembership` + enum `LeagueTier` — migration `20261223010000_weekly_leagues` (فقط افزودنی)؛ `ContentReport`/`CourseRating` + enumها و دو مقدار `AuditAction` — migration `20261223020000_content_feedback` (فقط افزودنی، بدون backfill) |
+| ۶+ | `PasswordResetToken` — migration `20261222000000_password_reset`؛ `FriendInvite` — migration `20261222010000_friend_invites`؛ ستون‌های یادآور استریک روی `UserSetting` — migration `20261223000000_study_reminders` (فقط افزودنی، پیش‌فرض خاموش، بدون backfill)؛ `LeagueGroup`/`LeagueMembership` + enum `LeagueTier` — migration `20261223010000_weekly_leagues` (فقط افزودنی)؛ `ContentReport`/`CourseRating` + enumها و دو مقدار `AuditAction` — migration `20261223020000_content_feedback` (فقط افزودنی، بدون backfill)؛ هویت همراه (`Pet.name/adoptedAt/accessoryKey`) و `PetMemory` + enum `PetMemoryKind` — migration `20261223030000_companion_memories` (فقط افزودنی، پیش‌فرض نام برای ردیف‌های قدیمی) |

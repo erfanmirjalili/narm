@@ -4,21 +4,22 @@ import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 
 /**
- * S4-D through the real UI: the pet is derived from persisted activity, a bubble
- * appears once and then respects the ten-minute cooldown, care interactions add
- * care points but never write XP, the species choice persists, the pet room
- * animates the companion, and a muted pet stays silent.
+ * Companion-that-remembers through the real UI: one-time named adoption,
+ * growth from persisted activity, shared memory timeline, study-driven
+ * personality and daily wish, milestone keepsakes, one bubble per cooldown,
+ * absence warmth and mute handling. None of these interactions write XP.
  */
 const prisma = new PrismaClient();
 const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const password = "narm-dev-1405";
 
 const users = {
-  learner: `e2e-pet-learner-${suffix}@narm.test`,
-  muted: `e2e-pet-muted-${suffix}@narm.test`,
+  learner: `e2e-companion-learner-${suffix}@narm.test`,
+  muted: `e2e-companion-muted-${suffix}@narm.test`,
+  away: `e2e-companion-away-${suffix}@narm.test`,
 };
 
-const ids = { learner: "", muted: "" };
+const ids = { learner: "", muted: "", away: "" };
 
 function tehranHour(): number {
   return Number(
@@ -30,10 +31,22 @@ function tehranHour(): number {
   );
 }
 
+/** UTC-midnight marker for the Tehran local calendar day `offset` days ago. */
+function localDayMarker(offset = 0): Date {
+  const key = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Tehran",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const base = Date.parse(`${key}T00:00:00.000Z`);
+  return new Date(base - offset * 24 * 60 * 60 * 1000);
+}
+
 async function createUser(email: string, name: string): Promise<string> {
   const passwordHash = await bcrypt.hash(password, 10);
   const user = await prisma.user.create({
-    data: { email, name, passwordHash },
+    data: { email, name, passwordHash, timeZone: "Asia/Tehran" },
     select: { id: true },
   });
   return user.id;
@@ -48,33 +61,64 @@ async function signIn(page: Page, email: string) {
 }
 
 test.beforeAll(async () => {
-  ids.learner = await createUser(users.learner, "پت‌دار");
-  ids.muted = await createUser(users.muted, "پت ساکت");
+  ids.learner = await createUser(users.learner, "همراه‌دار");
+  ids.muted = await createUser(users.muted, "همراه ساکت");
+  ids.away = await createUser(users.away, "برگشتی");
 
-  // Eight active days = 40 care points, enough for the SMALL stage. No XP is
-  // created: StreakDay rows alone only drive the derived care score.
+  const hour = tehranHour();
+  const nonQuiet = {
+    quietHoursStart: (hour + 1) % 24,
+    quietHoursEnd: (hour + 2) % 24,
+  };
+
+  // Three past/modern local days with one lesson each = 3 × (10 + 4) = 42
+  // growth points, enough for SMALL. No XP rows are created.
   await prisma.streakDay.createMany({
-    data: Array.from({ length: 8 }, (_, index) => ({
+    data: [0, 1, 2].map((offset) => ({
       userId: ids.learner,
-      day: new Date(Date.UTC(2026, 10, 1 + index)),
+      day: localDayMarker(offset),
       lessonsCompleted: 1,
+      totalAnswers: 2,
+      correctAnswers: 2,
     })),
   });
 
-  const hour = tehranHour();
+  await prisma.user.update({
+    where: { id: ids.away },
+    data: { lastActiveDay: localDayMarker(4) },
+  });
+  await prisma.pet.createMany({
+    data: [
+      {
+        userId: ids.muted,
+        name: "ساکت",
+        species: "CAT",
+        adoptedAt: new Date(),
+      },
+      {
+        userId: ids.away,
+        name: "خفته",
+        species: "CAT",
+        adoptedAt: localDayMarker(6),
+      },
+    ],
+  });
   await prisma.userSetting.createMany({
     data: [
       {
         userId: ids.learner,
         petMuted: false,
-        quietHoursStart: (hour + 1) % 24,
-        quietHoursEnd: (hour + 2) % 24,
+        ...nonQuiet,
       },
       {
         userId: ids.muted,
         petMuted: true,
-        quietHoursStart: (hour + 1) % 24,
-        quietHoursEnd: (hour + 2) % 24,
+        ...nonQuiet,
+      },
+      {
+        userId: ids.away,
+        petMuted: false,
+        ...nonQuiet,
       },
     ],
   });
@@ -85,7 +129,7 @@ test.afterAll(async () => {
   await prisma.$disconnect();
 });
 
-test("growth, one bubble per cooldown, care without XP and a persisted species", async ({
+test("adopts one named companion, grows, talks and persists a keepsake without XP", async ({
   page,
 }) => {
   await signIn(page, users.learner);
@@ -93,62 +137,81 @@ test("growth, one bubble per cooldown, care without XP and a persisted species",
 
   const studio = page.getByTestId("pet-studio");
   await expect(page.getByRole("heading", { name: "اتاق پت" })).toBeVisible();
-  await expect(studio).toContainText("مرحلهٔ کوچک");
-  await expect(page.getByTestId("pet-care-score")).toHaveText("۴۰");
-  await expect(page.getByTestId("pet-avatar").first()).toHaveAttribute(
-    "data-species",
-    "DOG",
-  );
+  await expect(studio.getByTestId("pet-adoption")).toBeVisible();
+  await expect(studio.getByTestId("pet-name")).toHaveCount(0);
 
+  await studio.getByTestId("pet-name-input").fill("نارنج");
+  await studio.getByTestId("pet-adopt-species-CAT").click();
+  await studio.getByTestId("pet-adopt-submit").click();
+
+  await expect(studio.getByTestId("pet-name")).toHaveText("نارنج");
+  await expect(studio.getByTestId("pet-avatar").first()).toHaveAttribute(
+    "data-species",
+    "CAT",
+  );
+  await expect(studio).toContainText("مرحلهٔ کوچک");
+  await expect(studio.getByTestId("pet-growth-score")).toHaveText("۴۲");
+  await expect(studio.getByTestId("pet-daily-wish")).toBeVisible();
+  await expect(studio.getByTestId("pet-personality")).toBeVisible();
+  await expect(studio.getByTestId("pet-memory-ADOPTION")).toContainText("نارنج");
+
+  // One bubble appears immediately; a second click respects the cooldown.
   await page.getByRole("button", { name: "یک حرف بزن" }).click();
-  await expect(page.getByTestId("pet-speech")).toBeVisible();
-  const firstBubble = (await page.getByTestId("pet-speech").textContent()) ?? "";
+  await expect(studio.getByTestId("pet-speech")).toBeVisible();
+  const firstBubble = (await studio.getByTestId("pet-speech").textContent()) ?? "";
   expect(firstBubble.trim().length).toBeGreaterThan(0);
 
   await page.getByRole("button", { name: "یک حرف بزن" }).click();
-  await expect(page.getByTestId("pet-studio-note")).toContainText("حرف تازه‌ای ندارد");
+  await expect(studio.getByTestId("pet-studio-note")).toContainText(
+    "حرف تازه‌ای ندارد",
+  );
 
-  await page.getByRole("button", { name: "نوازش (+۲)" }).click();
-  await expect(page.getByTestId("pet-care-score")).toHaveText("۴۲");
-
-  await page.getByTestId("pet-species-CAT").click();
-  await expect(page.getByTestId("pet-avatar").first()).toHaveAttribute(
-    "data-species",
-    "CAT",
+  // At SMALL the bookmark keepsake unlocks; the scarf stays locked.
+  await expect(studio.getByTestId("pet-accessory-bookmark")).toBeEnabled();
+  await expect(studio.getByTestId("pet-accessory-scarf")).toBeDisabled();
+  await studio.getByTestId("pet-accessory-bookmark").click();
+  await expect(studio.getByTestId("pet-equipped-accessory")).toContainText(
+    "نشان کتاب",
   );
 
   await page.reload();
-  await expect(page.getByTestId("pet-care-score")).toHaveText("۴۲");
-  await expect(page.getByTestId("pet-avatar").first()).toHaveAttribute(
+  await expect(studio.getByTestId("pet-name")).toHaveText("نارنج");
+  await expect(studio.getByTestId("pet-avatar").first()).toHaveAttribute(
     "data-species",
     "CAT",
   );
-  await expect(page.getByTestId("pet-species-CAT")).toHaveAttribute(
-    "aria-pressed",
-    "true",
+  await expect(studio.getByTestId("pet-equipped-accessory")).toContainText(
+    "نشان کتاب",
   );
+  await expect(studio.getByTestId("pet-memory-ADOPTION")).toContainText("نارنج");
+  await expect(studio.getByTestId("pet-adoption")).toHaveCount(0);
 
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: ids.learner },
     select: { xp: true },
   });
   expect(user.xp).toBe(0);
+  const pet = await prisma.pet.findUniqueOrThrow({
+    where: { userId: ids.learner },
+    select: { name: true, species: true, accessoryKey: true },
+  });
+  expect(pet).toEqual({ name: "نارنج", species: "CAT", accessoryKey: "bookmark" });
+  expect(
+    await prisma.petMemory.count({ where: { userId: ids.learner } }),
+  ).toBe(1);
 });
 
-test("the pet room shows the animated companion, bond schedule and species gallery", async ({
+test("the companion room shows live mood, bond schedule and milestone keepsakes", async ({
   page,
 }) => {
   await signIn(page, users.learner);
   await page.goto("/pet");
 
   await expect(page.getByRole("heading", { name: "اتاق پت" })).toBeVisible();
-
   const avatar = page.getByTestId("pet-avatar").first();
-  const current = await avatar.getAttribute("data-species");
-  expect(["DOG", "CAT", "CRAB"]).toContain(current);
+  await expect(avatar).toHaveAttribute("data-species", "CAT");
   await expect(avatar).toHaveAttribute("data-reaction", "idle");
 
-  // The live mode cycles a mood-driven idle behavior and can be paused.
   await expect(page.getByTestId("pet-mood")).toBeVisible();
   await expect(page.getByTestId("pet-activity")).toBeVisible();
   const liveToggle = page.getByTestId("pet-live-toggle");
@@ -159,37 +222,41 @@ test("the pet room shows the animated companion, bond schedule and species galle
   await liveToggle.click();
   await expect(liveToggle).toHaveAttribute("aria-pressed", "true");
 
-  // The gallery always lists all three species and reflects the active one.
-  for (const key of ["DOG", "CAT", "CRAB"]) {
-    await expect(page.getByTestId(`pet-species-${key}`)).toBeVisible();
-  }
-  await expect(page.getByTestId(`pet-species-${current}`)).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-
-  // The pet is still SMALL here, so choosing another species is allowed and
-  // updates the large animated preview.
-  const next = current === "DOG" ? "CAT" : "DOG";
-  await page.getByTestId(`pet-species-${next}`).click();
-  await expect(page.getByTestId(`pet-species-${next}`)).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(page.getByTestId("pet-avatar").first()).toHaveAttribute(
-    "data-species",
-    next,
-  );
-
   await expect(page.getByTestId("pet-bond-schedule")).toContainText("+۱ XP");
-  await expect(page.getByTestId("pet-bond-schedule")).toContainText("+۵ XP");
+  await expect(page.getByTestId("pet-bond-schedule")).toContainText("+۳ XP");
+  await expect(page.getByTestId("pet-accessory-bookmark")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByTestId("pet-accessory-lamp")).toBeDisabled();
+  await expect(page.getByTestId("pet-memories")).toContainText(
+    "دفترچهٔ خاطره‌ها",
+  );
 });
 
-test("a muted pet shows no bubble and disables the talk button", async ({ page }) => {
+test("a muted companion shows no bubble and disables the talk button", async ({
+  page,
+}) => {
   await signIn(page, users.muted);
   await page.goto("/pet");
 
+  await expect(page.getByTestId("pet-name")).toHaveText("ساکت");
   await expect(page.getByTestId("pet-studio-note")).toContainText("بی‌صدا");
   await expect(page.getByRole("button", { name: "یک حرف بزن" })).toBeDisabled();
   await expect(page.getByTestId("pet-speech")).toHaveCount(0);
+});
+
+test("after quiet days the companion naps and greets warmly without guilt", async ({
+  page,
+}) => {
+  await signIn(page, users.away);
+  await page.goto("/pet");
+
+  await expect(page.getByTestId("pet-name")).toHaveText("خفته");
+  await expect(page.getByTestId("pet-absence-note")).toContainText("استراحت");
+  await expect(page.getByTestId("pet-greeting")).toContainText("خوش برگشتی");
+  await expect(page.getByTestId("pet-mood")).toContainText("خواب‌آلود");
+  await expect(page.getByTestId("pet-memories")).toContainText(
+    "هنوز خاطره‌ای ثبت نشده",
+  );
 });

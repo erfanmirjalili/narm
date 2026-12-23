@@ -1,31 +1,49 @@
 import "server-only";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { localHour, localDayStart, zonedDayStart, addDays, APP_TIME_ZONE } from "@/domain/local-day";
+import { addDays, APP_TIME_ZONE, localDayKey, localDayStart, localHour, zonedDayStart } from "@/domain/local-day";
+import {
+  COMPANION_ACCESSORIES,
+  COMPANION_GROWTH,
+  COMPANION_PERSONALITY_META,
+  companionAbsenceFor,
+  companionAccessoryFor,
+  companionAdoptionMemory,
+  companionPersonalityFor,
+  companionStageFor,
+  companionStageProgressFor,
+  isCompanionAccessoryKey,
+  isCompanionAccessoryUnlocked,
+  isValidPetName,
+  normalizePetName,
+  pickCompanionDailyWish,
+  type CompanionAccessoryKey,
+  type CompanionAccessoryView,
+  type CompanionPersonality,
+  type CompanionView,
+  type CompanionWish,
+} from "@/domain/companion";
 import {
   PET_BUBBLE_COOLDOWN_MS,
-  PET_CARE,
-  PET_INTERACTION_COOLDOWN_MS,
-  bubbleEventFor,
-  canChangeSpecies,
+  PET_SPECIES_META,
   canShowBubble,
-  careScoreFor,
+  bubbleEventFor,
   isQuietHour,
   petBondXpFor,
   petMoodFor,
   pickReaction,
-  stageFor,
-  stageProgressFor,
   type PetEvent,
-  type PetInteraction,
   type PetSpecies,
   type PetStage,
-  type PetView,
 } from "@/domain/pet";
 import {
   petAsleepFor,
   sceneBucketFor,
   type SceneBucket,
 } from "@/domain/pet-room";
+import { getWeakLessons } from "@/server/db/adaptive";
+import { loadCompanionMemories, loadCompanionProgress } from "@/server/db/companion";
+import { getReviewCandidateIds } from "@/server/db/review";
 
 export class PetError extends Error {
   constructor(
@@ -37,50 +55,38 @@ export class PetError extends Error {
   }
 }
 
-type PetFacts = {
-  lessons: number;
-  quests: number;
-  activeDays: number;
-};
-
 type PetRow = {
   id: string;
+  name: string;
+  adoptedAt: Date;
   species: PetSpecies;
-  careBonus: number;
+  accessoryKey: string | null;
   lastBubbleAt: Date | null;
   lastReactionCode: string | null;
-  lastInteractionAt: Date | null;
 };
 
 const petSelect = {
   id: true,
+  name: true,
+  adoptedAt: true,
   species: true,
-  careBonus: true,
+  accessoryKey: true,
   lastBubbleAt: true,
   lastReactionCode: true,
-  lastInteractionAt: true,
 } as const;
 
 async function loadPet(userId: string): Promise<PetRow | null> {
   return prisma.pet.findUnique({ where: { userId }, select: petSelect });
 }
 
-async function ensurePet(userId: string): Promise<PetRow> {
-  return prisma.pet.upsert({
-    where: { userId },
-    update: {},
-    create: { userId },
-    select: petSelect,
-  });
-}
-
 const defaultPet: PetRow = {
   id: "",
+  name: "",
+  adoptedAt: new Date(0),
   species: "DOG",
-  careBonus: 0,
+  accessoryKey: null,
   lastBubbleAt: null,
   lastReactionCode: null,
-  lastInteractionAt: null,
 };
 
 async function loadSettings(userId: string) {
@@ -95,27 +101,16 @@ async function loadSettings(userId: string) {
   });
 }
 
-async function loadFacts(userId: string): Promise<PetFacts> {
-  const [lessons, quests, activeDays] = await Promise.all([
-    prisma.lessonAttempt.count({
-      where: { userId, completedAt: { not: null } },
-    }),
-    prisma.quest.count({ where: { userId, status: "COMPLETED" } }),
-    prisma.streakDay.count({
-      where: { userId, lessonsCompleted: { gt: 0 } },
-    }),
-  ]);
-  return { lessons, quests, activeDays };
-}
-
-/** Extra facts that only choose the pet's mood; they never affect care score. */
-async function loadMoodFacts(
+async function loadQuestAndLessonToday(
   userId: string,
   now: Date,
   timeZone: string,
-): Promise<{ lessonsToday: number; streak: number }> {
+): Promise<{ questsToday: number; lessonsToday: number }> {
   const day = localDayStart(now, timeZone);
-  const [lessonsToday, user] = await Promise.all([
+  const [questsToday, lessonsToday] = await Promise.all([
+    prisma.quest.count({
+      where: { userId, day, status: "COMPLETED" },
+    }),
     prisma.lessonAttempt.count({
       where: {
         userId,
@@ -125,12 +120,8 @@ async function loadMoodFacts(
         },
       },
     }),
-    prisma.user.findUnique({
-      where: { id: userId },
-      select: { currentStreak: true },
-    }),
   ]);
-  return { lessonsToday, streak: user?.currentStreak ?? 0 };
+  return { questsToday, lessonsToday };
 }
 
 function suppressionFor(
@@ -148,49 +139,141 @@ function suppressionFor(
   return { muted, soundEnabled, quiet };
 }
 
+async function loadDailyWish(
+  userId: string,
+  now: Date,
+  timeZone: string,
+  lessonsToday: number,
+): Promise<CompanionWish> {
+  const day = localDayStart(now, timeZone);
+  const [candidates, pendingQuests, weakLessons] = await Promise.all([
+    getReviewCandidateIds(userId, now),
+    prisma.quest.findMany({
+      where: { userId, day, status: "PENDING" },
+      orderBy: [{ rewardXp: "desc" }, { code: "asc" }],
+      take: 3,
+      select: {
+        title: true,
+        lesson: {
+          select: {
+            slug: true,
+            course: { select: { slug: true } },
+          },
+        },
+      },
+    }),
+    getWeakLessons(userId, now),
+  ]);
+
+  const weak = weakLessons[0] ?? null;
+  return pickCompanionDailyWish({
+    dueReviews: candidates.dueCount,
+    pendingQuests: pendingQuests.map((quest) => ({
+      title: quest.title,
+      href: quest.lesson
+        ? `/courses/${quest.lesson.course.slug}/lessons/${quest.lesson.slug}`
+        : "/dashboard",
+    })),
+    weakLesson:
+      weak && weak.courseSlug && weak.lessonSlug
+        ? {
+            title: weak.title,
+            href: `/courses/${weak.courseSlug}/lessons/${weak.lessonSlug}`,
+          }
+        : null,
+    lessonsToday,
+    seed: `${userId}:${localDayKey(now, timeZone)}`,
+  });
+}
+
 /**
- * The dashboard's pet state. Care score and stage are always derived from
- * persisted facts plus the capped bonus, so they cannot drift or be edited.
+ * The pet page's and dashboard card's companion state. Everything is derived
+ * from persisted learning facts read-only, so refreshing never grants growth,
+ * edits stats or writes `Pet` rows.
  */
 export async function getPetView(
   userId: string,
   now: Date = new Date(),
   timeZone: string = APP_TIME_ZONE,
-): Promise<PetView> {
+): Promise<CompanionView> {
   const stored = await loadPet(userId);
   const pet = stored ?? defaultPet;
-  const [facts, settings, moodFacts] = await Promise.all([
-    loadFacts(userId),
+  const adopted = stored !== null;
+
+  const [progress, memories, settings] = await Promise.all([
+    loadCompanionProgress(userId, now, timeZone),
+    loadCompanionMemories(userId, timeZone),
     loadSettings(userId),
-    loadMoodFacts(userId, now, timeZone),
   ]);
 
-  const careScore = careScoreFor({ ...facts, bonus: pet.careBonus });
-  const progress = stageProgressFor(careScore);
+  const stageProgress = companionStageProgressFor(progress.growthScore);
   const { muted, soundEnabled, quiet } = suppressionFor(now, timeZone, settings);
-  const mood = petMoodFor({
+  const absence = companionAbsenceFor(progress.lastActiveDay, now, timeZone);
+  const baseMood = petMoodFor({
     hour: localHour(now, timeZone),
     quiet,
-    lessonsToday: moodFacts.lessonsToday,
-    streak: moodFacts.streak,
-    active: stored !== null,
+    lessonsToday: progress.todayLessons,
+    streak: progress.streak,
+    active: adopted,
   });
+  const mood = absence.resting ? "sleepy" : baseMood;
+
+  const personalityKey: CompanionPersonality = companionPersonalityFor({
+    activeDays: progress.stats.activeDays,
+    currentStreak: progress.streak,
+    completedLessons: progress.stats.lessons,
+    completedQuests: progress.stats.quests,
+    closedCases: progress.stats.closedCases,
+    reviewSessions: progress.stats.reviews,
+    distinctLessons: progress.stats.distinctLessons,
+  });
+  const personality = {
+    key: personalityKey,
+    ...COMPANION_PERSONALITY_META[personalityKey],
+  };
+
+  const equippedKey =
+    isCompanionAccessoryKey(pet.accessoryKey) &&
+    isCompanionAccessoryUnlocked(pet.accessoryKey, stageProgress.stage)
+      ? pet.accessoryKey
+      : null;
+
+  const accessories: CompanionAccessoryView[] = COMPANION_ACCESSORIES.map(
+    (item) => ({
+      ...item,
+      unlocked: isCompanionAccessoryUnlocked(item.key, stageProgress.stage),
+      equipped: item.key === equippedKey,
+    }),
+  );
+
+  const dailyWish = adopted
+    ? await loadDailyWish(userId, now, timeZone, progress.todayLessons)
+    : null;
 
   return {
+    adopted,
+    name: adopted ? pet.name : null,
     species: pet.species,
-    careScore,
-    stage: progress.stage,
-    nextStage: progress.nextStage,
-    remaining: progress.remaining,
-    percent: progress.percent,
-    active: stored !== null,
+    stage: stageProgress.stage,
+    nextStage: stageProgress.nextStage,
+    growthScore: progress.growthScore,
+    remaining: stageProgress.remaining,
+    percent: stageProgress.percent,
+    todayGrowth: progress.todayGrowth,
+    dailyCap: COMPANION_GROWTH.dailyCap,
     mood,
-    bondXp: petBondXpFor(progress.stage),
-    canChangeSpecies: canChangeSpecies(progress.stage),
+    bondXp: petBondXpFor(stageProgress.stage),
     muted,
     soundEnabled,
     quiet,
     bubbleSuppressed: muted || quiet,
+    personality,
+    dailyWish,
+    memories,
+    accessories,
+    equippedAccessory: equippedKey,
+    absence,
+    stats: progress.stats,
   };
 }
 
@@ -205,7 +288,8 @@ export type PetPresence = {
 
 /**
  * Companion presence for a signed-in learner. A missing `Pet` row means the
- * learner has not chosen a pet yet, so the sidebar keeps the default paw icon.
+ * learner has not chosen a companion yet, so the sidebar keeps the default paw
+ * icon.
  */
 export async function getPetPresence(
   user: {
@@ -233,70 +317,129 @@ export type PetBond = {
   stage: PetStage;
   /** Stage-based XP the first completed lesson of the day may pay. */
   bonus: number;
-};/**
- * Lightweight bond state used by the attempt pipeline. A missing `Pet` row
- * means the learner has not activated a pet yet, so no bond XP is paid.
+};
+
+/**
+ * Lightweight bond state used by the attempt pipeline, result shares and the
+ * weekly recap. A missing `Pet` row means the learner has not adopted a
+ * companion yet, so no bond XP is paid.
  */
-export async function getPetBond(userId: string): Promise<PetBond | null> {
+export async function getPetBond(
+  userId: string,
+  now: Date = new Date(),
+  timeZone?: string,
+): Promise<PetBond | null> {
   const pet = await loadPet(userId);
   if (!pet) return null;
 
-  const facts = await loadFacts(userId);
-  const stage = stageFor(careScoreFor({ ...facts, bonus: pet.careBonus }));
+  const progress = await loadCompanionProgress(userId, now, timeZone);
+  const stage = companionStageFor(progress.growthScore);
   return { species: pet.species, stage, bonus: petBondXpFor(stage) };
 }
 
-export async function changePetSpecies(
+/**
+ * Adopts the learner's one companion. The name and species are chosen once;
+ * a second call is rejected so the identity (and its first memory) stays
+ * stable. Adoption itself writes no XP and gates no content.
+ */
+export async function adoptCompanion(
   userId: string,
-  species: PetSpecies,
+  input: { name: string; species: PetSpecies },
   now: Date = new Date(),
   timeZone: string = APP_TIME_ZONE,
-): Promise<PetView> {
-  const view = await getPetView(userId, now, timeZone);
-
-  if (!view.canChangeSpecies) {
+): Promise<CompanionView> {
+  if (!isValidPetName(input.name)) {
     throw new PetError(
-      "locked",
-      "بعد از مرحلهٔ نوجوانی، گونهٔ پت دیگر تغییر نمی‌کند.",
+      "invalid",
+      "نام همراه باید بین ۲ تا ۲۰ نویسه باشد و فقط حروف، عدد و فاصله داشته باشد.",
     );
   }
+  const name = normalizePetName(input.name);
 
-  await prisma.pet.upsert({
-    where: { userId },
-    update: { species },
-    create: { userId, species },
-  });
+  try {
+    await prisma.$transaction(async (tx) => {
+      const existing = await tx.pet.findUnique({
+        where: { userId },
+        select: { id: true },
+      });
+      if (existing) {
+        throw new PetError(
+          "locked",
+          "همراهت را قبلاً انتخاب کرده‌ای؛ نام و گونهٔ او بخشی از خاطره‌هایتان است.",
+        );
+      }
+
+      const pet = await tx.pet.create({
+        data: {
+          userId,
+          name,
+          adoptedAt: now,
+          species: input.species,
+        },
+        select: { id: true },
+      });
+
+      const adoptionMemory = companionAdoptionMemory({
+        userId,
+        name,
+        speciesLabel: PET_SPECIES_META[input.species].label,
+        occurredAt: now,
+      });
+      await tx.petMemory.createMany({
+        data: [{ userId, ...adoptionMemory }],
+        skipDuplicates: true,
+      });
+
+      // Touch the created id so the transaction cannot be optimized away.
+      if (!pet.id) throw new Error("pet creation failed");
+    });
+  } catch (error) {
+    if (error instanceof PetError) throw error;
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      throw new PetError(
+        "locked",
+        "همراهت را قبلاً انتخاب کرده‌ای؛ نام و گونهٔ او بخشی از خاطره‌هایتان است.",
+      );
+    }
+    throw error;
+  }
 
   return getPetView(userId, now, timeZone);
 }
 
-/**
- * Petting/feeding/playing adds a small capped care bonus. The interaction itself
- * never writes XP; an active pet can only add its small bond XP to the first
- * completed lesson of the day. A one-minute cooldown prevents click spam.
- */
-export async function interactWithPet(
+/** Equips or clears an optional milestone keepsake. Never gates content. */
+export async function setPetAccessory(
   userId: string,
-  interaction: PetInteraction,
+  key: CompanionAccessoryKey | null,
   now: Date = new Date(),
   timeZone: string = APP_TIME_ZONE,
-): Promise<PetView> {
-  const pet = await ensurePet(userId);
-
-  if (
-    pet.lastInteractionAt &&
-    now.getTime() - pet.lastInteractionAt.getTime() < PET_INTERACTION_COOLDOWN_MS
-  ) {
-    throw new PetError("cooldown", "یک دقیقه صبر کن و دوباره امتحان کن.");
+): Promise<CompanionView> {
+  const pet = await loadPet(userId);
+  if (!pet) {
+    throw new PetError("locked", "اول همراهت را انتخاب کن تا یادگاری‌ها باز شوند.");
   }
 
-  const amount = PET_CARE.interaction[interaction];
+  if (key !== null) {
+    const accessory = companionAccessoryFor(key);
+    if (!accessory) {
+      throw new PetError("invalid", "این یادگاری شناخته نشد.");
+    }
+    const progress = await loadCompanionProgress(userId, now, timeZone);
+    const stage = companionStageFor(progress.growthScore);
+    if (!isCompanionAccessoryUnlocked(key, stage)) {
+      throw new PetError(
+        "locked",
+        "این یادگاری هنوز باز نشده؛ با رشد همراهت آزاد می‌شود.",
+      );
+    }
+  }
+
   await prisma.pet.update({
     where: { id: pet.id },
-    data: {
-      careBonus: Math.min(PET_CARE.bonusCap, pet.careBonus + amount),
-      lastInteractionAt: now,
-    },
+    data: { accessoryKey: key },
   });
 
   return getPetView(userId, now, timeZone);
@@ -309,39 +452,28 @@ export type PetBubble = {
 
 /**
  * Returns one bubble when the 10-minute window allows it. Muted pets, quiet
- * hours and the cooldown all return `null` without updating state, so a reload
- * cannot be used to bypass the limit. The caller (API route) re-checks auth.
+ * hours, unadopted companions and the cooldown all return `null` without
+ * updating state, so a reload cannot be used to bypass the limit.
  */
 export async function takePetBubble(
   userId: string,
   now: Date = new Date(),
   timeZone: string = APP_TIME_ZONE,
 ): Promise<PetBubble | null> {
-  const pet = (await loadPet(userId)) ?? defaultPet;
+  const stored = await loadPet(userId);
+  if (!stored) return null;
   const settings = await loadSettings(userId);
   const { muted, quiet } = suppressionFor(now, timeZone, settings);
   if (muted || quiet) return null;
-  if (!canShowBubble(now, pet.lastBubbleAt)) return null;
+  if (!canShowBubble(now, stored.lastBubbleAt)) return null;
 
-  const facts = await loadFacts(userId);
-  const careScore = careScoreFor({ ...facts, bonus: pet.careBonus });
-  const stage = stageProgressFor(careScore).stage;
-
-  const dayMarker = localDayStart(now, timeZone);
-  const [questsToday, lessonsToday] = await Promise.all([
-    prisma.quest.count({
-      where: { userId, day: dayMarker, status: "COMPLETED" },
-    }),
-    prisma.lessonAttempt.count({
-      where: {
-        userId,
-        completedAt: {
-          gte: zonedDayStart(dayMarker, timeZone),
-          lt: zonedDayStart(addDays(dayMarker, 1), timeZone),
-        },
-      },
-    }),
-  ]);
+  const progress = await loadCompanionProgress(userId, now, timeZone);
+  const stage = companionStageFor(progress.growthScore);
+  const { questsToday, lessonsToday } = await loadQuestAndLessonToday(
+    userId,
+    now,
+    timeZone,
+  );
   const event = bubbleEventFor({
     questsCompletedToday: questsToday,
     lessonsCompletedToday: lessonsToday,
@@ -349,7 +481,7 @@ export async function takePetBubble(
 
   const reactions = await prisma.petReaction.findMany({
     where: {
-      species: pet.species,
+      species: stored.species,
       stage,
       event: { in: [event, "GREETING"] },
     },
@@ -365,19 +497,14 @@ export async function takePetBubble(
     })),
     event,
     seed: `${userId}:${stage}:${event}:${Math.floor(now.getTime() / PET_BUBBLE_COOLDOWN_MS)}`,
-    lastCode: pet.lastReactionCode,
+    lastCode: stored.lastReactionCode,
   });
 
   if (!picked) return null;
 
-  await prisma.pet.upsert({
-    where: { userId },
-    update: {
-      lastBubbleAt: now,
-      lastReactionCode: picked.code,
-    },
-    create: {
-      userId,
+  await prisma.pet.update({
+    where: { id: stored.id },
+    data: {
       lastBubbleAt: now,
       lastReactionCode: picked.code,
     },

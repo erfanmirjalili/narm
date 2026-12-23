@@ -8,6 +8,11 @@ import { addDays, localDayKey, localDayStart, zonedDayStart } from "@/domain/loc
 import { awardEligibleBadges, type BadgeAward } from "@/server/services/badges";
 import { applyAttemptToQuests, type QuestCompletion, type QuestProgress } from "@/server/services/quests";
 import { getPetBond } from "@/server/services/pet";
+import {
+  companionLessonMemory,
+  companionQuestMemory,
+} from "@/domain/companion";
+import { recordCompanionMemoriesBestEffort } from "@/server/services/companion-memories";
 import { lockUserGamification } from "@/server/db/locks";
 import { recordEvidence } from "@/server/services/evidence";
 import { masteryFor, type MasteryEvidenceRow } from "@/domain/learning/mastery";
@@ -153,6 +158,7 @@ function toMasteryRows(rows: readonly MasteryEvidenceSelect[]): MasteryEvidenceR
 type LessonWithKey = {
   id: string;
   courseId: string;
+  title: string;
   variant: number;
   variantCount: number;
   questions: (ScoringQuestion & {
@@ -172,6 +178,7 @@ async function loadLesson(
     select: {
       id: true,
       courseId: true,
+      title: true,
       questions: {
         orderBy: [{ variant: "asc" }, { order: "asc" }],
         select: {
@@ -208,6 +215,7 @@ async function loadLesson(
   return {
     id: lesson.id,
     courseId: lesson.courseId,
+    title: lesson.title,
     variant: requestedVariant,
     variantCount: variants.length,
     questions: lesson.questions.filter(
@@ -518,7 +526,7 @@ export async function submitAttempt(input: {
 
   // A missing pet means the learner has not activated one yet, so no bond XP is
   // paid. The stage is derived from persisted activity before this attempt.
-  const petBond = await getPetBond(userId);
+  const petBond = await getPetBond(userId, now);
   const petRaw = petBond?.bonus ?? 0;
 
   const scored = scoreAttempt(
@@ -838,6 +846,27 @@ export async function submitAttempt(input: {
         masteryFeedback,
       };
     }, { timeout: 15_000, maxWait: 10_000 });
+
+    // Shared scrapbook memories are written after XP, streaks and quests have
+    // committed. The event keys make replays idempotent, and a memory failure
+    // is swallowed so it can never affect scoring, XP or access.
+    await recordCompanionMemoriesBestEffort(userId, [
+      companionLessonMemory({
+        userId,
+        attemptId: outcome.attemptId,
+        lessonTitle: lesson.title,
+        score: scored.score,
+        maxScore: scored.maxScore,
+        occurredAt: now,
+      }),
+      ...outcome.quests.map((quest) =>
+        companionQuestMemory({
+          questId: `${outcome.attemptId}:${quest.code}`,
+          title: quest.title,
+          occurredAt: now,
+        }),
+      ),
+    ]);
 
     // Qualitative feedback runs after the attempt, XP and quests are committed.
     // A provider failure is swallowed by the feedback service, so it can never

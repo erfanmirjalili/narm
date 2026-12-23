@@ -97,7 +97,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         eyebrow="حساب من"
         icon={SettingsIcon}
         title="تنظیمات"
-        description="نام، آواتار و منطقهٔ زمانی روی ناوبری و مرز روز اثر می‌گذارند؛ صدا و ساعات آرام رفتار پت را کنترل می‌کنند. یادآور مطالعه اختیاری است و هیچ تأثیری روی درس، کوییز، XP یا نمره ندارد."
+        description="نام، آواتار و منطقهٔ زمانی روی ناوبری و مرز روز اثر می‌گذارند؛ صدا، سکوت همراه و ساعات آرام رفتار پت را کنترل می‌کنند. یادآور مطالعه اختیاری است و هیچ تأثیری روی درس، کوییز، XP یا نمره ندارد."
       />
 
       {saved ? (
@@ -268,7 +268,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
           icon={PawIcon}
           tone="warn"
           title="پت و صدا"
-          description="صدا و سکوت فقط نمایش پت را کنترل می‌کنند؛ ساعات آرام علاوه بر پت، در ارسال یادآور مطالعه هم رعایت می‌شود. هیچ XP، محدودیت یا نمره‌ای به این گزینه‌ها وابسته نیست."
+          description="صدا و سکوت فقط نمایش همراه را کنترل می‌کنند و روی رشد، خاطره‌ها یا XP اثری ندارند؛ ساعات آرام علاوه بر پت، در ارسال یادآور مطالعه هم رعایت می‌شود. هیچ XP، محدودیت یا نمره‌ای به این گزینه‌ها وابسته نیست."
         >
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-surface-2/50 p-4 text-sm text-ink transition hover:border-line-strong has-[:checked]:border-brand/40 has-[:checked]:bg-brand-soft/50">

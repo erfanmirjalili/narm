@@ -19,7 +19,7 @@ import {
   type PetMistakeView,
 } from "@/server/services/pet-mistakes";
 import { getPetView } from "@/server/services/pet";
-import type { PetView } from "@/domain/pet";
+import type { CompanionView } from "@/domain/companion";
 import { pickNextStep } from "@/domain/gamification/adaptive";
 import { xpForLevel, xpIntoLevel, xpToNextLevel } from "@/domain/gamification/rules";
 import { formatFaDate, formatFaNumber } from "@/domain/format";
@@ -203,7 +203,7 @@ function TodayPetCard({
   pet,
 }: {
   view: PetMistakeView | null;
-  pet: PetView | null;
+  pet: CompanionView | null;
 }) {
   return (
     <div
@@ -721,7 +721,12 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         </div>
         <div className="grid gap-3 md:grid-cols-3">
           {cases ? <TodayCaseCard summary={cases} /> : null}
-          {petMistakesEnabled ? <TodayPetCard view={petMistake} pet={petView} /> : null}
+          {petMistakesEnabled ? (
+            <TodayPetCard
+              view={petMistake}
+              pet={petView?.adopted ? petView : null}
+            />
+          ) : null}
           <TodayRhythmCard week={adaptive.week} />
         </div>
       </section>

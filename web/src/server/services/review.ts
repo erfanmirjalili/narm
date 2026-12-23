@@ -9,6 +9,8 @@ import type { ReviewPayload } from "@/domain/validation/review";
 import { getReviewCandidateIds } from "@/server/db/review";
 import { lockUserGamification } from "@/server/db/locks";
 import { recordEvidence } from "@/server/services/evidence";
+import { companionReviewMemory } from "@/domain/companion";
+import { recordCompanionMemoriesBestEffort } from "@/server/services/companion-memories";
 
 export class ReviewError extends Error {
   constructor(
@@ -356,8 +358,25 @@ export async function submitReview(input: {
           });
         }
 
-        return { totalXp, level, previousLevel: user.level, xpResult };
+        return {
+          totalXp,
+          level,
+          previousLevel: user.level,
+          xpResult,
+          reviewSessionId: reviewSession.id,
+        };
       }, { timeout: 15_000, maxWait: 10_000 });
+
+      // One shared memory per completed review round; idempotent by session id
+      // and completely independent of XP, streaks and access.
+      await recordCompanionMemoriesBestEffort(userId, [
+        companionReviewMemory({
+          reviewSessionId: outcome.reviewSessionId,
+          correct: correctQuestionIds.length,
+          total: payload.answers.length,
+          occurredAt: now,
+        }),
+      ]);
 
       return {
         duplicate: false,
