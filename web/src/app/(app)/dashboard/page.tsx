@@ -237,7 +237,11 @@ function TodayPetCard({
             className="relative mt-0.5 grid size-12 shrink-0 place-items-center overflow-hidden rounded-2xl border border-accent/25 bg-surface/85 shadow-inner"
           >
             <span className="absolute inset-x-0 bottom-0 h-3.5 bg-accent/15" />
-            <PixelPet species={pet.species} className="relative h-8 w-auto" />
+            <PixelPet
+              species={pet.species}
+              stage={pet.stage}
+              className="relative h-11 w-auto"
+            />
           </span>
         ) : null}
         <div className="min-w-0 flex-1">

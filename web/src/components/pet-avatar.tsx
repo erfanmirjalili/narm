@@ -7,6 +7,10 @@ import {
   type PetSpecies,
   type PetStage,
 } from "@/domain/pet";
+import {
+  PetCharacter,
+  type PetCharacterPose,
+} from "@/components/pet-character";
 
 export type PetReaction =
   | "idle"
@@ -34,12 +38,24 @@ const AMBIENT_CLASS: Record<PetIdleAction, string> = {
   nap: "pet-ambient-nap",
 };
 
-const STAGE_SIZE: Record<PetStage, string> = {
-  BABY: "text-5xl sm:text-6xl",
-  SMALL: "text-6xl sm:text-7xl",
-  TEEN: "text-7xl sm:text-8xl",
-  ADULT: "text-8xl",
-  MASTER: "text-8xl sm:text-9xl",
+/**
+ * The illustration itself scales with the growth stage, so each stage is
+ * visibly larger as well as more mature. `sm` is for compact pickers.
+ */
+const STAGE_BOX: Record<PetStage, string> = {
+  BABY: "w-36 sm:w-44",
+  SMALL: "w-40 sm:w-52",
+  TEEN: "w-48 sm:w-60",
+  ADULT: "w-56 sm:w-72",
+  MASTER: "w-56 sm:w-72",
+};
+
+const LARGE_STAGE_BOX: Record<PetStage, string> = {
+  BABY: "w-40 sm:w-48",
+  SMALL: "w-44 sm:w-56",
+  TEEN: "w-52 sm:w-64",
+  ADULT: "w-60 sm:w-72",
+  MASTER: "w-60 sm:w-72",
 };
 
 const CONFETTI_COLORS = [
@@ -51,11 +67,26 @@ const CONFETTI_COLORS = [
   "var(--accent-ink)",
 ];
 
+function poseFor(
+  reaction: PetReaction,
+  ambient: PetIdleAction | "none",
+  sleeping: boolean,
+): PetCharacterPose {
+  if (sleeping) return "sleeping";
+  if (reaction === "happy" || reaction === "feed" || reaction === "play") {
+    return "happy";
+  }
+  if (reaction === "talk") return "talk";
+  if (reaction === "celebrate") return "celebrate";
+  if (ambient === "nap") return "sleeping";
+  return "idle";
+}
+
 /**
- * Animated pet glyph. `seq` restarts the short reaction animation even when the
- * same action is repeated, while `ambient` keeps the pet breathing/looking
- * around when no explicit reaction is playing. All motion is CSS-only and
- * disabled by the global `prefers-reduced-motion` rule.
+ * Anime companion illustration with CSS-only reactions. `seq` restarts the
+ * short reaction animation even when the same action is repeated, while
+ * `ambient` keeps the pet breathing/looking around when no explicit reaction
+ * is playing. All motion is disabled by the global reduced-motion rule.
  */
 export function PetAvatar({
   species,
@@ -66,6 +97,7 @@ export function PetAvatar({
   size,
   className = "",
   showEffects = true,
+  sleeping = false,
 }: {
   species: PetSpecies;
   stage: PetStage;
@@ -75,17 +107,19 @@ export function PetAvatar({
   size?: "sm" | "md" | "lg";
   className?: string;
   showEffects?: boolean;
+  sleeping?: boolean;
 }) {
   const meta = PET_SPECIES_META[species];
   const stageLabel = PET_STAGE_META[stage].label;
-  const sizeClass =
+  const boxClass =
     size === "sm"
-      ? "text-4xl"
+      ? "w-16 sm:w-20"
       : size === "lg"
-        ? "text-8xl sm:text-9xl"
-        : STAGE_SIZE[stage];
+        ? LARGE_STAGE_BOX[stage]
+        : STAGE_BOX[stage];
   const ambientClass =
     reaction === "idle" && ambient !== "none" ? AMBIENT_CLASS[ambient] : "";
+  const pose = poseFor(reaction, ambient, sleeping);
 
   return (
     <div
@@ -99,20 +133,23 @@ export function PetAvatar({
       {showEffects ? (
         <span
           aria-hidden="true"
-          className="pet-halo absolute size-24 rounded-full bg-brand/25 blur-2xl sm:size-32"
+          className="pet-halo pointer-events-none absolute size-24 rounded-full bg-brand/25 blur-2xl sm:size-32"
         />
       ) : null}
-      <span
-        className={`relative z-10 select-none leading-none drop-shadow-sm ${sizeClass} ${ambientClass}`}
-      >
+      <span className={`relative z-10 block ${boxClass} ${ambientClass}`}>
         <span
           key={`${reaction}-${seq}`}
-          role="img"
-          aria-label={meta.label}
-          title={`${meta.label} · ${stageLabel}`}
           className={`block ${REACTION_CLASS[reaction]}`}
+          title={`${meta.label} — ${stageLabel}`}
         >
-          {meta.glyph}
+          <PetCharacter
+            species={species}
+            stage={stage}
+            pose={pose}
+            label={meta.label}
+            title={`${meta.label} — ${stageLabel}`}
+            className="block h-auto w-full select-none drop-shadow-sm"
+          />
         </span>
       </span>
 
@@ -123,21 +160,21 @@ export function PetAvatar({
             className="pet-heart absolute -top-1 text-xl"
             style={{ insetInlineStart: "18%", animationDelay: "0ms" }}
           >
-            💗
+            {"\uD83D\uDC97"}
           </span>
           <span
             aria-hidden="true"
             className="pet-heart absolute -top-3 text-sm"
             style={{ insetInlineStart: "62%", animationDelay: "120ms" }}
           >
-            💖
+            {"\uD83D\uDC96"}
           </span>
           <span
             aria-hidden="true"
             className="pet-heart absolute top-2 text-base"
             style={{ insetInlineStart: "82%", animationDelay: "240ms" }}
           >
-            💕
+            {"\uD83D\uDC95"}
           </span>
         </>
       ) : null}
@@ -149,14 +186,14 @@ export function PetAvatar({
             className="pet-heart absolute -top-1 text-lg"
             style={{ insetInlineStart: "20%", animationDelay: "0ms" }}
           >
-            🍎
+            {"\uD83C\uDF4E"}
           </span>
           <span
             aria-hidden="true"
             className="pet-heart absolute -top-3 text-sm"
             style={{ insetInlineStart: "68%", animationDelay: "140ms" }}
           >
-            ✨
+            {"\u2728"}
           </span>
         </>
       ) : null}
@@ -168,14 +205,14 @@ export function PetAvatar({
             className="pet-sparkle absolute -top-2 text-base"
             style={{ insetInlineStart: "14%" }}
           >
-            ✨
+            {"\u2728"}
           </span>
           <span
             aria-hidden="true"
             className="pet-sparkle absolute top-0 text-lg"
             style={{ insetInlineStart: "76%", animationDelay: "180ms" }}
           >
-            💬
+            {"\uD83D\uDCAC"}
           </span>
         </>
       ) : null}
@@ -187,14 +224,14 @@ export function PetAvatar({
             className="pet-ball absolute -bottom-2 text-lg"
             style={{ insetInlineStart: "16%" }}
           >
-            🎾
+            {"\uD83C\uDFBE"}
           </span>
           <span
             aria-hidden="true"
             className="pet-sparkle absolute -top-2 text-sm"
             style={{ insetInlineStart: "72%" }}
           >
-            ✨
+            {"\u2728"}
           </span>
         </>
       ) : null}
@@ -212,7 +249,9 @@ export function PetAvatar({
               }}
             />
           ))}
-          <span className="pet-sparkle absolute -top-4 end-1 text-lg">🎉</span>
+          <span className="pet-sparkle absolute -top-4 end-1 text-lg">
+            {"\u2728"}
+          </span>
         </span>
       ) : null}
 
@@ -221,7 +260,7 @@ export function PetAvatar({
           aria-hidden="true"
           className="pet-zzz absolute -top-1 end-2 text-sm"
         >
-          💤
+          {"\uD83D\uDCA4"}
         </span>
       ) : null}
     </div>

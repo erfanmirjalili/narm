@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { ProgressBar } from "@/components/progress-bar";
 import { PetAvatar, type PetReaction } from "@/components/pet-avatar";
+import { PetCharacter } from "@/components/pet-character";
 import { PetRoom } from "@/components/pet-room";
 import { XpAmount } from "@/components/xp-amount";
 import { usePetLive } from "@/components/use-pet-live";
@@ -468,9 +469,13 @@ export function PetStudio({
                     />
                     {bubble ? (
                       <p data-testid="pet-speech" className="relative font-semibold">
-                        <span aria-hidden="true" className="me-1">
-                          {speciesMeta.glyph}
-                        </span>
+                        <PetCharacter
+                          species={view.species}
+                          stage={view.stage}
+                          pose="talk"
+                          decorative
+                          className="me-1.5 inline-block h-6 w-auto align-middle"
+                        />
                         {bubble}
                       </p>
                     ) : note ? (

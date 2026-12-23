@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { BrandMark } from "@/components/brand-mark";
+import { PetCharacter } from "@/components/pet-character";
 import { formatFaDate } from "@/domain/format";
 import { PET_SPECIES_META, PET_STAGE_META } from "@/domain/pet";
 import {
@@ -207,9 +208,19 @@ export default async function ShareResultPage({ params }: SharePageProps) {
             </div>
             {petLabel ? (
               <div className="rounded-2xl border border-inverse-border bg-inverse-surface px-2 py-3.5 backdrop-blur">
-                <dt className="text-[11px] font-semibold text-inverse-brand">پت</dt>
-                <dd className="mt-1.5 text-sm font-bold leading-6">
-                  {petLabel}
+                <dt className="text-[11px] font-semibold text-inverse-brand">
+                  همراه
+                </dt>
+                <dd className="mt-1.5 flex flex-col items-center gap-1 text-sm font-bold leading-6">
+                  {share.petSpecies && share.petStage ? (
+                    <PetCharacter
+                      species={share.petSpecies}
+                      stage={share.petStage}
+                      className="h-14 w-auto drop-shadow-[0_6px_10px_rgba(0,0,0,0.25)]"
+                      label={`${PET_SPECIES_META[share.petSpecies].label} · ${PET_STAGE_META[share.petStage].label}`}
+                    />
+                  ) : null}
+                  <span>{petLabel}</span>
                 </dd>
               </div>
             ) : null}

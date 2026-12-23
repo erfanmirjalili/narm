@@ -6,6 +6,7 @@ import {
   companionAccessoryFor,
   companionAdoptionMemory,
   companionCaseClosedMemory,
+  companionCelebrationFor,
   companionDailyGrowth,
   companionDayRawGrowth,
   companionGrowthFor,
@@ -433,5 +434,61 @@ describe("gentle absence", () => {
     // No decay/hunger/guilt language: growth and memories never regress.
     expect(long.note).not.toContain("گرسنه");
     expect(long.note).not.toContain("از بین");
+  });
+});
+
+describe("quiz celebration", () => {
+  it("derives deterministic, kind copy from the name and score", () => {
+    const perfect = companionCelebrationFor({
+      name: "نارنج",
+      score: 3,
+      maxScore: 3,
+    });
+    expect(perfect).toEqual({
+      title: "آفرین، عالی بود!",
+      message: "نارنج از دیدن این نتیجه ذوق کرده!",
+      perfect: true,
+    });
+    expect(
+      companionCelebrationFor({ name: " نارنج ", score: 3, maxScore: 3 }),
+    ).toEqual(perfect);
+
+    const good = companionCelebrationFor({
+      name: "نارنج",
+      score: 2,
+      maxScore: 3,
+    });
+    expect(good.perfect).toBe(false);
+    expect(good.title).toBe("آفرین!");
+    expect(good.message).toContain("نارنج");
+
+    const shaky = companionCelebrationFor({
+      name: "نارنج",
+      score: 1,
+      maxScore: 3,
+    });
+    expect(shaky.perfect).toBe(false);
+    expect(shaky.title).toBe("خوب ادامه دادی!");
+    expect(shaky.message).toContain("نارنج");
+    // Encouraging only: no shame, punishment or XP/access promise.
+    expect(shaky.message).not.toContain("XP");
+  });
+
+  it("clamps odd score inputs and has a safe fallback name", () => {
+    const clamped = companionCelebrationFor({
+      name: "!!!",
+      score: 99,
+      maxScore: 2,
+    });
+    expect(clamped.perfect).toBe(true);
+    expect(clamped.message).toContain("همراه");
+
+    const empty = companionCelebrationFor({
+      name: "",
+      score: Number.NaN,
+      maxScore: 0,
+    });
+    expect(empty.perfect).toBe(false);
+    expect(empty.message).toContain("همراه");
   });
 });

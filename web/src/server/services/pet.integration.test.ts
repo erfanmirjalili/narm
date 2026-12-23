@@ -329,7 +329,7 @@ describe.skipIf(!hasDatabase)("companion that remembers (integration)", () => {
     await expect(prisma.petMemory.count({ where: { userId: ids.basic } })).resolves.toBe(1);
 
     const bond = await getPetBond(ids.basic, NOW);
-    expect(bond).toEqual({ species: "CAT", stage: "BABY", bonus: 0 });
+    expect(bond).toEqual({ name: "نارنج", species: "CAT", stage: "BABY", bonus: 0 });
 
     const presence = await getPetPresence(
       { id: ids.basic, streak: 0, timeZone: ZONE, lastActiveDay: null },
@@ -337,6 +337,7 @@ describe.skipIf(!hasDatabase)("companion that remembers (integration)", () => {
     );
     expect(presence).toEqual({
       species: "CAT",
+      stage: "BABY",
       streak: 0,
       scene: "day",
       asleep: false,
@@ -367,7 +368,7 @@ describe.skipIf(!hasDatabase)("companion that remembers (integration)", () => {
     expect(view.bondXp).toBe(1);
 
     const bond = await getPetBond(ids.facts, NOW);
-    expect(bond).toEqual({ species: "DOG", stage: "SMALL", bonus: 1 });
+    expect(bond).toEqual({ name: "مهر", species: "DOG", stage: "SMALL", bonus: 1 });
 
     const petBefore = await prisma.pet.findUniqueOrThrow({
       where: { userId: ids.facts },

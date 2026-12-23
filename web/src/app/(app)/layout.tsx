@@ -31,6 +31,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         caseFilesEnabled={isFeatureEnabled("caseFiles")}
         arenaEnabled={isFeatureEnabled("arena")}
         petSpecies={pet?.species ?? null}
+        petStage={pet?.stage ?? null}
       >
         <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
           {children}

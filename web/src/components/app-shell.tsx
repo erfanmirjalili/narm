@@ -9,7 +9,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { PixelPet } from "@/components/pixel-pet";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { XpBar, XpStrip } from "@/components/xp-bar";
-import type { PetSpecies } from "@/domain/pet";
+import type { PetSpecies, PetStage } from "@/domain/pet";
 import { formatFaNumber } from "@/domain/format";
 import {
   AwardIcon,
@@ -245,15 +245,25 @@ function Brand({ compact = false }: { compact?: boolean }) {
   );
 }
 
+const RAIL_PET_SIZE: Record<PetStage, string> = {
+  BABY: "h-5 w-5",
+  SMALL: "h-6 w-6",
+  TEEN: "h-7 w-7",
+  ADULT: "h-8 w-8",
+  MASTER: "h-8 w-8",
+};
+
 function NavLinkItem({
   link,
   active,
   petSpecies,
+  petStage,
   onNavigate,
 }: {
   link: NavLink;
   active: boolean;
   petSpecies: PetSpecies | null;
+  petStage: PetStage | null;
   onNavigate?: () => void;
 }) {
   // Prefetch on intent (hover, focus, touch) instead of on viewport entry.
@@ -290,7 +300,8 @@ function NavLinkItem({
           {link.href === "/pet" && petSpecies ? (
             <PixelPet
               species={petSpecies}
-              className="h-6 w-7 drop-shadow-[0_2px_3px_rgba(0,0,0,0.28)]"
+              stage={petStage ?? "BABY"}
+              className={`${RAIL_PET_SIZE[petStage ?? "BABY"]} drop-shadow-[0_2px_3px_rgba(0,0,0,0.28)]`}
             />
           ) : (
             <Icon className="size-4" />
@@ -312,11 +323,13 @@ function NavItems({
   groups,
   pathname,
   petSpecies,
+  petStage,
   onNavigate,
 }: {
   groups: NavGroup[];
   pathname: string;
   petSpecies: PetSpecies | null;
+  petStage: PetStage | null;
   onNavigate?: () => void;
 }) {
   return (
@@ -334,6 +347,7 @@ function NavItems({
                 link={link}
                 active={link.match(pathname)}
                 petSpecies={petSpecies}
+                petStage={petStage}
                 onNavigate={onNavigate}
               />
             ))}
@@ -350,12 +364,14 @@ export function AppShell({
   caseFilesEnabled = true,
   arenaEnabled = true,
   petSpecies = null,
+  petStage = null,
 }: {
   user: CurrentUser;
   children: ReactNode;
   caseFilesEnabled?: boolean;
   arenaEnabled?: boolean;
   petSpecies?: PetSpecies | null;
+  petStage?: PetStage | null;
 }) {
   const pathname = usePathname() ?? "";
   const groups = navGroupsForRole(user.role, { caseFilesEnabled, arenaEnabled });
@@ -490,6 +506,7 @@ export function AppShell({
               groups={groups}
               pathname={pathname}
               petSpecies={petSpecies}
+              petStage={petStage}
             />
           </nav>
           <div className="relative m-3 mt-0 hidden shrink-0 overflow-hidden rounded-2xl border border-dashed border-line-strong bg-surface-2/60 p-3.5 [@media(min-height:820px)]:block">
@@ -553,6 +570,7 @@ export function AppShell({
                 groups={groups}
                 pathname={pathname}
                 petSpecies={petSpecies}
+                petStage={petStage}
                 onNavigate={() => setDrawerPath(null)}
               />
             </nav>

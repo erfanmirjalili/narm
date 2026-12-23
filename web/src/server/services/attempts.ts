@@ -113,6 +113,7 @@ export type AttemptResponse = {
    * stage-based amount that the first lesson of a local day can pay.
    */
   pet: {
+    name: string;
     species: PetSpecies;
     stage: PetStage;
     bonus: number;
@@ -975,6 +976,7 @@ export async function submitAttempt(input: {
       },
       pet: petBond
         ? {
+            name: petBond.name,
             species: petBond.species,
             stage: petBond.stage,
             bonus: petBond.bonus,

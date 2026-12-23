@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckIcon, SparklesIcon, TargetIcon, XIcon } from "@/components/icons";
 import { ArchitectureMotif } from "@/components/architecture-motif";
+import { PetCelebration, PET_CELEBRATION_MS } from "@/components/pet-celebration";
+import { PetCharacter } from "@/components/pet-character";
 import { ProgressBar } from "@/components/progress-bar";
 import { XpAmount } from "@/components/xp-amount";
 import { TutorPanel } from "@/components/tutor-panel";
@@ -21,11 +23,7 @@ import {
   CONFIDENCE_META,
   type CalibrationSummary,
 } from "@/domain/learning/calibration";
-import {
-  PET_SPECIES_META,
-  type PetSpecies,
-  type PetStage,
-} from "@/domain/pet";
+import type { PetSpecies, PetStage } from "@/domain/pet";
 import { isTextQuestion, type QuestionTypeValue } from "@/domain/question-types";
 import { QuestionPrompt, QuestionTypeBadge } from "@/components/question-prompt";
 
@@ -93,6 +91,7 @@ type AttemptResult = {
   badges?: { code: string; title: string; description: string }[];
   /** Active pet bond XP for this attempt (null when no pet is active). */
   pet?: {
+    name: string;
     species: PetSpecies;
     stage: PetStage;
     bonus: number;
@@ -176,7 +175,20 @@ export function QuizForm({
   const [pending, setPending] = useState(false);
   const [checking, setChecking] = useState(false);
   const [highlightMissing, setHighlightMissing] = useState(false);
+  const [dismissedCelebrationId, setDismissedCelebrationId] = useState<
+    string | null
+  >(null);
   const idempotencyKey = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!result?.pet) return;
+    const attemptId = result.attemptId;
+    const timer = window.setTimeout(
+      () => setDismissedCelebrationId(attemptId),
+      PET_CELEBRATION_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [result]);
 
   const resultByQuestion = useMemo(() => {
     const map = new Map<string, AttemptAnswerView>();
@@ -391,6 +403,7 @@ export function QuizForm({
 
   function retry() {
     setResult(null);
+    setDismissedCelebrationId(null);
     setError(null);
     setDrafts({});
     setChecks({});
@@ -415,6 +428,15 @@ export function QuizForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+      {result?.pet && dismissedCelebrationId !== result.attemptId ? (
+        <PetCelebration
+          name={result.pet.name}
+          species={result.pet.species}
+          stage={result.pet.stage}
+          score={result.score}
+          maxScore={result.maxScore}
+        />
+      ) : null}
       <div className="relative isolate flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-3xl border border-line bg-surface/85 p-4 shadow-card backdrop-blur sm:p-5">
         <div
           aria-hidden="true"
@@ -599,9 +621,13 @@ export function QuizForm({
               data-testid="pet-bond-xp"
               className="relative mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand-ink ring-1 ring-inset ring-brand/20"
             >
-              <span aria-hidden="true">
-                {PET_SPECIES_META[result.pet.species].glyph}
-              </span>
+              <PetCharacter
+                species={result.pet.species}
+                stage={result.pet.stage}
+                pose="happy"
+                decorative
+                className="h-5 w-auto"
+              />
               پاداش همراهی پت <XpAmount amount={result.pet.paid} signed />
             </p>
           ) : result.pet && result.pet.bonus > 0 && result.pet.paid === 0 ? (
@@ -812,6 +838,7 @@ export function QuizForm({
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button
               type="submit"
+              data-testid="quiz-submit"
               disabled={pending}
               className="inline-flex items-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-bold text-on-brand shadow-[0_16px_34px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
             >

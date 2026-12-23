@@ -280,6 +280,7 @@ export async function getPetView(
 /** Companion presence used by the sidebar pet avatar; one small indexed query. */
 export type PetPresence = {
   species: PetSpecies;
+  stage: PetStage;
   streak: number;
   scene: SceneBucket;
   asleep: boolean;
@@ -303,8 +304,11 @@ export async function getPetPresence(
   const pet = await loadPet(user.id);
   if (!pet) return null;
 
+  const progress = await loadCompanionProgress(user.id, now, user.timeZone);
+
   return {
     species: pet.species,
+    stage: companionStageFor(progress.growthScore),
     streak: user.streak,
     scene: sceneBucketFor(user.timeZone, now),
     asleep: petAsleepFor(user.lastActiveDay, now, user.timeZone),
@@ -313,6 +317,8 @@ export async function getPetPresence(
 }
 
 export type PetBond = {
+  /** Chosen companion name, used by the quiz celebration and recaps. */
+  name: string;
   species: PetSpecies;
   stage: PetStage;
   /** Stage-based XP the first completed lesson of the day may pay. */
@@ -334,7 +340,7 @@ export async function getPetBond(
 
   const progress = await loadCompanionProgress(userId, now, timeZone);
   const stage = companionStageFor(progress.growthScore);
-  return { species: pet.species, stage, bonus: petBondXpFor(stage) };
+  return { name: pet.name, species: pet.species, stage, bonus: petBondXpFor(stage) };
 }
 
 /**

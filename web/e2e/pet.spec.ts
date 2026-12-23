@@ -2,6 +2,7 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
+import { answerAllQuestions } from "./answer-questions";
 
 /**
  * Companion-that-remembers through the real UI: one-time named adoption,
@@ -259,4 +260,35 @@ test("after quiet days the companion naps and greets warmly without guilt", asyn
   await expect(page.getByTestId("pet-memories")).toContainText(
     "هنوز خاطره‌ای ثبت نشده",
   );
+});
+
+test("completing a quiz centers the adopted companion and auto-dismisses the celebration", async ({
+  page,
+}) => {
+  await signIn(page, users.learner);
+  const pet = await prisma.pet.findUniqueOrThrow({
+    where: { userId: ids.learner },
+    select: { name: true },
+  });
+  const lesson = await prisma.lesson.findFirstOrThrow({
+    where: { course: { status: "PUBLISHED" } },
+    select: { slug: true, course: { select: { slug: true } } },
+  });
+
+  await page.goto(`/courses/${lesson.course.slug}/lessons/${lesson.slug}`);
+  await answerAllQuestions(page);
+  await page.getByTestId("quiz-submit").click();
+
+  const celebration = page.getByTestId("pet-celebration");
+  await expect(page.getByTestId("quiz-complete")).toBeVisible();
+  await expect(celebration).toBeVisible();
+  await expect(celebration).toHaveAttribute("data-species", "CAT");
+  await expect(celebration).toContainText(pet.name);
+  // The overlay never blocks the quiz result controls beneath it.
+  await expect(
+    page.getByRole("button", { name: "تمرین با سؤال‌های تازه" }),
+  ).toBeEnabled();
+  // It disappears on its own after a few seconds and stays gone.
+  await expect(celebration).toHaveCount(0, { timeout: 7000 });
+  await expect(page.getByTestId("quiz-complete")).toBeVisible();
 });

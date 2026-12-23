@@ -415,6 +415,7 @@ describe.skipIf(!hasDatabase)("submitAttempt (integration)", () => {
     });
 
     expect(first.pet).toMatchObject({
+      name: "همراه",
       species: "CAT",
       stage: "SMALL",
       bonus: 1,

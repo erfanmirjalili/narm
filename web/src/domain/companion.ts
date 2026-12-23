@@ -576,6 +576,56 @@ export function companionAbsenceFor(
 }
 
 // ---------------------------------------------------------------------------
+// Quiz-completion celebration (deterministic, presentational only)
+// ---------------------------------------------------------------------------
+
+export type CompanionCelebration = {
+  title: string;
+  message: string;
+  /** True for a perfect score; picks the extra-excited character pose. */
+  perfect: boolean;
+};
+
+/**
+ * Short congratulatory copy for the quiz result overlay. Purely derived from
+ * the companion name and the submitted score, never random, never persisted.
+ */
+export function companionCelebrationFor(input: {
+  name: string;
+  score: number;
+  maxScore: number;
+}): CompanionCelebration {
+  const normalizedName = normalizePetName(input.name);
+  const name = isValidPetName(normalizedName) ? normalizedName : "همراه";
+  const maxScore = Math.max(0, Math.trunc(Number(input.maxScore) || 0));
+  const score = Math.min(
+    maxScore,
+    Math.max(0, Math.trunc(Number(input.score) || 0)),
+  );
+  const percent = maxScore > 0 ? Math.round((score / maxScore) * 100) : 0;
+
+  if (maxScore > 0 && score >= maxScore) {
+    return {
+      title: "آفرین، عالی بود!",
+      message: `${name} از دیدن این نتیجه ذوق کرده!`,
+      perfect: true,
+    };
+  }
+  if (percent >= 60) {
+    return {
+      title: "آفرین!",
+      message: `${name} بهت افتخار می‌کنه و منتظر قدم بعدی‌ست.`,
+      perfect: false,
+    };
+  }
+  return {
+    title: "خوب ادامه دادی!",
+    message: `${name} کنارت بود؛ قدم بعدی رو با هم برمی‌داریم.`,
+    perfect: false,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // View shape shared by the server service and the client studio
 // ---------------------------------------------------------------------------
 
