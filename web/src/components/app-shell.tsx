@@ -17,6 +17,7 @@ import {
   BookIcon,
   ChartIcon,
   CheckIcon,
+  CrownIcon,
   FlameIcon,
   LayersIcon,
   MenuIcon,
@@ -149,6 +150,12 @@ function navGroupsForRole(
       label: "لیدربورد",
       match: (path) => path === "/leaderboard",
       icon: TrophyIcon,
+    },
+    {
+      href: "/league",
+      label: "لیگ هفتگی",
+      match: (path) => path === "/league",
+      icon: CrownIcon,
     },
     {
       href: "/friends",

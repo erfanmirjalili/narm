@@ -88,6 +88,7 @@ model User {
   receivedStudyPacts     StudyPact[]        @relation("StudyPactResponder")
   weeklyPlans            WeeklyPlan[]
   passwordResetTokens    PasswordResetToken[]
+  leagueMemberships      LeagueMembership[]
 }
 
 /// Learner-controlled preferences (S4-C). One row per user; it never affects
@@ -700,6 +701,50 @@ model FriendInvite {
   inviter User @relation(fields: [inviterId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
+}
+
+/// Learner level tier that decides which league group a weekly opt-in joins.
+enum LeagueTier {
+  BRONZE
+  SILVER
+  GOLD
+}
+
+/// One competition group inside a Saturday–Friday league week (Asia/Tehran).
+/// Groups are created lazily on the first opt-in and cap at 20 members; the
+/// unique week/tier/number pair makes concurrent fills converge on one group.
+model LeagueGroup {
+  id          String     @id @default(cuid())
+  /// UTC midnight of the local Saturday starting the league week.
+  weekStart   DateTime   @db.Date
+  tier        LeagueTier
+  groupNumber Int
+  createdAt   DateTime   @default(now())
+
+  memberships LeagueMembership[]
+
+  @@unique([weekStart, tier, groupNumber])
+  @@index([weekStart, tier])
+}
+
+/// Explicit weekly opt-in. One membership per learner per league week; the
+/// stored tier is fixed at join time so a mid-week level-up stays in the same
+/// group until the next week. Deleting it (via leave) revokes visibility and
+/// ranking for that week without touching XP, streak or access.
+model LeagueMembership {
+  id        String     @id @default(cuid())
+  groupId   String
+  userId    String
+  weekStart DateTime   @db.Date
+  tier      LeagueTier
+  joinedAt  DateTime   @default(now())
+
+  group LeagueGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekStart])
+  @@index([groupId])
+  @@index([weekStart, tier])
 }
 
 enum AiUsageStatus {

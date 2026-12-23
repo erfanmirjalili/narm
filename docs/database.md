@@ -190,6 +190,7 @@ erDiagram
 | `UserSetting` | صدا/سکوت/ساعات آرام پت + ترجیح و وضعیت یادآور استریک (S4-C/FR-38) | `userId` یکتا؛ FK آبشاری؛ ساعت‌ها ۰–۲۳؛ `studyReminderEnabled` پیش‌فرض `false`؛ `reminderUnsubscribeToken` یکتای nullable؛ `lastReminderSentOn` تاریخ محلی آخرین ارسال |
 | `Pet` | وضعیت پت (S4-D) | `userId` یکتا؛ FK آبشاری؛ `careBonus` فقط حداکثر ۶۰؛ مراحل/امتیاز مشتق‌اند |
 | `PetReaction` | متن‌های از پیش‌نوشتهٔ واکنش (S4-D) | `code` یکتا؛ index `(species, stage, event, weight)`؛ seed ۱۲۰ ردیف |
+| `LeagueGroup` + `LeagueMembership` | گروه‌های هفتگی هم‌سطح برای لیگ اختیاری (FR-50) | `LeagueGroup`: `(weekStart, tier, groupNumber)` یکتا و index `(weekStart, tier)`؛ `LeagueMembership`: `(userId, weekStart)` یکتا، index `(groupId)` و `(weekStart, tier)`؛ FK گروه/کاربر آبشاری؛ enum `LeagueTier` |
 
 `PlacementResult.answers` یک JSON با شکل
 `[{ questionId, optionId | null }]` است؛ `optionId: null` یعنی سؤال رد شده و در
@@ -367,4 +368,4 @@ erDiagram
 | ۴ | `AiUsageLog`, `User.aiBlockedAt/aiBlockReason`, `AuditAction` جدید — migration `20261210104535_sprint4_ai_usage`؛ `User.timeZone/avatar` + `UserSetting` — migration `20261210130000_sprint4_profile_settings`؛ `Pet`, `PetReaction` — migration `20261210140000_sprint4_pet`؛ `AiSetting` + `AI_SETTINGS_UPDATED` — migration `20261210124438_sprint4_ai_settings` |
 | ۵ | `ResultShare` — migration `20261211140000_sprint5_result_share`؛ آواتار پیکسلی بدون تغییر schema (`20261213100000_pixel_avatars`) |
 | ۶ | enumهای شاهد/پرونده/پت، `LearningEvidence`، `CaseFile`، `CaseFileAnswer`، `CaseRewardClaim`، `PetMistake`، `PetMistakeOption`، `PetMistakeDay` و ستون‌های اختیاری `Question.misconception/takeaway` — migration `20261219000000_sprint6_learning_evidence` (فقط افزودنی، بدون backfill) |
-| ۶+ | `PasswordResetToken` — migration `20261222000000_password_reset`؛ `FriendInvite` — migration `20261222010000_friend_invites`؛ ستون‌های یادآور استریک روی `UserSetting` — migration `20261223000000_study_reminders` (فقط افزودنی، پیش‌فرض خاموش، بدون backfill) |
+| ۶+ | `PasswordResetToken` — migration `20261222000000_password_reset`؛ `FriendInvite` — migration `20261222010000_friend_invites`؛ ستون‌های یادآور استریک روی `UserSetting` — migration `20261223000000_study_reminders` (فقط افزودنی، پیش‌فرض خاموش، بدون backfill)؛ `LeagueGroup`/`LeagueMembership` + enum `LeagueTier` — migration `20261223010000_weekly_leagues` (فقط افزودنی) |
