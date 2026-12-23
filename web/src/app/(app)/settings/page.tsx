@@ -8,7 +8,7 @@ import { APP_TIME_ZONE } from "@/domain/local-day";
 import { getUserSettings } from "@/server/services/settings";
 import { changePasswordAction, updateSettingsAction } from "@/server/actions/settings";
 import { PageHeader } from "@/components/ui";
-import { ClockIcon, LockIcon, PaletteIcon, PawIcon, SettingsIcon, UserIcon } from "@/components/icons";
+import { BellIcon, ClockIcon, LockIcon, PaletteIcon, PawIcon, SettingsIcon, UserIcon } from "@/components/icons";
 
 export const metadata: Metadata = { title: "تنظیمات" };
 
@@ -97,7 +97,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         eyebrow="حساب من"
         icon={SettingsIcon}
         title="تنظیمات"
-        description="نام، آواتار و منطقهٔ زمانی روی ناوبری و مرز روز اثر می‌گذارند؛ صدا و ساعات آرام فقط رفتار پت را کنترل می‌کنند و هیچ تأثیری روی درس، کوییز، XP یا نمره ندارند."
+        description="نام، آواتار و منطقهٔ زمانی روی ناوبری و مرز روز اثر می‌گذارند؛ صدا و ساعات آرام رفتار پت را کنترل می‌کنند. یادآور مطالعه اختیاری است و هیچ تأثیری روی درس، کوییز، XP یا نمره ندارد."
       />
 
       {saved ? (
@@ -213,11 +213,62 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         </SectionCard>
 
         <SectionCard
+          id="study-reminder"
+          icon={BellIcon}
+          tone="accent"
+          title="یادآور مطالعه"
+          description="اختیاری و فقط ایمیلی: اگر امروز هنوز فعالیتی نداشته باشی و استریکت در خطر باشد، در ساعت انتخابی یک ایمیل یادآور برایت می‌فرستیم. بدون فعال‌کردن این گزینه هیچ یادآوری ارسال نمی‌شود و هر زمان می‌توانی خاموشش کنی."
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-surface-2/50 p-4 text-sm text-ink transition hover:border-line-strong has-[:checked]:border-brand/40 has-[:checked]:bg-brand-soft/50">
+              <input
+                type="checkbox"
+                name="studyReminderEnabled"
+                defaultChecked={settings.studyReminderEnabled}
+                className="mt-0.5 size-4 shrink-0 accent-brand"
+              />
+              <span>
+                <span className="block font-bold">یادآور ایمیلی استریک</span>
+                <span className="mt-0.5 block text-sm leading-6 text-muted">
+                  فقط وقتی استریک زنده‌ات امروز در خطر باشد و در ساعات آرام نباشی.
+                </span>
+              </span>
+            </label>
+
+            <div>
+              <label
+                htmlFor="studyReminderHour"
+                className="mb-1.5 block text-sm font-semibold text-ink-soft"
+              >
+                ساعت یادآور (به وقت منطقهٔ زمانی تو)
+              </label>
+              <select
+                id="studyReminderHour"
+                name="studyReminderHour"
+                defaultValue={settings.studyReminderHour}
+                className={selectClass}
+              >
+                {hours.map((hour) => (
+                  <option key={hour} value={hour}>
+                    {hourLabel(hour)}:۰۰
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <p className="mt-3 text-xs leading-6 text-muted">
+            ساعت یادآور نباید داخل ساعات آرام باشد. هر ایمیل یادآور لینک مستقیم
+            لغو دارد و با برداشتن تیک بالا و ذخیرهٔ تنظیمات هم بلافاصله خاموش
+            می‌شود.
+          </p>
+        </SectionCard>
+
+        <SectionCard
           id="pet-title"
           icon={PawIcon}
           tone="warn"
           title="پت و صدا"
-          description="این گزینه‌ها فقط نمایش پت را کنترل می‌کنند. هیچ XP، محدودیت یا نمره‌ای به آن‌ها وابسته نیست."
+          description="صدا و سکوت فقط نمایش پت را کنترل می‌کنند؛ ساعات آرام علاوه بر پت، در ارسال یادآور مطالعه هم رعایت می‌شود. هیچ XP، محدودیت یا نمره‌ای به این گزینه‌ها وابسته نیست."
         >
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-surface-2/50 p-4 text-sm text-ink transition hover:border-line-strong has-[:checked]:border-brand/40 has-[:checked]:bg-brand-soft/50">

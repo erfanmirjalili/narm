@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isQuietHour } from "@/domain/notifications/study-reminder";
 import { AVATAR_KEYS, SUPPORTED_TIME_ZONES } from "@/domain/settings/options";
 
 /**
@@ -27,11 +28,31 @@ export const settingsSchema = z
       .int("ساعت پایان باید عدد صحیح باشد.")
       .min(0, "ساعت باید بین ۰ تا ۲۳ باشد.")
       .max(23, "ساعت باید بین ۰ تا ۲۳ باشد."),
+    studyReminderEnabled: z.boolean(),
+    studyReminderHour: z.coerce
+      .number()
+      .int("ساعت یادآور باید عدد صحیح باشد.")
+      .min(0, "ساعت یادآور باید بین ۰ تا ۲۳ باشد.")
+      .max(23, "ساعت یادآور باید بین ۰ تا ۲۳ باشد."),
   })
   .refine((value) => value.quietHoursStart !== value.quietHoursEnd, {
     path: ["quietHoursEnd"],
     message: "ساعت شروع و پایان ساعات آرام نباید یکی باشد.",
-  });
+  })
+  .refine(
+    (value) =>
+      !value.studyReminderEnabled ||
+      !isQuietHour(
+        value.studyReminderHour,
+        value.quietHoursStart,
+        value.quietHoursEnd,
+      ),
+    {
+      path: ["studyReminderHour"],
+      message:
+        "ساعت یادآور نباید در ساعات آرام باشد؛ ساعت دیگری انتخاب کن یا بازهٔ ساعات آرام را تغییر بده.",
+    },
+  );
 
 export type SettingsInput = z.infer<typeof settingsSchema>;
 

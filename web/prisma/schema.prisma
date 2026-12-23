@@ -91,7 +91,8 @@ model User {
 }
 
 /// Learner-controlled preferences (S4-C). One row per user; it never affects
-/// scoring, XP or access, only avatar/sound/pet presentation.
+/// scoring, XP or access. Besides avatar/sound/pet presentation it holds the
+/// opt-in streak reminder preference and its delivery bookkeeping.
 model UserSetting {
   id     String @id @default(cuid())
   userId String @unique
@@ -103,6 +104,15 @@ model UserSetting {
   /// Local hours (0–23) for quiet time; the window may wrap midnight.
   quietHoursStart Int     @default(22)
   quietHoursEnd   Int     @default(8)
+
+  /// Opt-in email reminder when the learner's streak is at risk (FR-38).
+  studyReminderEnabled Boolean @default(false)
+  /// Local hour (0–23) when the reminder email is due.
+  studyReminderHour    Int     @default(20)
+  /// Local day marker of the last reminder sent, so each day sends at most once.
+  lastReminderSentOn   DateTime? @db.Date
+  /// Random token for the email's unsubscribe confirmation link; null when off.
+  reminderUnsubscribeToken String? @unique
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

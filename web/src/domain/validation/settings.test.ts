@@ -9,10 +9,12 @@ const valid = {
   petMuted: true,
   quietHoursStart: "21",
   quietHoursEnd: "7",
+  studyReminderEnabled: true,
+  studyReminderHour: "20",
 };
 
 describe("settingsSchema", () => {
-  it("trims the name and coerces the quiet-hour strings", () => {
+  it("trims the name and coerces the quiet-hour and reminder strings", () => {
     const parsed = settingsSchema.parse(valid);
 
     expect(parsed).toEqual({
@@ -23,6 +25,8 @@ describe("settingsSchema", () => {
       petMuted: true,
       quietHoursStart: 21,
       quietHoursEnd: 7,
+      studyReminderEnabled: true,
+      studyReminderHour: 20,
     });
   });
 
@@ -67,6 +71,35 @@ describe("settingsSchema", () => {
       ).toBe(false);
     },
   );
+
+  it("rejects an out-of-range reminder hour", () => {
+    expect(
+      settingsSchema.safeParse({ ...valid, studyReminderHour: "24" }).success,
+    ).toBe(false);
+    expect(
+      settingsSchema.safeParse({ ...valid, studyReminderHour: "-1" }).success,
+    ).toBe(false);
+  });
+
+  it("refuses an enabled reminder inside quiet hours, but allows a disabled one", () => {
+    const conflict = settingsSchema.safeParse({
+      ...valid,
+      studyReminderEnabled: true,
+      studyReminderHour: "23",
+    });
+    expect(conflict.success).toBe(false);
+    if (!conflict.success) {
+      expect(conflict.error.issues[0]?.path).toEqual(["studyReminderHour"]);
+    }
+
+    expect(
+      settingsSchema.safeParse({
+        ...valid,
+        studyReminderEnabled: false,
+        studyReminderHour: "23",
+      }).success,
+    ).toBe(true);
+  });
 });
 
 const passwordInput = {

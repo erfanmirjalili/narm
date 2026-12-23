@@ -1,23 +1,8 @@
 import { PASSWORD_RESET_TTL_MINUTES } from "@/domain/auth/password-reset";
 import { formatFaNumber } from "@/domain/format";
+import { escapeHtml } from "./html";
 
 export const PASSWORD_RESET_EMAIL_SUBJECT = "بازیابی رمز عبور نارم";
-
-function escapeHtml(value: string): string {
-  return value.replace(
-    /[&<>"']/g,
-    (character) =>
-      (
-        {
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-          '"': "&quot;",
-          "'": "&#39;",
-        } as const
-      )[character as "&" | "<" | ">" | '"' | "'"],
-  );
-}
 
 /**
  * Persian RTL reset email with a plain-text fallback. The name is escaped

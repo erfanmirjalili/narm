@@ -28,6 +28,8 @@ function input(overrides: Partial<SettingsInput> = {}): SettingsInput {
     petMuted: true,
     quietHoursStart: 21,
     quietHoursEnd: 7,
+    studyReminderEnabled: true,
+    studyReminderHour: 20,
     ...overrides,
   };
 }
@@ -69,6 +71,8 @@ describe.skipIf(!hasDatabase)("user settings (integration)", () => {
       petMuted: false,
       quietHoursStart: 22,
       quietHoursEnd: 8,
+      studyReminderEnabled: false,
+      studyReminderHour: 20,
     });
     await expect(
       prisma.userSetting.findUnique({ where: { userId: ids.cleanUser } }),
@@ -91,6 +95,8 @@ describe.skipIf(!hasDatabase)("user settings (integration)", () => {
       petMuted: true,
       quietHoursStart: 21,
       quietHoursEnd: 7,
+      studyReminderEnabled: true,
+      studyReminderHour: 20,
     });
 
     const user = await prisma.user.findUniqueOrThrow({
@@ -102,6 +108,44 @@ describe.skipIf(!hasDatabase)("user settings (integration)", () => {
       avatar: "girl",
       timeZone: "America/Los_Angeles",
     });
+  });
+
+  it("keeps the unsubscribe token while reminders stay on and rotates it on re-enable", async () => {
+    await saveUserSettings(ids.user, input());
+    const first = await prisma.userSetting.findUniqueOrThrow({
+      where: { userId: ids.user },
+      select: { reminderUnsubscribeToken: true },
+    });
+    expect(first.reminderUnsubscribeToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
+    await saveUserSettings(ids.user, input({ studyReminderHour: 18 }));
+    const preserved = await prisma.userSetting.findUniqueOrThrow({
+      where: { userId: ids.user },
+      select: { reminderUnsubscribeToken: true },
+    });
+    expect(preserved.reminderUnsubscribeToken).toBe(
+      first.reminderUnsubscribeToken,
+    );
+
+    await saveUserSettings(ids.user, input({ studyReminderEnabled: false }));
+    const disabled = await prisma.userSetting.findUniqueOrThrow({
+      where: { userId: ids.user },
+      select: { studyReminderEnabled: true, reminderUnsubscribeToken: true },
+    });
+    expect(disabled).toEqual({
+      studyReminderEnabled: false,
+      reminderUnsubscribeToken: null,
+    });
+
+    await saveUserSettings(ids.user, input());
+    const reenabled = await prisma.userSetting.findUniqueOrThrow({
+      where: { userId: ids.user },
+      select: { reminderUnsubscribeToken: true },
+    });
+    expect(reenabled.reminderUnsubscribeToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(reenabled.reminderUnsubscribeToken).not.toBe(
+      first.reminderUnsubscribeToken,
+    );
   });
 
   it("upserts instead of duplicating the one-to-one settings row", async () => {

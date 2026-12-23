@@ -22,6 +22,8 @@ export async function updateSettingsAction(formData: FormData): Promise<void> {
     petMuted: formData.get("petMuted") === "on",
     quietHoursStart: field(formData, "quietHoursStart"),
     quietHoursEnd: field(formData, "quietHoursEnd"),
+    studyReminderEnabled: formData.get("studyReminderEnabled") === "on",
+    studyReminderHour: field(formData, "studyReminderHour"),
   });
 
   if (!parsed.success) {

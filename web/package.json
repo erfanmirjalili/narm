@@ -19,6 +19,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:reset-progress": "tsx scripts/reset-progress.ts",
     "db:studio": "prisma studio",
+    "reminders:run": "tsx --conditions=react-server scripts/run-reminders.ts",
     "ai:generate-quiz": "tsx --conditions=react-server scripts/generate-quiz.ts"
   },
   "dependencies": {

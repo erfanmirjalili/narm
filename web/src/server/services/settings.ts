@@ -1,4 +1,5 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { avatarFor, type AvatarKey } from "@/domain/settings/options";
 import type { SettingsInput } from "@/domain/validation/settings";
@@ -7,9 +8,9 @@ import { hashPassword, verifyPassword } from "@/server/auth/password";
 /**
  * Profile and preference persistence for S4-C.
  *
- * `User` keeps identity/timezone/avatar; `UserSetting` keeps pet-only
- * preferences. Saving is one transaction so a partial form can never leave the
- * two rows out of sync.
+ * `User` keeps identity/timezone/avatar; `UserSetting` keeps presentation and
+ * reminder preferences. Saving is one transaction so a partial form can never
+ * leave the two rows out of sync.
  */
 
 export type UserSettingsView = {
@@ -21,7 +22,13 @@ export type UserSettingsView = {
   petMuted: boolean;
   quietHoursStart: number;
   quietHoursEnd: number;
+  studyReminderEnabled: boolean;
+  studyReminderHour: number;
 };
+
+function generateReminderUnsubscribeToken(): string {
+  return randomBytes(32).toString("base64url");
+}
 
 export async function getUserSettings(
   userId: string,
@@ -39,6 +46,8 @@ export async function getUserSettings(
           petMuted: true,
           quietHoursStart: true,
           quietHoursEnd: true,
+          studyReminderEnabled: true,
+          studyReminderHour: true,
         },
       },
     },
@@ -55,6 +64,8 @@ export async function getUserSettings(
     petMuted: user.settings?.petMuted ?? false,
     quietHoursStart: user.settings?.quietHoursStart ?? 22,
     quietHoursEnd: user.settings?.quietHoursEnd ?? 8,
+    studyReminderEnabled: user.settings?.studyReminderEnabled ?? false,
+    studyReminderHour: user.settings?.studyReminderHour ?? 20,
   };
 }
 
@@ -67,23 +78,34 @@ export async function saveUserSettings(
     petMuted: input.petMuted,
     quietHoursStart: input.quietHoursStart,
     quietHoursEnd: input.quietHoursEnd,
+    studyReminderEnabled: input.studyReminderEnabled,
+    studyReminderHour: input.studyReminderHour,
   };
 
-  await prisma.$transaction([
-    prisma.user.update({
+  await prisma.$transaction(async (tx) => {
+    const existing = await tx.userSetting.findUnique({
+      where: { userId },
+      select: { reminderUnsubscribeToken: true },
+    });
+    const reminderUnsubscribeToken = input.studyReminderEnabled
+      ? (existing?.reminderUnsubscribeToken ??
+        generateReminderUnsubscribeToken())
+      : null;
+
+    await tx.user.update({
       where: { id: userId },
       data: {
         name: input.name,
         avatar: input.avatar,
         timeZone: input.timeZone,
       },
-    }),
-    prisma.userSetting.upsert({
+    });
+    await tx.userSetting.upsert({
       where: { userId },
-      create: { userId, ...preferences },
-      update: preferences,
-    }),
-  ]);
+      create: { userId, ...preferences, reminderUnsubscribeToken },
+      update: { ...preferences, reminderUnsubscribeToken },
+    });
+  });
 }
 
 export class PasswordChangeError extends Error {

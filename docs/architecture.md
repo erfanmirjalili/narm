@@ -18,12 +18,15 @@ src/
 │  ├─ api/auth/[...]        هندلر Auth.js
 │  ├─ api/lessons/[id]/     POST پاسخ کوییز
 │  ├─ api/cases/            POST ساخت پرونده و مرحلهٔ بعد (Sprint 6)
-│  └─ api/pet/mistake/      POST پاسخ اشتباه روزانهٔ پت (Sprint 6)
+│  ├─ api/pet/mistake/      POST پاسخ اشتباه روزانهٔ پت (Sprint 6)
+│  ├─ api/reminders/run/    زمان‌بند یادآور استریک (FR-38)
+│  └─ reminders/unsubscribe/ لغو یادآور استریک با توکن
 ├─ components/              UI خالص و کلاینت‌کامپوننت‌ها
 │                             (case-runner، pet-mistake-card، quiz-form، …)
 ├─ domain/                  منطق خالص، بدون Prisma/Next/React
 │  ├─ gamification/         قواعد XP/سطح + استریک و پاداش روزانه
 │  ├─ learning/             پروندهٔ بسته، تسلط، اشتباه پت، بازخورد مفهومی
+│  ├─ notifications/        قواعد خالص یادآور استریک
 │  ├─ local-day.ts          مرز روز محلی (Asia/Tehran)
 │  ├─ scoring.ts            نمره‌دهی کوییز
 │  ├─ quiz-variant.ts       انتخاب نسخهٔ چرخشی کوییز
@@ -422,14 +425,28 @@ QuizForm (client)
   فایلی پذیرفته نمی‌شود. `avatarFor` برای کلید قدیمی/ناشناس به آواتار پیش‌فرض
   برمی‌گردد. رسم پیکسلی در `src/components/avatar-art.tsx` است.
 - `src/domain/validation/settings.ts`: Zod برای نام ۲–۴۰، آواتار/منطقهٔ مجاز،
-  بولی‌های صدا/سکوت و ساعت‌های ۰–۲۳ با شروع ≠ پایان.
+  بولی‌های صدا/سکوت، ساعت‌های ۰–۲۳ با شروع ≠ پایان و ساعت یادآور ۰–۲۳؛ اگر
+  یادآور فعال باشد، ساعت آن نباید داخل ساعات آرام باشد.
 - `src/server/services/settings.ts`: خواندن `User` + `UserSetting` با پیش‌فرض‌های
   مستند و ذخیرهٔ تراکنشی (`user.update` + `userSetting.upsert`) تا فرم نیمه‌ذخیره
-  نشود؛ `UserSetting` رابطهٔ یک‌به‌یک با `userId` یکتا و Cascade دارد.
+  نشود؛ `UserSetting` رابطهٔ یک‌به‌یک با `userId` یکتا و Cascade دارد. توکن لغو
+  یادآور فقط در تراکنش و هنگام فعال‌بودن ساخته/حفظ می‌شود و با خاموش‌کردن `null`
+  می‌شود.
 - `src/app/(app)/settings` + `src/server/actions/settings.ts`: صفحهٔ RTL با
-  آواتار رادیویی و ساعت آرام قابل‌عبور از نیمه‌شب؛ خطای Zod با `?error` و موفقیت
-  با `?saved=1`؛ پس از ذخیره `revalidatePath("/", "layout")` هدر/داشبورد را
-  تازه می‌کند.
+  آواتار رادیویی، ساعت آرام قابل‌عبور از نیمه‌شب و بخش «یادآور مطالعه»؛ خطای Zod با
+  `?error` و موفقیت با `?saved=1`؛ پس از ذخیره `revalidatePath("/", "layout")`
+  هدر/داشبورد را تازه می‌کند.
+- **یادآور استریک ایمیلی (FR-38 / UC-15):** `src/domain/notifications/study-reminder.ts`
+  قواعد خالص `isQuietHour`، `isStreakAtRisk` (شامل کارت مرخصی) و
+  `shouldSendStudyReminder` را دارد؛ `src/server/email/study-reminder-email.ts` قالب
+  فارسی RTL با escape مشترک `html.ts` می‌سازد؛ `src/server/services/study-reminders.ts`
+  کاربران opt-in را در منطقهٔ زمانی خودشان ارزیابی می‌کند، `lastReminderSentOn` را
+  اتمیک claim می‌کند (حداکثر یک ایمیل در روز محلی)، خطا را برمی‌گرداند و توکن لغو
+  را مدیریت می‌کند. `src/app/api/reminders/run/route.ts` (`GET`/`POST` با
+  `REMINDER_CRON_SECRET`) و `npm run reminders:run` زمان‌بند را اجرا می‌کنند.
+  `src/app/reminders/unsubscribe` صفحهٔ تأیید عمومی با `noindex` است و
+  `src/app/robots.ts` مسیر `/reminders/` را مسدود می‌کند؛ همان transport ایمیل
+  بازیابی رمز (Resend/outbox/console) استفاده می‌شود و Push مرورگر پیاده نشده است.
 - مرز روز: `getCurrentUser` و همهٔ سرویس‌های وابسته `User.timeZone` را به
   `localDayStart`/`zonedDayStart`/`weekRangeFor` می‌دهند. `getDailyStatus`,
   `getQuestBoard`, `submitAttempt`, `submitReview` و لیدربورد دوستان اکنون

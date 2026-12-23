@@ -47,6 +47,10 @@ erDiagram
     boolean petMuted
     int quietHoursStart "0-23"
     int quietHoursEnd "0-23"
+    boolean studyReminderEnabled "default false"
+    int studyReminderHour "default 20, 0-23"
+    datetime lastReminderSentOn "nullable, @db.Date"
+    string reminderUnsubscribeToken "nullable, unique"
   }
 
   Pet {
@@ -183,7 +187,7 @@ erDiagram
 | `AiUsageLog` | دفتر فراخوانی providerهای واقعی (S4-A) | index `(feature, createdAt)`, `(userId, createdAt)`؛ `userId` FK آبشاری؛ `costUsd Decimal(12,6)` |
 | `User.aiBlockedAt/aiBlockReason` | suspend دسترسی AI توسط ادمین (S4-A) | nullable؛ ورود/درس/کوییز را نمی‌بندد |
 | `AiSetting` | سقف نرخ/بودجهٔ روزانه و کلیدهای خاموش‌کردن Tutor/بازخورد (S4-A) | ردیف یکتای `global`؛ نبودش یعنی env + فعال؛ `updatedById` FK اختیاری `SetNull` |
-| `UserSetting` | صدا/سکوت/ساعات آرام پت (S4-C) | `userId` یکتا؛ FK آبشاری؛ ساعت‌ها ۰–۲۳ |
+| `UserSetting` | صدا/سکوت/ساعات آرام پت + ترجیح و وضعیت یادآور استریک (S4-C/FR-38) | `userId` یکتا؛ FK آبشاری؛ ساعت‌ها ۰–۲۳؛ `studyReminderEnabled` پیش‌فرض `false`؛ `reminderUnsubscribeToken` یکتای nullable؛ `lastReminderSentOn` تاریخ محلی آخرین ارسال |
 | `Pet` | وضعیت پت (S4-D) | `userId` یکتا؛ FK آبشاری؛ `careBonus` فقط حداکثر ۶۰؛ مراحل/امتیاز مشتق‌اند |
 | `PetReaction` | متن‌های از پیش‌نوشتهٔ واکنش (S4-D) | `code` یکتا؛ index `(species, stage, event, weight)`؛ seed ۱۲۰ ردیف |
 
@@ -300,6 +304,11 @@ erDiagram
 30. نتیجهٔ تسلط در `/cases` مشتق خالص `LearningEvidence` است و جدول/ستون
     جداگانه‌ای ندارد؛ پرچم‌های `FEATURE_*` فقط نمایش/جهش را خاموش می‌کنند و
     هیچ ردیفی را حذف نمی‌کنند (S6).
+31. یادآور استریک (FR-38) به‌صورت پیش‌فرض خاموش است؛ ارسال فقط برای ردیف‌های
+    `studyReminderEnabled=true` در ساعت محلی `studyReminderHour` و بیرون از
+    ساعات آرام انجام می‌شود. `lastReminderSentOn` حداکثر یک ارسال در هر روز
+    محلی را تضمین می‌کند و `reminderUnsubscribeToken` یکتا با خاموش‌شدن `null`
+    می‌شود؛ این ستون‌ها هیچ XP/نمره/دسترسی‌ای را تغییر نمی‌دهند.
 
 ## ۶. استراتژی migration و seed
 
@@ -358,3 +367,4 @@ erDiagram
 | ۴ | `AiUsageLog`, `User.aiBlockedAt/aiBlockReason`, `AuditAction` جدید — migration `20261210104535_sprint4_ai_usage`؛ `User.timeZone/avatar` + `UserSetting` — migration `20261210130000_sprint4_profile_settings`؛ `Pet`, `PetReaction` — migration `20261210140000_sprint4_pet`؛ `AiSetting` + `AI_SETTINGS_UPDATED` — migration `20261210124438_sprint4_ai_settings` |
 | ۵ | `ResultShare` — migration `20261211140000_sprint5_result_share`؛ آواتار پیکسلی بدون تغییر schema (`20261213100000_pixel_avatars`) |
 | ۶ | enumهای شاهد/پرونده/پت، `LearningEvidence`، `CaseFile`، `CaseFileAnswer`، `CaseRewardClaim`، `PetMistake`، `PetMistakeOption`، `PetMistakeDay` و ستون‌های اختیاری `Question.misconception/takeaway` — migration `20261219000000_sprint6_learning_evidence` (فقط افزودنی، بدون backfill) |
+| ۶+ | `PasswordResetToken` — migration `20261222000000_password_reset`؛ `FriendInvite` — migration `20261222010000_friend_invites`؛ ستون‌های یادآور استریک روی `UserSetting` — migration `20261223000000_study_reminders` (فقط افزودنی، پیش‌فرض خاموش، بدون backfill) |

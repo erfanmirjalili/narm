@@ -37,10 +37,11 @@ export default defineConfig({
       LLM_PROVIDER: "mock",
       TUTOR_PROVIDER: "mock",
       FEEDBACK_PROVIDER: "mock",
-      // Password-reset emails go to a temp JSON outbox the test can read,
-      // never to a real inbox or the network.
+      // Password-reset and reminder emails go to a temp JSON outbox the test
+      // can read, never to a real inbox or the network.
       EMAIL_PROVIDER: "outbox",
       EMAIL_OUTBOX_DIR: path.join(os.tmpdir(), "narm-e2e-outbox"),
+      REMINDER_CRON_SECRET: "e2e-reminder-secret",
     },
   },
 });
