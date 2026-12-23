@@ -39,6 +39,16 @@ describe("parseArenaShareInput", () => {
     expect(parseArenaShareInput(codeA)).toBeNull();
   });
 
+  it("rejects malformed percent-encoding without throwing", () => {
+    for (const input of [
+      "/arena/result/bad%ZZ/v1-0000",
+      "/arena/result/%E0%A4%A/v1-0000",
+      "https://narm.example/arena/result/%/v1-0000",
+    ]) {
+      expect(parseArenaShareInput(input, "last-ticket"), input).toBeNull();
+    }
+  });
+
   it("rejects invalid, unknown-scenario and oversized input", () => {
     for (const input of [
       "",

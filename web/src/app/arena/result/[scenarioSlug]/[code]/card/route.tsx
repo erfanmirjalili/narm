@@ -11,6 +11,7 @@ import { decodeArenaResult } from "@/domain/arena/engine";
 import { consumeRateLimit, createRateLimitStore } from "@/domain/rate-limit";
 import { ARENA_CARD_FORMATS, type ArenaCardFormat } from "@/domain/arena/types";
 import { isFeatureEnabled } from "@/lib/features";
+import { clientAddress } from "@/server/auth/login-throttle";
 
 export const runtime = "nodejs";
 
@@ -67,8 +68,7 @@ export async function GET(
     ? (requested as ArenaCardFormat)
     : "story";
 
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  const ip = await clientAddress();
   const limited = consumeRateLimit(cardLimiter, `arena-card:${ip}`, CARD_LIMIT);
   if (!limited.allowed) {
     return new Response("درخواست‌های تصویر زیاد بود؛ کمی بعد دوباره تلاش کن.", {

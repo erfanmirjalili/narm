@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { ProgressBar } from "@/components/progress-bar";
 import { SparklesIcon, TargetIcon, TrophyIcon } from "@/components/icons";
 import { PageHeader, SectionHeader } from "@/components/ui";
@@ -9,6 +11,7 @@ import {
 } from "@/domain/arena/decision-profile";
 import { ARENA_DIMENSION_LABELS } from "@/domain/arena/profile";
 import { formatFaNumber } from "@/domain/format";
+import { isFeatureEnabled } from "@/lib/features";
 import { requireUser } from "@/server/auth/guards";
 import { getSavedArenaProfile } from "@/server/services/arena-profile";
 
@@ -18,6 +21,9 @@ export const metadata: Metadata = {
 };
 
 export default async function ArenaProfilePage() {
+  await connection();
+  if (!isFeatureEnabled("arena")) notFound();
+
   const user = await requireUser("/arena/profile");
   const profile = await getSavedArenaProfile(user.id);
 

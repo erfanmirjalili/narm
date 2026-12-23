@@ -33,7 +33,11 @@ export function parseArenaShareInput(
 
   const linkMatch = RESULT_LINK_PATTERN.exec(input);
   if (linkMatch) {
-    scenarioSlug = decodeURIComponent(linkMatch[1]!);
+    try {
+      scenarioSlug = decodeURIComponent(linkMatch[1]!);
+    } catch {
+      return null;
+    }
     code = linkMatch[2]!;
   } else {
     const slugMatch = SLUG_CODE_PATTERN.exec(input);

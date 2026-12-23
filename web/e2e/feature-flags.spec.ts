@@ -149,6 +149,13 @@ test("disabled flags hide Sprint 6 UI and APIs without deleting existing data", 
     rail.getByRole("link", { name: "پرونده‌ها", exact: true }),
   ).toHaveCount(0);
 
+  const arenaProfilePage = await page.goto(`${base}/arena/profile`);
+  expect([200, 404]).toContain(arenaProfilePage?.status());
+  await expect(
+    page.getByRole("heading", { name: "این صفحه پیدا نشد" }),
+  ).toBeVisible();
+  await expect(page.getByTestId("arena-profile-page")).toHaveCount(0);
+
   const casesPage = await page.goto(`${base}/cases`);
   expect([200, 404]).toContain(casesPage?.status());
   await expect(
@@ -273,6 +280,7 @@ test("disabled Arena flag hides the landing entry and returns 404 on every Arena
   for (const route of [
     "/arena",
     "/arena/last-ticket",
+    "/arena/compare",
     "/arena/result/last-ticket/v1-0000",
     "/arena/result/last-ticket/v1-0000/card?format=og",
   ]) {
@@ -290,4 +298,9 @@ test("disabled Arena flag hides the landing entry and returns 404 on every Arena
     `${base}/arena/result/last-ticket/v1-0000/card?format=og`,
   );
   expect(card.status()).toBe(404);
+
+  const play = await page.request.post(`${base}/api/arena/plays`, {
+    data: { scenarioSlug: "last-ticket", code: "v1-0000" },
+  });
+  expect(play.status()).toBe(404);
 });

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { consumeRateLimit, createRateLimitStore } from "@/domain/rate-limit";
 import { recordArenaPlaySchema } from "@/domain/validation/arena";
+import { isFeatureEnabled } from "@/lib/features";
 import { clientAddress } from "@/server/auth/login-throttle";
 import { readJsonBody } from "@/server/http/json-body";
 import {
@@ -22,6 +23,13 @@ const limiter = createRateLimitStore();
  * ignored through a hashed fingerprint and a unique database constraint.
  */
 export async function POST(request: Request) {
+  if (!isFeatureEnabled("arena")) {
+    return NextResponse.json(
+      { error: "آرنا در دسترس نیست." },
+      { status: 404, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const ip = await clientAddress();
   const limited = consumeRateLimit(limiter, `arena-play:${ip}`, LIMIT);
   if (!limited.allowed) {

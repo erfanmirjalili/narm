@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { ArrowLeftIcon, LayersIcon } from "@/components/icons";
 import { PageHeader } from "@/components/ui";
 import { ARENA_SCENARIOS } from "@/domain/arena/catalog";
@@ -10,6 +12,7 @@ import {
   type ArenaComparison,
 } from "@/domain/arena/compare";
 import { formatArenaNumber } from "@/domain/arena/format";
+import { isFeatureEnabled } from "@/lib/features";
 
 export const metadata: Metadata = {
   title: "مقایسهٔ نتیجهٔ آرنا",
@@ -35,6 +38,9 @@ function formatDelta(key: string, delta: number): string {
 }
 
 export default async function ArenaComparePage({ searchParams }: ComparePageProps) {
+  await connection();
+  if (!isFeatureEnabled("arena")) notFound();
+
   const { mine = "", theirs = "", scenario = "" } = await searchParams;
   const rawMine = mine.trim();
   const rawTheirs = theirs.trim();
