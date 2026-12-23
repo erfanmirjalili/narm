@@ -1,6 +1,5 @@
 import type { NextConfig } from "next";
 
-const isDev = process.env.NODE_ENV === "development";
 const isProduction = process.env.NODE_ENV === "production";
 
 // Absolute URLs (Open Graph cards, public share links, auth callbacks) must be
@@ -23,28 +22,10 @@ if (isProduction) {
   }
 }
 
-// CSP without per-request nonces (Next.js docs, "Without Nonces"). All pages are
-// dynamically rendered already, but the root layout also renders the static
-// 404 shell, so a nonce-based policy would force every route dynamic just for
-// this header. `'unsafe-inline'` keeps Next's hydration and the pre-paint theme
-// script working; the policy still blocks foreign script origins, framing,
-// plugins and `<base>` hijacking. A nonce or SRI rollout is the next step.
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' blob: data:",
-  "font-src 'self'",
-  isDev ? "connect-src 'self' ws: wss:" : "connect-src 'self'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  ...(isProduction ? ["upgrade-insecure-requests"] : []),
-].join("; ");
-
+// The nonce-based Content Security Policy is generated per request in
+// `src/proxy.ts`; the remaining baseline headers apply to every path,
+// including API routes and static assets.
 const securityHeaders = [
-  { key: "Content-Security-Policy", value: contentSecurityPolicy },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

@@ -31,16 +31,18 @@ src/
 │  ├─ scoring.ts            نمره‌دهی کوییز
 │  ├─ quiz-variant.ts       انتخاب نسخهٔ چرخشی کوییز
 │  ├─ theme.ts              ترجیح تم + اسکریپت پیش از paint
+│  ├─ security/csp.ts       ساخت خالص CSP با nonce یک‌بارمصرف
 │  ├─ throttle.ts           محدودیت تلاش ورود
 │  ├─ rate-limit.ts         پنجرهٔ ثابت برای APIها
 │  ├─ expiring-store.ts     سقف حافظهٔ storeهای درون‌پردازه‌ای
-│  └─ validation/           schemaهای Zod
+│  ├─ validation/           schemaهای Zod
 ├─ server/                  فقط سرور
 │  ├─ auth/                 password، config، guard، redirect، throttle store
 │  ├─ actions/              Server Actions (ثبت‌نام/ورود/خروج/ثبت‌نام دوره)
 │  ├─ db/                   کوئری‌های خواندن + قفل تراکنشی XP (`locks.ts`)
 │  ├─ http/                 خواندن مشترک بدنهٔ JSON با سقف بایت
 │  └─ services/             تراکنش‌ها و نوشتن (attempts، cases، xp، evidence، pet-mistakes)
+├─ proxy.ts                  CSP با nonce تازه برای هر درخواست
 ├─ lib/prisma.ts            کلاینت singleton
 ├─ lib/features.ts          پرچم‌های محیطی سرور برای Sprint 6
 └─ types/                   augmentationهای Auth.js
@@ -718,6 +720,31 @@ QuizForm (client)
   `XpEvent`، استریک، کوئست، نمرهٔ کوییز، شاهد یا دسترسی‌ای را تغییر نمی‌دهند و
   هیچ‌کدام محتوای منتشرنشده را برنمی‌گردانند.
 
+## ۹٫۱۴ CSP سخت‌گیرانه با nonce در هر درخواست
+
+- `src/domain/security/csp.ts`: `buildContentSecurityPolicy` خالص و تست‌شده؛
+  nonce باید base64 معتبر باشد تا نتواند دستورالعمل تزریق کند. اسکریپت‌ها فقط
+  `'self' 'nonce-…' 'strict-dynamic'` دارند (در dev `'unsafe-eval'` هم اضافه
+  می‌شود) و `'unsafe-inline'` برای اسکریپت در هیچ محیطی مجاز نیست. استایل
+  درون‌خطی React هنوز به `style-src 'self' 'unsafe-inline'` نیاز دارد.
+  `upgrade-insecure-requests` فقط در production می‌آید و `connect-src` در dev
+  `ws: wss:` را هم باز می‌کند.
+- `src/proxy.ts`: برای هر درخواست سند (و server action/API) یک nonce تصادفی
+  base64 از `crypto.randomUUID()` می‌سازد، CSP را روی هدر پاسخ می‌گذارد و همان
+  nonce/CSP را در هدرهای درخواست برای Next و ریشهٔ layout می‌فرستد. assets
+  ثابت، `_next/static` و `_next/image` و prefetchها از اجرای proxy مستثنا هستند.
+- `src/app/layout.tsx`: layout ریشه async شد و `x-nonce` را می‌خواند؛ اسکریپت
+  پیش از paint تم همان `nonce` را دارد. Next نیز nonce را به اسکریپت‌های
+  hydration/flight خودش می‌دهد؛ در نبود nonce اسکریپت تم بدون nonce می‌ماند و
+  مرورگر آن را اجرا نمی‌کند (fail-closed).
+- `next.config.ts`: فقط هدرهای پایه (`nosniff`, `X-Frame-Options`,
+  `Referrer-Policy`, `Permissions-Policy`, `X-DNS-Prefetch-Control` و HSTS در
+  production) را روی همهٔ مسیرها می‌گذارد؛ CSP دیگر آنجا ساخته نمی‌شود.
+- تست‌ها: `domain/security/csp.test.ts` ساخت/اعتبارسنجی/تفاوت dev و production
+  را می‌سنجد؛ `e2e/security-headers.spec.ts` nonce تازه در دو درخواست، nonce
+  یکسان همهٔ اسکریپت‌های HTML پاسخ، اجرای اسکریپت تم با nonce، نبود نقض CSP
+  هنگام hydration و مسدودشدن اسکریپت تزریقی بدون nonce را تأیید می‌کند.
+
 ## ۱۰. مرزهای Sprint 1–6
 
 داخل تا اینجا: احراز هویت، دوره/درس، کوییز سه‌نوعی و چرخشی، XP/سطح، پاداش
@@ -747,7 +774,10 @@ cooldown‌دار و بی‌صدا/ساعات آرام)، **S5-A: پت گوشه�
 اشتباه روزانهٔ پت، کارت‌های «امروز برای تو» و بازخورد مفهومی کوییز با پرچم‌های
 محیطی، و جست‌وجوی محتوای منتشرشده (`/search`)، امتیازدهی دوره (`CourseRating`)
 و گزارش محتوای نامناسب با صف رسیدگی ادمین (`ContentReport` + `AuditLog`).
+همچنین CSP اسکریپت‌ها سخت‌گیرانه شد و به‌جای `'unsafe-inline'` از nonce تازه
+در هر درخواست (`src/proxy.ts` + `src/app/layout.tsx`) استفاده می‌کند.
 
 خارج: تولید زندهٔ کوییز برای یادگیرنده، streaming Tutor، فعال‌بودن پیش‌فرض
-provider واقعی LLM (به‌صورت اختیاری با env روشن می‌شود)، و تأیید با فاصلهٔ
-پاسخ درست (تصمیم اقتصادی آینده؛ ADR-042).
+provider واقعی LLM (به‌صورت اختیاری با env روشن می‌شود)، تأیید با فاصلهٔ
+پاسخ درست (تصمیم اقتصادی آینده؛ ADR-042)، و CSP بدون `'unsafe-inline'` برای
+استایل/SRI.
