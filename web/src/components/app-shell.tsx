@@ -22,6 +22,7 @@ import {
   LayersIcon,
   MenuIcon,
   PawIcon,
+  SearchIcon,
   SparklesIcon,
   TargetIcon,
   TrophyIcon,
@@ -54,6 +55,12 @@ function navGroupsForRole(
     match: (path) => path.startsWith("/courses"),
     icon: BookIcon,
   };
+  const search: NavLink = {
+    href: "/search",
+    label: "جست‌وجو",
+    match: (path) => path.startsWith("/search"),
+    icon: SearchIcon,
+  };
   const teacherPanel: NavLink = {
     href: "/teacher/courses",
     label: "پنل معلم",
@@ -67,6 +74,7 @@ function navGroupsForRole(
         label: "فضای کاری",
         links: [
           courses,
+          search,
           teacherPanel,
           ...(role === "ADMIN"
             ? [
@@ -105,6 +113,7 @@ function navGroupsForRole(
   // Compete and Me. Every route stays reachable; grouping is the only change.
   const learning: NavLink[] = [
     courses,
+    search,
     {
       href: "/dashboard",
       label: "پیشرفت من",

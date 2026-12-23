@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { QuizForm } from "@/components/quiz-form";
+import { ContentReportForm } from "@/components/content-report-form";
 import { XpAmount } from "@/components/xp-amount";
 import { ArchitectureMotif } from "@/components/architecture-motif";
 import { BookIcon, BoltIcon, CheckIcon, TargetIcon } from "@/components/icons";
@@ -15,6 +16,12 @@ import { isFeatureEnabled } from "@/lib/features";
 
 type LessonPageProps = {
   params: Promise<{ slug: string; lessonSlug: string }>;
+  searchParams: Promise<{ ok?: string; error?: string }>;
+};
+
+const OK_MESSAGES: Record<string, string> = {
+  reported: "گزارشت برای بررسی به مدیر ارسال شد.",
+  already_reported: "قبلاً این درس را گزارش کرده‌ای؛ گزارش تو در صف بررسی است.",
 };
 
 export async function generateMetadata({ params }: LessonPageProps): Promise<Metadata> {
@@ -40,8 +47,9 @@ export async function generateMetadata({ params }: LessonPageProps): Promise<Met
   };
 }
 
-export default async function LessonPage({ params }: LessonPageProps) {
+export default async function LessonPage({ params, searchParams }: LessonPageProps) {
   const { slug, lessonSlug } = await params;
+  const { ok, error } = await searchParams;
   const user = await requireUser(`/courses/${slug}/lessons/${lessonSlug}`);
 
   const lesson = await getLessonForLearner(slug, lessonSlug, user.id);
@@ -74,6 +82,24 @@ export default async function LessonPage({ params }: LessonPageProps) {
         <span className="text-line-strong">/</span>
         <span className="text-ink-soft">{lesson.title}</span>
       </nav>
+
+      {ok && OK_MESSAGES[ok] ? (
+        <p
+          role="status"
+          className="flex items-center gap-2 rounded-2xl border border-accent/25 bg-accent-soft px-4 py-3 text-sm font-semibold text-accent-ink"
+        >
+          <CheckIcon className="size-4 shrink-0" />
+          {OK_MESSAGES[ok]}
+        </p>
+      ) : null}
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-2xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger-ink"
+        >
+          {error}
+        </p>
+      ) : null}
 
       <header className="relative isolate overflow-hidden rounded-[2rem] border border-line bg-surface p-6 shadow-card sm:p-8">
         <div
@@ -224,6 +250,13 @@ export default async function LessonPage({ params }: LessonPageProps) {
           />
         </div>
       </section>
+
+      <ContentReportForm
+        targetType="LESSON"
+        courseSlug={lesson.course.slug}
+        lessonSlug={lesson.slug}
+        returnTo={`/courses/${lesson.course.slug}/lessons/${lesson.slug}`}
+      />
     </div>
   );
 }

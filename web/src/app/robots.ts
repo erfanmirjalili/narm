@@ -9,6 +9,7 @@ export default function robots(): MetadataRoute.Robots {
         "/api/",
         "/dashboard",
         "/courses",
+        "/search",
         "/review",
         "/notebook",
         "/cases",

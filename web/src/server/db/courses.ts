@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { pickVariant } from "@/domain/quiz-variant";
+import { getCourseRatingSummaries } from "@/server/db/content";
 
 export type CourseSummary = {
   slug: string;
@@ -8,6 +9,8 @@ export type CourseSummary = {
   description: string | null;
   lessonCount: number;
   completedCount: number;
+  ratingAverage: number | null;
+  ratingCount: number;
 };
 
 export async function listPublishedCourses(userId: string): Promise<CourseSummary[]> {
@@ -15,6 +18,7 @@ export async function listPublishedCourses(userId: string): Promise<CourseSummar
     where: { status: "PUBLISHED" },
     orderBy: { createdAt: "asc" },
     select: {
+      id: true,
       slug: true,
       title: true,
       description: true,
@@ -22,24 +26,32 @@ export async function listPublishedCourses(userId: string): Promise<CourseSummar
     },
   });
 
-  const completedRows = await prisma.lessonAttempt.findMany({
-    where: {
-      userId,
-      completedAt: { not: null },
-      lesson: { course: { status: "PUBLISHED" } },
-    },
-    distinct: ["lessonId"],
-    select: { lessonId: true },
-  });
+  const [completedRows, ratingsByCourseId] = await Promise.all([
+    prisma.lessonAttempt.findMany({
+      where: {
+        userId,
+        completedAt: { not: null },
+        lesson: { course: { status: "PUBLISHED" } },
+      },
+      distinct: ["lessonId"],
+      select: { lessonId: true },
+    }),
+    getCourseRatingSummaries(courses.map((course) => course.id)),
+  ]);
   const completedLessonIds = new Set(completedRows.map((row) => row.lessonId));
 
-  return courses.map((course) => ({
-    slug: course.slug,
-    title: course.title,
-    description: course.description,
-    lessonCount: course.lessons.length,
-    completedCount: course.lessons.filter((lesson) => completedLessonIds.has(lesson.id)).length,
-  }));
+  return courses.map((course) => {
+    const rating = ratingsByCourseId[course.id] ?? { average: null, count: 0 };
+    return {
+      slug: course.slug,
+      title: course.title,
+      description: course.description,
+      lessonCount: course.lessons.length,
+      completedCount: course.lessons.filter((lesson) => completedLessonIds.has(lesson.id)).length,
+      ratingAverage: rating.average,
+      ratingCount: rating.count,
+    };
+  });
 }
 
 export type CourseMeta = {

@@ -18,6 +18,17 @@ export function formatFaNumber(value: number): string {
   return safe < 0 ? `−${localised}` : localised;
 }
 
+/** Formats a finite number with Persian digits, up to `maximumFractionDigits`. */
+export function formatFaDecimal(
+  value: number,
+  maximumFractionDigits: number = 1,
+): string {
+  if (!Number.isFinite(value)) return "۰";
+  return new Intl.NumberFormat("fa-IR", {
+    maximumFractionDigits,
+  }).format(value);
+}
+
 /** Persian-date label (Solar Hijri via `fa-IR`) in the app timezone. */
 export function formatFaDate(
   value: Date,

@@ -13,6 +13,8 @@ import {
 } from "@/components/icons";
 import { ArchitectureMotif } from "@/components/architecture-motif";
 import { SectionHeader } from "@/components/ui";
+import { ContentReportForm } from "@/components/content-report-form";
+import { CourseRatingSection, RatingBadge } from "@/components/course-rating";
 import { MASTERY_LABEL } from "@/domain/learning/mastery";
 import { buildCourseChapters } from "@/domain/learning/course-chapters";
 import { featuredArenaScenario } from "@/domain/arena/catalog";
@@ -21,10 +23,18 @@ import { getCoursePath } from "@/server/services/course-path";
 import { getPublishedCourseMeta } from "@/server/db/courses";
 import { requireUser } from "@/server/auth/guards";
 import { enrollAction } from "@/server/actions/enrollment";
+import { getCourseRatingView } from "@/server/services/content";
 import { RULES } from "@/domain/gamification/rules";
 
 type CoursePageProps = {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ ok?: string; error?: string }>;
+};
+
+const OK_MESSAGES: Record<string, string> = {
+  rating: "امتیاز تو ثبت شد و میانگین دوره به‌روز شد.",
+  reported: "گزارشت برای بررسی به مدیر ارسال شد.",
+  already_reported: "قبلاً این محتوا را گزارش کرده‌ای؛ گزارش تو در صف بررسی است.",
 };
 
 export async function generateMetadata({ params }: CoursePageProps): Promise<Metadata> {
@@ -45,13 +55,15 @@ function fa(value: number): string {
   return value.toLocaleString("fa-IR");
 }
 
-export default async function CoursePage({ params }: CoursePageProps) {
+export default async function CoursePage({ params, searchParams }: CoursePageProps) {
   const { slug } = await params;
+  const { ok, error } = await searchParams;
   const user = await requireUser(`/courses/${slug}`);
   const data = await getCoursePath(slug, user.id, new Date());
 
   if (!data) notFound();
   const { course, path } = data;
+  const ratingView = await getCourseRatingView(course.id, user.id);
 
   const completedCount = path.completedCount;
   const coursePercent =
@@ -75,6 +87,24 @@ export default async function CoursePage({ params }: CoursePageProps) {
         <span className="text-line-strong">/</span>
         <span className="text-ink-soft">{course.title}</span>
       </nav>
+
+      {ok && OK_MESSAGES[ok] ? (
+        <p
+          role="status"
+          className="flex items-center gap-2 rounded-2xl border border-accent/25 bg-accent-soft px-4 py-3 text-sm font-semibold text-accent-ink"
+        >
+          <CheckIcon className="size-4 shrink-0" />
+          {OK_MESSAGES[ok]}
+        </p>
+      ) : null}
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-2xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger-ink"
+        >
+          {error}
+        </p>
+      ) : null}
 
       <header className="relative isolate overflow-hidden rounded-[2rem] bg-inverse-bg p-6 text-inverse-text shadow-2xl ring-1 ring-inverse-border sm:p-8">
         <div aria-hidden="true" className="arcade-grid pointer-events-none absolute inset-0 opacity-45" />
@@ -116,6 +146,11 @@ export default async function CoursePage({ params }: CoursePageProps) {
               <span className="rounded-full bg-inverse-success-soft px-3 py-1 text-inverse-success">
                 {fa(coursePercent)}٪ پیشرفت
               </span>
+              <RatingBadge
+                average={ratingView.summary.average}
+                count={ratingView.summary.count}
+                inverse
+              />
             </div>
 
             <div className="mt-5 max-w-md">
@@ -159,6 +194,13 @@ export default async function CoursePage({ params }: CoursePageProps) {
           </div>
         </div>
       </header>
+
+      <CourseRatingSection
+        courseSlug={course.slug}
+        summary={ratingView.summary}
+        myRating={ratingView.myRating}
+        returnTo={`/courses/${course.slug}`}
+      />
 
       {!course.enrolled ? (
         <form
@@ -454,6 +496,12 @@ export default async function CoursePage({ params }: CoursePageProps) {
           </section>
         ) : null}
       </section>
+
+      <ContentReportForm
+        targetType="COURSE"
+        courseSlug={course.slug}
+        returnTo={`/courses/${course.slug}`}
+      />
     </div>
   );
 }

@@ -89,6 +89,9 @@ model User {
   weeklyPlans            WeeklyPlan[]
   passwordResetTokens    PasswordResetToken[]
   leagueMemberships      LeagueMembership[]
+  courseRatings          CourseRating[]
+  contentReports         ContentReport[]   @relation("ContentReportReporter")
+  resolvedContentReports ContentReport[]   @relation("ContentReportResolver")
 }
 
 /// Learner-controlled preferences (S4-C). One row per user; it never affects
@@ -314,6 +317,8 @@ model Course {
   reviewedBy  User?        @relation("CourseReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   lessons     Lesson[]
   enrollments Enrollment[]
+  reports     ContentReport[]
+  ratings     CourseRating[]
 
   @@index([status])
   @@index([authorId])
@@ -339,6 +344,7 @@ model Lesson {
   caseFiles        CaseFile[]
   petMistakes      PetMistake[]
   personalRules    PersonalRule[]
+  reports          ContentReport[]
 
   @@unique([courseId, slug])
   @@index([courseId, order])
@@ -643,6 +649,8 @@ enum AuditAction {
   AI_USER_SUSPENDED
   AI_USER_RESTORED
   AI_SETTINGS_UPDATED
+  CONTENT_REPORT_RESOLVED
+  CONTENT_REPORT_DISMISSED
 }
 
 /// Immutable trail of teacher/admin actions. `meta` must never hold secrets.
@@ -1123,4 +1131,76 @@ model PasswordResetToken {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------------------
+// Content discovery and feedback - additive. Search reads published content;
+// ratings and reports are learner feedback and never affect XP, streaks or
+// lesson access. A report is one row per reporter/target and is resolved by an
+// admin with an AuditLog entry.
+// ---------------------------------------------------------------------------
+
+enum ContentReportTarget {
+  COURSE
+  LESSON
+}
+
+enum ContentReportReason {
+  INAPPROPRIATE
+  MISLEADING
+  SPAM
+  OTHER
+}
+
+enum ContentReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+/// A learner's inappropriate-content report for a published course or lesson.
+/// `targetKey` (`course:<id>` / `lesson:<id>`) makes repeated reports idempotent
+/// even though the target is stored as explicit FKs for referential integrity.
+model ContentReport {
+  id             String              @id @default(cuid())
+  reporterId     String
+  targetType     ContentReportTarget
+  targetKey      String
+  courseId       String
+  lessonId       String?
+  reason         ContentReportReason
+  note           String?
+  status         ContentReportStatus  @default(OPEN)
+  resolvedById   String?
+  resolvedAt     DateTime?
+  resolutionNote String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  reporter   User    @relation("ContentReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  resolvedBy User?   @relation("ContentReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  course     Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lesson     Lesson? @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([reporterId, targetKey])
+  @@index([status, createdAt])
+  @@index([courseId])
+  @@index([lessonId])
+}
+
+/// One 1–5 star rating per learner/course. Rating again updates `value`; the
+/// average is derived from these rows and never grants XP or changes access.
+model CourseRating {
+  id        String   @id @default(cuid())
+  userId    String
+  courseId  String
+  value     Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+  @@index([courseId])
 }

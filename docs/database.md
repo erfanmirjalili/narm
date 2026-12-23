@@ -209,6 +209,20 @@ erDiagram
 | enumها | `EvidenceKind` (`DIAGNOSE/APPLY/DELAYED/CONFIDENCE`)، `HelpLevel` (`NONE/HINT/FULL`)، `LearningEvidenceSource`، `VerificationKind` (`TRANSFER/RECALL`)، `CaseStatus`، `CaseStage` | — |
 | `Question.misconception/takeaway` | بازخورد مفهومی اختیاری تألیف‌شده | nullable؛ fallback در دامنه |
 
+### ۳٫۲ جدول‌های جست‌وجو، امتیاز و گزارش (Sprint 6)
+
+| جدول / enum | نقش | قید یکتا / ایندکس مهم |
+|---|---|---|
+| `CourseRating` | یک امتیاز ۱–۵ برای هر یادگیرنده/دوره؛ رأی دوباره همان ردیف را به‌روز می‌کند | `(userId, courseId)` یکتا؛ index `(courseId)`؛ FK کاربر/دوره آبشاری؛ میانگین/شمارش مشتق و بدون ستون ذخیره‌شده |
+| `ContentReport` | گزارش محتوای نامناسب دوره/درس + وضعیت و نتیجهٔ رسیدگی ادمین | `(reporterId, targetKey)` یکتا؛ index `(status, createdAt)`, `(courseId)`, `(lessonId)`؛ FK گزارش‌دهنده/دوره/درس آبشاری و `resolvedById` `SetNull` |
+| enumهای گزارش | `ContentReportTarget` (`COURSE/LESSON`)، `ContentReportReason` (`INAPPROPRIATE/MISLEADING/SPAM/OTHER`)، `ContentReportStatus` (`OPEN/RESOLVED/DISMISSED`) | `targetType` با وجود `lessonId` هم‌خوان است و `targetKey` به شکل `course:<id>` یا `lesson:<id>` |
+| `AuditAction` جدید | `CONTENT_REPORT_RESOLVED` و `CONTENT_REPORT_DISMISSED` در `AuditLog` | `targetType=ContentReport` و `targetId=report.id`؛ `meta` فقط `targetKey`/`reason`/یادداشت غیرحساس دارد |
+
+`ContentReport` هم FK صریح (`courseId`/`lessonId`) برای یکپارچگی ارجاعی دارد و
+هم `targetKey` را برای یکتایی ضدتکرار نگه می‌دارد؛ `note` و `resolutionNote`
+اختیاری‌اند و در نبود متن `null` ذخیره می‌شوند. جست‌وجو جدول جداگانه ندارد و
+مستقیم از `Course`/`Lesson` منتشرشده و `CourseRating` می‌خواند.
+
 ## ۴. جدول‌های برنامه‌ریزی‌شده (S4)
 
 همهٔ جدول‌ها و فیلدهای برنامه‌ریزی‌شدهٔ Sprint 4 پیاده شدند (`AiUsageLog`،
@@ -310,6 +324,19 @@ erDiagram
     ساعات آرام انجام می‌شود. `lastReminderSentOn` حداکثر یک ارسال در هر روز
     محلی را تضمین می‌کند و `reminderUnsubscribeToken` یکتا با خاموش‌شدن `null`
     می‌شود؛ این ستون‌ها هیچ XP/نمره/دسترسی‌ای را تغییر نمی‌دهند.
+32. `CourseRating` برای هر `(userId, courseId)` حداکثر یک ردیف دارد و مقدار فقط
+    عدد صحیح ۱ تا ۵ است؛ رأی دوباره همان ردیف را به‌روز می‌کند. میانگین و شمارش
+    از همین ردیف‌ها مشتق‌اند و رأی هیچ `XpEvent`/استریک/دسترسی‌ای نمی‌سازد یا
+    تغییر نمی‌دهد.
+33. `ContentReport` برای هر `(reporterId, targetKey)` حداکثر یک ردیف دارد؛ هدف
+    باید دوره یا درس `PUBLISHED` باشد و `lessonId` فقط برای `targetType=LESSON`
+    پر می‌شود. گزارش تکراری یا هم‌زمان ردیف دوم نمی‌سازد و نام گزارش‌دهنده فقط
+    در مسیر ادمین خوانده می‌شود.
+34. هر گذار گزارش از `OPEN` به `RESOLVED`/`DISMISSED` فقط با نقش `ADMIN`، در
+    تراکنش با شرط `status=OPEN` و همراه با ثبت `resolvedById`/`resolvedAt`/
+    `resolutionNote` و یک `AuditLog` (`CONTENT_REPORT_RESOLVED` یا
+    `CONTENT_REPORT_DISMISSED`) انجام می‌شود؛ گزارش بسته‌شده تغییرناپذیر است و
+    این گذار XP/استریک/دسترسی را تغییر نمی‌دهد.
 
 ## ۶. استراتژی migration و seed
 
@@ -335,6 +362,10 @@ erDiagram
   سطح است؛ ایمیل/نام/داده حساس در آن نیست و متن پاسخ درست در حالت راهنما
   اصلاً در prompt قرار نمی‌گیرد.
 - `AuditLog.meta` نباید رمز یا کلید داشته باشد.
+- `ContentReport` شامل شناسهٔ گزارش‌دهنده و متن آزاد گزارش است؛ فهرست آن فقط در
+  `/admin/moderation` برای `ADMIN` خوانده می‌شود و در prompt هیچ provider AI
+  فرستاده نمی‌شود. `CourseRating` فقط مقدار عددی و کلید کاربر/دوره دارد و
+  میانگین/شمارش عمومی نمایش داده می‌شود.
 - زمان‌ها UTC؛ محاسبهٔ «روز» با منطقهٔ زمانی ثابت `Asia/Tehran` انجام می‌شود.
 - حذف حساب کاربر: حذف آبشاری + پاک‌شدن cache لیدربورد.
 
@@ -357,6 +388,8 @@ erDiagram
 | حق جایزهٔ پرونده | `CaseRewardClaim(userId, questionId)` یکتا + `(userId, createdAt)` |
 | شواهد و تسلط | `LearningEvidence(userId, lessonId, occurredAt)` + `(userId, kind, isCorrect)` + `eventKey` |
 | اشتباه روزانهٔ پت | `PetMistakeDay(userId, day)` یکتا + `(userId, createdAt)`؛ `PetMistake(active, order)` |
+| امتیاز دوره | `CourseRating(userId, courseId)` یکتا + `(courseId)` برای گروه‌بندی میانگین |
+| گزارش محتوا و صف | `ContentReport(status, createdAt)` برای صف `OPEN` + `(reporterId, targetKey)` یکتا + `(courseId)`/`(lessonId)` |
 
 ## ۹. نقشهٔ مهاجرت از فاز ۰
 
@@ -368,4 +401,4 @@ erDiagram
 | ۴ | `AiUsageLog`, `User.aiBlockedAt/aiBlockReason`, `AuditAction` جدید — migration `20261210104535_sprint4_ai_usage`؛ `User.timeZone/avatar` + `UserSetting` — migration `20261210130000_sprint4_profile_settings`؛ `Pet`, `PetReaction` — migration `20261210140000_sprint4_pet`؛ `AiSetting` + `AI_SETTINGS_UPDATED` — migration `20261210124438_sprint4_ai_settings` |
 | ۵ | `ResultShare` — migration `20261211140000_sprint5_result_share`؛ آواتار پیکسلی بدون تغییر schema (`20261213100000_pixel_avatars`) |
 | ۶ | enumهای شاهد/پرونده/پت، `LearningEvidence`، `CaseFile`، `CaseFileAnswer`، `CaseRewardClaim`، `PetMistake`، `PetMistakeOption`، `PetMistakeDay` و ستون‌های اختیاری `Question.misconception/takeaway` — migration `20261219000000_sprint6_learning_evidence` (فقط افزودنی، بدون backfill) |
-| ۶+ | `PasswordResetToken` — migration `20261222000000_password_reset`؛ `FriendInvite` — migration `20261222010000_friend_invites`؛ ستون‌های یادآور استریک روی `UserSetting` — migration `20261223000000_study_reminders` (فقط افزودنی، پیش‌فرض خاموش، بدون backfill)؛ `LeagueGroup`/`LeagueMembership` + enum `LeagueTier` — migration `20261223010000_weekly_leagues` (فقط افزودنی) |
+| ۶+ | `PasswordResetToken` — migration `20261222000000_password_reset`؛ `FriendInvite` — migration `20261222010000_friend_invites`؛ ستون‌های یادآور استریک روی `UserSetting` — migration `20261223000000_study_reminders` (فقط افزودنی، پیش‌فرض خاموش، بدون backfill)؛ `LeagueGroup`/`LeagueMembership` + enum `LeagueTier` — migration `20261223010000_weekly_leagues` (فقط افزودنی)؛ `ContentReport`/`CourseRating` + enumها و دو مقدار `AuditAction` — migration `20261223020000_content_feedback` (فقط افزودنی، بدون backfill) |
