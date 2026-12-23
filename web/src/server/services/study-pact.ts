@@ -1,4 +1,5 @@
 import "server-only";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { APP_TIME_ZONE } from "@/domain/local-day";
 import { formatFaNumber } from "@/domain/format";
@@ -40,6 +41,23 @@ type StudyPactRow = {
   targetLessons: number;
   acceptedAt: Date | null;
 };
+
+const PACT_SELECT = {
+  id: true,
+  pairKey: true,
+  weekKey: true,
+  requesterId: true,
+  responderId: true,
+  targetLessons: true,
+  acceptedAt: true,
+} as const;
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  );
+}
 
 function toRecord(row: StudyPactRow): StudyPactRecord {
   return {
@@ -102,39 +120,34 @@ export async function setStudyPact(
 
   const pair = await assertAcceptedFriend(actorId, friendId);
   const weekKey = studyPactWeek(now, timeZone).startDay;
-  const existing = await prisma.studyPact.findUnique({
+  let existing = await prisma.studyPact.findUnique({
     where: { pairKey_weekKey: { pairKey: pair.pairKey, weekKey } },
-    select: {
-      id: true,
-      pairKey: true,
-      weekKey: true,
-      requesterId: true,
-      responderId: true,
-      targetLessons: true,
-      acceptedAt: true,
-    },
+    select: PACT_SELECT,
   });
 
   if (!existing) {
-    const created = await prisma.studyPact.create({
-      data: {
-        pairKey: pair.pairKey,
-        weekKey,
-        requesterId: pair.requesterId,
-        responderId: pair.responderId,
-        targetLessons: target,
-      },
-      select: {
-        id: true,
-        pairKey: true,
-        weekKey: true,
-        requesterId: true,
-        responderId: true,
-        targetLessons: true,
-        acceptedAt: true,
-      },
-    });
-    return { outcome: "created", pact: toRecord(created) };
+    try {
+      const created = await prisma.studyPact.create({
+        data: {
+          pairKey: pair.pairKey,
+          weekKey,
+          requesterId: pair.requesterId,
+          responderId: pair.responderId,
+          targetLessons: target,
+        },
+        select: PACT_SELECT,
+      });
+      return { outcome: "created", pact: toRecord(created) };
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      // Another request created the same pair/week between our read and
+      // insert. Re-read it and apply the same update/unchanged rules.
+      existing = await prisma.studyPact.findUnique({
+        where: { pairKey_weekKey: { pairKey: pair.pairKey, weekKey } },
+        select: PACT_SELECT,
+      });
+      if (!existing) throw error;
+    }
   }
 
   if (existing.targetLessons === target) {
@@ -144,15 +157,7 @@ export async function setStudyPact(
   const updated = await prisma.studyPact.update({
     where: { id: existing.id },
     data: { targetLessons: target, acceptedAt: null },
-    select: {
-      id: true,
-      pairKey: true,
-      weekKey: true,
-      requesterId: true,
-      responderId: true,
-      targetLessons: true,
-      acceptedAt: true,
-    },
+    select: PACT_SELECT,
   });
   return { outcome: "updated", pact: toRecord(updated) };
 }
@@ -202,18 +207,27 @@ export async function acceptStudyPact(
     throw new StudyPactError("conflict", "این عهد مربوط به هفتهٔ گذشته است.");
   }
 
-  const updated = await prisma.studyPact.update({
-    where: { id: pact.id },
+  // The friendship may have been removed after the pact was offered.
+  await assertAcceptedFriend(actorId, pact.requesterId);
+
+  const claimed = await prisma.studyPact.updateMany({
+    where: { id: pact.id, acceptedAt: null },
     data: { acceptedAt: now },
-    select: {
-      id: true,
-      pairKey: true,
-      weekKey: true,
-      requesterId: true,
-      responderId: true,
-      targetLessons: true,
-      acceptedAt: true,
-    },
+  });
+  if (claimed.count === 0) {
+    const current = await prisma.studyPact.findUnique({
+      where: { id: pact.id },
+      select: PACT_SELECT,
+    });
+    if (!current) {
+      throw new StudyPactError("not_found", "این عهد مطالعه پیدا نشد.");
+    }
+    return { duplicate: true, pact: toRecord(current) };
+  }
+
+  const updated = await prisma.studyPact.findUniqueOrThrow({
+    where: { id: pact.id },
+    select: PACT_SELECT,
   });
   return { duplicate: false, pact: toRecord(updated) };
 }

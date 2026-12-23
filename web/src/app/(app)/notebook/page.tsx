@@ -3,10 +3,12 @@ import Link from "next/link";
 import { BookIcon, CheckIcon, SparklesIcon } from "@/components/icons";
 import { PageHeader, SectionHeader } from "@/components/ui";
 import { formatFaNumber } from "@/domain/format";
+import { APP_TIME_ZONE } from "@/domain/local-day";
 import {
   PERSONAL_RULE_MAX,
   PERSONAL_RULE_MIN,
 } from "@/domain/learning/notebook";
+import { isSupportedTimeZone } from "@/domain/settings/options";
 import { savePersonalRuleAction } from "@/server/actions/notebook";
 import { requireUser } from "@/server/auth/guards";
 import { getNotebook } from "@/server/services/notebook";
@@ -19,15 +21,17 @@ type NotebookPageProps = {
   searchParams: Promise<{ ok?: string; error?: string }>;
 };
 
-const dateFormat = new Intl.DateTimeFormat("fa-IR", {
-  dateStyle: "medium",
-  timeZone: "Asia/Tehran",
-});
-
 export default async function NotebookPage({ searchParams }: NotebookPageProps) {
   const user = await requireUser("/notebook");
   const { ok, error } = await searchParams;
   const notebook = await getNotebook(user.id);
+  const timeZone = isSupportedTimeZone(user.timeZone)
+    ? user.timeZone
+    : APP_TIME_ZONE;
+  const dateFormat = new Intl.DateTimeFormat("fa-IR", {
+    dateStyle: "medium",
+    timeZone,
+  });
 
   return (
     <div className="space-y-6" data-testid="notebook-page">

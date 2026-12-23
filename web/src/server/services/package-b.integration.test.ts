@@ -754,8 +754,17 @@ describe.skipIf(!hasDatabase)("Package B services (integration)", () => {
 
     it("creates one pact per pair and week, normalizing the pair", async () => {
       const pair = pactPair;
-      const created = await setStudyPact(users.pactA, users.pactB, 3, pactNow);
-      expect(created.outcome).toBe("created");
+      // Two reversed requests race on the unique pair/week key: one creates
+      // the row and the other converges on it instead of throwing P2002.
+      const results = await Promise.all([
+        setStudyPact(users.pactA, users.pactB, 3, pactNow),
+        setStudyPact(users.pactB, users.pactA, 3, pactNow),
+      ]);
+      const created = results.find((result) => result.outcome === "created");
+      if (!created) throw new Error("expected one request to create the pact");
+      const same = results.find((result) => result !== created)!;
+      expect(same.outcome).toBe("unchanged");
+      expect(same.pact.id).toBe(created.pact.id);
       expect(created.pact).toMatchObject({
         pairKey: pair.pairKey,
         weekKey: studyPactWeek(pactNow).startDay,
@@ -763,11 +772,6 @@ describe.skipIf(!hasDatabase)("Package B services (integration)", () => {
         accepted: false,
         acceptedAt: null,
       });
-
-      // Reversed actors hit the same row and unchanged target is a no-op.
-      const same = await setStudyPact(users.pactB, users.pactA, 3, pactNow);
-      expect(same.outcome).toBe("unchanged");
-      expect(same.pact.id).toBe(created.pact.id);
 
       const changed = await setStudyPact(users.pactB, users.pactA, 4, pactNow);
       expect(changed.outcome).toBe("updated");
@@ -839,21 +843,46 @@ describe.skipIf(!hasDatabase)("Package B services (integration)", () => {
         ),
       ).rejects.toMatchObject({ code: "conflict" });
 
-      const accepted = await acceptStudyPact(
-        pair.responderId,
-        pact.id,
-        pactNow,
-      );
-      expect(accepted.duplicate).toBe(false);
-      expect(accepted.pact.accepted).toBe(true);
-      expect(accepted.pact.acceptedAt).not.toBeNull();
+      const accepts = await Promise.all([
+        acceptStudyPact(pair.responderId, pact.id, pactNow),
+        acceptStudyPact(pair.responderId, pact.id, pactNow),
+      ]);
+      const accepted = accepts.find((result) => !result.duplicate);
+      const duplicate = accepts.find((result) => result.duplicate);
+      expect(accepted).toBeDefined();
+      expect(duplicate).toBeDefined();
+      expect(accepted!.pact.accepted).toBe(true);
+      expect(accepted!.pact.acceptedAt).not.toBeNull();
+    });
 
-      const duplicate = await acceptStudyPact(
-        pair.responderId,
-        pact.id,
+    it("refuses acceptance after the friendship was removed", async () => {
+      const pair = studyPactPair(users.pactC, users.pactPending)!;
+      await prisma.friendship.create({
+        data: {
+          requesterId: pair.requesterId,
+          addresseeId: pair.responderId,
+          pairKey: pair.pairKey,
+          status: "ACCEPTED",
+        },
+      });
+      const offered = await setStudyPact(
+        users.pactC,
+        users.pactPending,
+        3,
         pactNow,
       );
-      expect(duplicate.duplicate).toBe(true);
+      expect(offered.outcome).toBe("created");
+
+      await prisma.friendship.delete({ where: { pairKey: pair.pairKey } });
+      await expect(
+        acceptStudyPact(pair.responderId, offered.pact.id, pactNow),
+      ).rejects.toMatchObject({ code: "forbidden" });
+
+      const row = await prisma.studyPact.findUniqueOrThrow({
+        where: { id: offered.pact.id },
+        select: { acceptedAt: true },
+      });
+      expect(row.acceptedAt).toBeNull();
     });
 
     it("derives both sides' progress from completed lessons in the pact week", async () => {
