@@ -370,6 +370,12 @@ describe.skipIf(!hasDatabase)("companion that remembers (integration)", () => {
     const bond = await getPetBond(ids.facts, NOW);
     expect(bond).toEqual({ name: "مهر", species: "DOG", stage: "SMALL", bonus: 1 });
 
+    const presence = await getPetPresence(
+      { id: ids.facts, streak: 0, timeZone: ZONE, lastActiveDay: null },
+      NOW,
+    );
+    expect(presence).toMatchObject({ species: "DOG", stage: "SMALL" });
+
     const petBefore = await prisma.pet.findUniqueOrThrow({
       where: { userId: ids.facts },
       select: { updatedAt: true, name: true, accessoryKey: true },
@@ -434,6 +440,12 @@ describe.skipIf(!hasDatabase)("companion that remembers (integration)", () => {
       growthScore: 90,
       todayGrowth: 30,
     });
+    await expect(
+      getPetPresence(
+        { id: ids.teen, streak: 0, timeZone: ZONE, lastActiveDay: null },
+        NOW,
+      ),
+    ).resolves.toMatchObject({ species: "CRAB", stage: "TEEN" });
     expect(teen.accessories.map((item) => [item.key, item.unlocked])).toEqual([
       ["bookmark", true],
       ["scarf", true],

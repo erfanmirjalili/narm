@@ -102,6 +102,8 @@ export async function GET(
         streak={share.streak}
         level={share.level}
         petLabel={petLabel}
+        petSpecies={share.petSpecies}
+        petStage={share.petStage}
         percent={sharePercent(share.score, share.maxScore)}
         cta={text.cta}
       />

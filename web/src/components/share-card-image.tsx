@@ -1,5 +1,8 @@
+import type { ReactNode } from "react";
 import { BrandMark } from "@/components/brand-mark";
 import { OgRtlText } from "@/components/og-rtl-text";
+import type { PetSpecies, PetStage } from "@/domain/pet";
+import { petCharacterImageDataUri } from "@/server/og/pet-art";
 
 export type ShareCardFormat = "story" | "square" | "og";
 
@@ -18,12 +21,14 @@ function Stat({
   padding,
   labelSize,
   valueSize,
+  children,
 }: {
   label: string;
   value: string;
   padding: number;
   labelSize: number;
   valueSize: number;
+  children?: ReactNode;
 }) {
   return (
     <div
@@ -43,16 +48,18 @@ function Stat({
         text={label}
         style={{ fontSize: labelSize, color: "#a5b4fc" }}
       />
-      <OgRtlText
-        text={value}
-        style={{
-          marginTop: 6,
-          fontSize: valueSize,
-          fontWeight: 700,
-          lineHeight: 1.35,
-          textAlign: "center",
-        }}
-      />
+      {children ?? (
+        <OgRtlText
+          text={value}
+          style={{
+            marginTop: 6,
+            fontSize: valueSize,
+            fontWeight: 700,
+            lineHeight: 1.35,
+            textAlign: "center",
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -67,6 +74,8 @@ export function ShareCardImage({
   streak,
   level,
   petLabel,
+  petSpecies = null,
+  petStage = null,
   percent,
   cta,
 }: {
@@ -79,11 +88,26 @@ export function ShareCardImage({
   streak: number;
   level: number;
   petLabel: string | null;
+  petSpecies?: PetSpecies | null;
+  petStage?: PetStage | null;
   percent: number;
   cta: string;
 }) {
   const og = format === "og";
   const square = format === "square";
+  const petArtHeight = og ? 44 : square ? 62 : 82;
+  const petArtWidth = Math.round((petArtHeight * 240) / 280);
+  const petCaptionSize = og ? 16 : square ? 20 : 24;
+  const petArt =
+    petSpecies && petStage
+      ? petCharacterImageDataUri({
+          species: petSpecies,
+          stage: petStage,
+          pose: "happy",
+          width: petArtWidth,
+          height: petArtHeight,
+        })
+      : null;
 
   const pad = og ? 48 : square ? 60 : 72;
   const logo = og ? 62 : square ? 80 : 92;
@@ -297,14 +321,46 @@ export function ShareCardImage({
             labelSize={statLabel}
             valueSize={statValue}
           />
-          {petLabel ? (
+          {petLabel || petArt ? (
             <Stat
               label="پت"
-              value={petLabel}
+              value={petLabel ?? ""}
               padding={og ? 8 : 14}
               labelSize={statLabel}
               valueSize={og ? 18 : square ? 22 : 26}
-            />
+            >
+              {petArt ? (
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    marginTop: 2,
+                  }}
+                >
+                  {/* Satori supports intrinsic img data URIs; next/image is not available there. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={petArt}
+                    width={petArtWidth}
+                    height={petArtHeight}
+                    alt=""
+                  />
+                  {petLabel ? (
+                    <OgRtlText
+                      text={petLabel}
+                      style={{
+                        marginTop: 2,
+                        fontSize: petCaptionSize,
+                        fontWeight: 700,
+                        lineHeight: 1.35,
+                        textAlign: "center",
+                      }}
+                    />
+                  ) : null}
+                </div>
+              ) : undefined}
+            </Stat>
           ) : null}
         </div>
       </div>

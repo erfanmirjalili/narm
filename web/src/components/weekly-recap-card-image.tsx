@@ -1,6 +1,8 @@
 import { BrandMark } from "@/components/brand-mark";
 import { OgRtlText } from "@/components/og-rtl-text";
 import { formatFaNumber } from "@/domain/format";
+import type { PetSpecies, PetStage } from "@/domain/pet";
+import { petCharacterImageDataUri } from "@/server/og/pet-art";
 
 export type WeeklyRecapCardFormat = "story" | "square" | "og";
 
@@ -69,6 +71,8 @@ export function WeeklyRecapCardImage({
   level,
   focusLesson,
   petLabel,
+  petSpecies = null,
+  petStage = null,
 }: {
   format: WeeklyRecapCardFormat;
   name: string | null;
@@ -81,9 +85,23 @@ export function WeeklyRecapCardImage({
   level: number;
   focusLesson: string | null;
   petLabel: string | null;
+  petSpecies?: PetSpecies | null;
+  petStage?: PetStage | null;
 }) {
   const og = format === "og";
   const square = format === "square";
+  const petArtHeight = og ? 30 : square ? 40 : 48;
+  const petArtWidth = Math.round((petArtHeight * 240) / 280);
+  const petArt =
+    petSpecies && petStage
+      ? petCharacterImageDataUri({
+          species: petSpecies,
+          stage: petStage,
+          pose: "happy",
+          width: petArtWidth,
+          height: petArtHeight,
+        })
+      : null;
 
   const pad = og ? 44 : square ? 60 : 76;
   const logo = og ? 58 : square ? 78 : 88;
@@ -354,10 +372,13 @@ export function WeeklyRecapCardImage({
               style={{ fontSize: bodySize }}
             />
           </div>
-          {petLabel ? (
+          {petLabel || petArt ? (
             <div
               style={{
                 display: "flex",
+                flexDirection: "row",
+                alignItems: "center",
+                gap: og ? 4 : 6,
                 padding: `${og ? 5 : 7}px ${og ? 12 : 16}px`,
                 borderRadius: 9999,
                 background: "rgba(255,255,255,0.08)",
@@ -365,7 +386,21 @@ export function WeeklyRecapCardImage({
                 color: "#e2e8f0",
               }}
             >
-              <OgRtlText text={petLabel} style={{ fontSize: bodySize }} />
+              {petArt ? (
+                <>
+                  {/* Satori supports intrinsic img data URIs; next/image is not available there. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={petArt}
+                    width={petArtWidth}
+                    height={petArtHeight}
+                    alt=""
+                  />
+                </>
+              ) : null}
+              {petLabel ? (
+                <OgRtlText text={petLabel} style={{ fontSize: bodySize }} />
+              ) : null}
             </div>
           ) : null}
         </div>

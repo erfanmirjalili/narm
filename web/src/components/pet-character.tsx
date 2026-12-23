@@ -1426,6 +1426,8 @@ export function PetCharacter({
   stage,
   pose = "idle",
   className = "",
+  width,
+  height,
   label,
   title,
   decorative = false,
@@ -1434,6 +1436,9 @@ export function PetCharacter({
   stage: PetStage;
   pose?: PetCharacterPose;
   className?: string;
+  /** Explicit SVG dimensions are required by rasterizers such as Satori. */
+  width?: number | string;
+  height?: number | string;
   label?: string;
   title?: string;
   decorative?: boolean;
@@ -1447,7 +1452,10 @@ export function PetCharacter({
 
   return (
     <svg
+      xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 240 280"
+      width={width}
+      height={height}
       role={decorative ? undefined : "img"}
       aria-label={decorative ? undefined : aria}
       aria-hidden={decorative ? true : undefined}
@@ -1455,7 +1463,6 @@ export function PetCharacter({
       data-pet-stage={stageKey}
       data-pet-pose={pose}
       className={className}
-      xmlns="http://www.w3.org/2000/svg"
     >
       {decorative ? null : <title>{heading}</title>}
       <CharacterDefs species={species} palette={palette} />

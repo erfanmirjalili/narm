@@ -38,11 +38,34 @@ async function signIn(page: Page, email: string) {
   await expect(page).toHaveURL(/\/courses/);
 }
 
+/** UTC-midnight marker for the Tehran local calendar day `offset` days ago. */
+function localDayMarker(offset = 0): Date {
+  const key = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Tehran",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const base = Date.parse(`${key}T00:00:00.000Z`);
+  return new Date(base - offset * 24 * 60 * 60 * 1000);
+}
+
 test.beforeAll(async () => {
   const learnerId = await createUser(users.learner, "یادگیرنده بدون پت شناور", "LEARNER");
   await createUser(users.teacher, "معلم بدون پت شناور", "TEACHER");
   await prisma.pet.create({
     data: { userId: learnerId, species: "CRAB" },
+  });
+  // Four local days with two completed lessons each = 4 × 24 = 96 growth,
+  // which reaches TEEN so the tests prove the exact stage is rendered.
+  await prisma.streakDay.createMany({
+    data: [0, 1, 2, 3].map((offset) => ({
+      userId: learnerId,
+      day: localDayMarker(offset),
+      lessonsCompleted: 2,
+      totalAnswers: 2,
+      correctAnswers: 2,
+    })),
   });
 });
 
@@ -60,9 +83,10 @@ test("learner pages have no floating pet while the sidebar avatar and pet room r
   const petLink = rail.getByRole("link", { name: "پت من", exact: true });
   await expect(petLink).toBeVisible();
   // The chosen pet replaces the generic paw icon inside the existing nav item.
-  await expect(
-    petLink.locator('svg[role="img"][aria-label="خرچنگ"]'),
-  ).toHaveCount(1);
+  const railAvatar = petLink.locator('svg[role="img"][aria-label="خرچنگ"]');
+  await expect(railAvatar).toHaveCount(1);
+  await expect(railAvatar).toHaveAttribute("data-pet-character", "CRAB");
+  await expect(railAvatar).toHaveAttribute("data-pet-stage", "TEEN");
 
   for (const path of ["/dashboard", "/courses", "/cases", "/review"]) {
     await page.goto(path);
@@ -72,8 +96,21 @@ test("learner pages have no floating pet while the sidebar avatar and pet room r
     await expect(page.locator(".corner-pet-anchor")).toHaveCount(0);
   }
 
+  // The dashboard companion card renders the same exact stage as the rail.
+  await page.goto("/dashboard");
+  const cardAvatar = page
+    .getByTestId("today-pet-card")
+    .locator("svg[data-pet-character]");
+  await expect(cardAvatar).toHaveCount(1);
+  await expect(cardAvatar).toHaveAttribute("data-pet-character", "CRAB");
+  await expect(cardAvatar).toHaveAttribute("data-pet-stage", "TEEN");
+
   await page.goto("/pet");
   await expect(page.getByRole("heading", { name: "اتاق پت" })).toBeVisible();
+  await expect(page.getByTestId("pet-avatar").first()).toHaveAttribute(
+    "data-stage",
+    "TEEN",
+  );
   await expect(page.getByTestId("pet-studio")).toBeVisible();
   await expect(page.getByTestId("corner-pet")).toHaveCount(0);
 });

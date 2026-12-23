@@ -25,13 +25,10 @@ export const PET_EVENTS = [
 ] as const;
 export type PetEvent = (typeof PET_EVENTS)[number];
 
-export const PET_SPECIES_META: Record<
-  PetSpecies,
-  { label: string; glyph: string }
-> = {
-  DOG: { label: "سگ", glyph: "🐶" },
-  CAT: { label: "گربه", glyph: "🐱" },
-  CRAB: { label: "خرچنگ", glyph: "🦀" },
+export const PET_SPECIES_META: Record<PetSpecies, { label: string }> = {
+  DOG: { label: "سگ" },
+  CAT: { label: "گربه" },
+  CRAB: { label: "خرچنگ" },
 };
 
 /**

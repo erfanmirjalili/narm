@@ -27,6 +27,15 @@ test("shares a result with a hidden name, renders the card and revokes it", asyn
   await page.getByRole("button", { name: "ساخت حساب" }).click();
   await expect(page).toHaveURL(/\/courses/);
 
+  // Give the learner an adopted companion so the share card must rasterize it.
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { email },
+    select: { id: true },
+  });
+  await prisma.pet.create({
+    data: { userId: user.id, name: "نارنج", species: "CAT" },
+  });
+
   await page.getByRole("link", { name: /مبانی طراحی سیستم/ }).click();
   await expect(
     page.getByRole("heading", { name: "مبانی طراحی سیستم" }),
@@ -50,9 +59,19 @@ test("shares a result with a hidden name, renders the card and revokes it", asyn
   await expect(page.getByText("یک دانشجو در درس", { exact: false })).toBeVisible();
   await expect(page.getByText("کاربر آزمایشی")).toHaveCount(0);
 
-  const card = await page.request.get(`${shareUrl}/card?format=og`);
-  expect(card.status()).toBe(200);
-  expect(card.headers()["content-type"]).toContain("image/png");
+  for (const [format, width, height] of [
+    ["og", 1200, 630],
+    ["square", 1080, 1080],
+    ["story", 1080, 1920],
+  ] as const) {
+    const card = await page.request.get(`${shareUrl}/card?format=${format}`);
+    expect(card.status(), `share card ${format}`).toBe(200);
+    expect(card.headers()["content-type"]).toContain("image/png");
+    const cardBody = await card.body();
+    expect(cardBody.length).toBeGreaterThan(10_000);
+    expect(cardBody.readUInt32BE(16)).toBe(width);
+    expect(cardBody.readUInt32BE(20)).toBe(height);
+  }
 
   await page.getByRole("button", { name: "لغو این لینک عمومی" }).click();
   await expect(page).toHaveURL(/\/dashboard/);

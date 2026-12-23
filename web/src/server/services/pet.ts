@@ -42,7 +42,11 @@ import {
   type SceneBucket,
 } from "@/domain/pet-room";
 import { getWeakLessons } from "@/server/db/adaptive";
-import { loadCompanionMemories, loadCompanionProgress } from "@/server/db/companion";
+import {
+  loadCompanionGrowthScore,
+  loadCompanionMemories,
+  loadCompanionProgress,
+} from "@/server/db/companion";
 import { getReviewCandidateIds } from "@/server/db/review";
 
 export class PetError extends Error {
@@ -290,7 +294,8 @@ export type PetPresence = {
 /**
  * Companion presence for a signed-in learner. A missing `Pet` row means the
  * learner has not chosen a companion yet, so the sidebar keeps the default paw
- * icon.
+ * icon. Uses the growth-only loader so every page load only reads the three
+ * fact tables needed for the exact stage.
  */
 export async function getPetPresence(
   user: {
@@ -304,11 +309,15 @@ export async function getPetPresence(
   const pet = await loadPet(user.id);
   if (!pet) return null;
 
-  const progress = await loadCompanionProgress(user.id, now, user.timeZone);
+  const growthScore = await loadCompanionGrowthScore(
+    user.id,
+    user.timeZone,
+    now,
+  );
 
   return {
     species: pet.species,
-    stage: companionStageFor(progress.growthScore),
+    stage: companionStageFor(growthScore),
     streak: user.streak,
     scene: sceneBucketFor(user.timeZone, now),
     asleep: petAsleepFor(user.lastActiveDay, now, user.timeZone),

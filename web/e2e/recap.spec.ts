@@ -26,6 +26,15 @@ test("a learner opens the private weekly recap and downloads its card image", as
   await page.getByRole("button", { name: "ساخت حساب" }).click();
   await expect(page).toHaveURL(/\/courses/);
 
+  // Give the learner an adopted companion so the recap card must rasterize it.
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { email },
+    select: { id: true },
+  });
+  await prisma.pet.create({
+    data: { userId: user.id, name: "مهر", species: "DOG" },
+  });
+
   await page.goto("/dashboard");
   await page.getByTestId("dashboard-recap-link").click();
   await expect(page).toHaveURL(/\/recap$/);

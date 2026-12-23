@@ -92,6 +92,8 @@ export async function GET(request: Request) {
         level={recap.level}
         focusLesson={recap.focusLesson}
         petLabel={petLabel}
+        petSpecies={recap.pet?.species ?? null}
+        petStage={recap.pet?.stage ?? null}
       />
     ),
     {

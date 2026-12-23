@@ -283,12 +283,26 @@ test("completing a quiz centers the adopted companion and auto-dismisses the cel
   await expect(page.getByTestId("quiz-complete")).toBeVisible();
   await expect(celebration).toBeVisible();
   await expect(celebration).toHaveAttribute("data-species", "CAT");
+  await expect(celebration).toHaveAttribute("data-stage", "SMALL");
   await expect(celebration).toContainText(pet.name);
-  // The overlay never blocks the quiz result controls beneath it.
-  await expect(
-    page.getByRole("button", { name: "تمرین با سؤال‌های تازه" }),
-  ).toBeEnabled();
-  // It disappears on its own after a few seconds and stays gone.
+
+  // A real click on a result control succeeds while the overlay is mounted:
+  // the celebration must be pointer-events-none and never block retry.
+  const retryButton = page.getByRole("button", {
+    name: "تمرین با سؤال‌های تازه",
+  });
+  await expect(retryButton).toBeEnabled();
+  await retryButton.click();
+  await expect(celebration).toHaveCount(0);
+  await expect(page.getByTestId("quiz-complete")).toHaveCount(0);
+  await expect(page.getByTestId("quiz-question")).toBeVisible();
+
+  // Finish another round: the celebration disappears on its own after a few
+  // seconds while the result controls remain visible.
+  await answerAllQuestions(page);
+  await page.getByTestId("quiz-submit").click();
+  await expect(page.getByTestId("quiz-complete")).toBeVisible();
+  await expect(celebration).toBeVisible();
   await expect(celebration).toHaveCount(0, { timeout: 7000 });
   await expect(page.getByTestId("quiz-complete")).toBeVisible();
 });
