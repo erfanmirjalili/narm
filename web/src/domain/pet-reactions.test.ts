@@ -30,7 +30,7 @@ describe("PET_REACTION_SEED", () => {
     expect([...PET_REACTION_CODES].sort()).toEqual([...codes].sort());
   });
 
-  it("only contains short, non-empty Persian text and positive weights", () => {
+  it("only contains short, non-empty pet speech and positive weights", () => {
     for (const row of PET_REACTION_SEED) {
       expect(row.text.trim().length).toBeGreaterThan(0);
       expect(row.text.length).toBeLessThanOrEqual(80);

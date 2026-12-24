@@ -5,8 +5,9 @@ import { PrismaClient } from "@prisma/client";
 
 /**
  * The floating corner pet is intentionally gone. The pet now lives in the
- * dedicated /pet room, the dashboard Today card and a small sidebar avatar.
- * These checks guard that no overlay remains while the pet system stays intact.
+ * dedicated /pet room and the dashboard Today card, while the sidebar links to
+ * it with the same generic paw icon as every other nav item. These checks guard
+ * that no overlay remains while the pet system stays intact.
  */
 const prisma = new PrismaClient();
 const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -54,7 +55,7 @@ test.beforeAll(async () => {
   const learnerId = await createUser(users.learner, "یادگیرنده بدون پت شناور", "LEARNER");
   await createUser(users.teacher, "معلم بدون پت شناور", "TEACHER");
   await prisma.pet.create({
-    data: { userId: learnerId, species: "CRAB" },
+    data: { userId: learnerId, species: "CAT" },
   });
   // Four local days with two completed lessons each = 4 × 24 = 96 growth,
   // which reaches TEEN so the tests prove the exact stage is rendered.
@@ -74,7 +75,7 @@ test.afterAll(async () => {
   await prisma.$disconnect();
 });
 
-test("learner pages have no floating pet while the sidebar avatar and pet room remain", async ({
+test("learner pages have no floating pet while the sidebar paw icon and pet room remain", async ({
   page,
 }) => {
   await signIn(page, users.learner);
@@ -82,11 +83,13 @@ test("learner pages have no floating pet while the sidebar avatar and pet room r
   const rail = page.getByTestId("app-sidebar");
   const petLink = rail.getByRole("link", { name: "پت من", exact: true });
   await expect(petLink).toBeVisible();
-  // The chosen pet replaces the generic paw icon inside the existing nav item.
-  const railAvatar = petLink.locator('svg[role="img"][aria-label="خرچنگ"]');
-  await expect(railAvatar).toHaveCount(1);
-  await expect(railAvatar).toHaveAttribute("data-pet-character", "CRAB");
-  await expect(railAvatar).toHaveAttribute("data-pet-stage", "TEEN");
+  // The sidebar stays uniform: no pet character sprite, just the standard icon.
+  await expect(
+    petLink.locator('svg[role="img"][data-pet-character]'),
+  ).toHaveCount(0);
+  const railIcon = petLink.locator("svg");
+  await expect(railIcon).toHaveCount(1);
+  await expect(railIcon).toHaveAttribute("aria-hidden", "true");
 
   for (const path of ["/dashboard", "/courses", "/cases", "/review"]) {
     await page.goto(path);
@@ -96,13 +99,13 @@ test("learner pages have no floating pet while the sidebar avatar and pet room r
     await expect(page.locator(".corner-pet-anchor")).toHaveCount(0);
   }
 
-  // The dashboard companion card renders the same exact stage as the rail.
+  // The dashboard companion card still renders the exact pet stage.
   await page.goto("/dashboard");
   const cardAvatar = page
     .getByTestId("today-pet-card")
     .locator("svg[data-pet-character]");
   await expect(cardAvatar).toHaveCount(1);
-  await expect(cardAvatar).toHaveAttribute("data-pet-character", "CRAB");
+  await expect(cardAvatar).toHaveAttribute("data-pet-character", "CAT");
   await expect(cardAvatar).toHaveAttribute("data-pet-stage", "TEEN");
 
   await page.goto("/pet");

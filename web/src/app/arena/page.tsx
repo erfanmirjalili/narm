@@ -7,29 +7,42 @@ import { BrandMark } from "@/components/brand-mark";
 import { ArenaDistribution } from "@/components/arena/arena-distribution";
 import {
   ArrowLeftIcon,
+  BookIcon,
   BoltIcon,
   CheckIcon,
   ClockIcon,
   LayersIcon,
+  LockIcon,
   SparklesIcon,
   TargetIcon,
+  TrophyIcon,
 } from "@/components/icons";
-import { ARENA_SCENARIOS, featuredArenaScenario } from "@/domain/arena/catalog";
+import {
+  LEARNER_ARENA_SCENARIOS,
+  PUBLIC_ARENA_SCENARIOS,
+  featuredArenaScenario,
+} from "@/domain/arena/catalog";
 import {
   weeklyArenaScenario,
   type ArenaScoreDistribution,
 } from "@/domain/arena/weekly";
+import { formatFaNumber } from "@/domain/format";
 import { isFeatureEnabled } from "@/lib/features";
+import { getCurrentUser } from "@/server/auth/guards";
+import {
+  getLearnerArenaOverview,
+  type LearnerArenaOverview,
+} from "@/server/services/arena-access";
 import { getArenaWeekDistribution } from "@/server/services/arena-aggregate";
 
 export const metadata: Metadata = {
   title: "آرنای نارم | بازی بحران طراحی سیستم",
   description:
-    "چهار بحران واقعی طراحی سیستم، چهار تصمیم در هر سناریو و حدود سه دقیقه. بدون ثبت‌نام بازی کن و نتیجه‌ات را با دوستانت به اشتراک بگذار.",
+    "شش بحران واقعی طراحی سیستم: دو سناریوی عمومی بدون ثبت‌نام و چهار سناریوی یادگیرنده که بعد از تکمیل درس‌ها باز می‌شوند. چهار تصمیم در هر سناریو و حدود سه دقیقه.",
   openGraph: {
     title: "آرنای نارم | بازی بحران طراحی سیستم",
     description:
-      "چهار بحران واقعی طراحی سیستم، چهار تصمیم در هر سناریو. بدون ثبت‌نام، بدون XP، فقط تصمیم‌های تو.",
+      "دو بحران عمومی بدون ثبت‌نام و چهار سناریوی یادگیرنده وابسته به درس‌ها. بدون XP، فقط تصمیم‌های تو.",
     siteName: "نارم",
     locale: "fa_IR",
     type: "website",
@@ -38,7 +51,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "آرنای نارم | بازی بحران طراحی سیستم",
     description:
-      "چهار بحران واقعی طراحی سیستم، چهار تصمیم در هر سناریو. بدون ثبت‌نام بازی کن.",
+      "دو بحران عمومی بدون ثبت‌نام و چهار سناریوی یادگیرنده وابسته به درس‌ها. چهار تصمیم در هر سناریو.",
   },
 };
 
@@ -50,8 +63,8 @@ const rules = [
   },
   {
     icon: LayersIcon,
-    title: "چهار بحران",
-    text: "هم‌زمانی فروش بلیت، ترافیک فروش ویژه، پیام‌های تکراری صف و یک کلید داغ؛ هر کدام یک دنیای متفاوت.",
+    title: "دو مسیر بازی",
+    text: "دو سناریوی عمومی بدون حساب برای شروع سریع، و چهار سناریوی یادگیرنده که بعد از تکمیل درس‌های لازم باز می‌شوند.",
   },
   {
     icon: ClockIcon,
@@ -59,6 +72,9 @@ const rules = [
     text: "زمان‌سنج اجباری نیست؛ می‌توانی فکر کنی و بعد تصمیم بگیری.",
   },
 ];
+
+const scenarioCardClass =
+  "rise-in surface-lift group relative isolate flex flex-col overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-card hover:border-brand/40";
 
 export default async function ArenaHubPage() {
   await connection();
@@ -74,6 +90,20 @@ export default async function ArenaHubPage() {
     // The Arena stays fully playable even if aggregate stats are unavailable.
     console.error("[arena-hub] weekly distribution unavailable", error);
   }
+
+  const viewer = await getCurrentUser();
+  let learnerOverview: LearnerArenaOverview | null = null;
+  if (viewer) {
+    try {
+      learnerOverview = await getLearnerArenaOverview(viewer.id);
+    } catch (error) {
+      console.error("[arena-hub] learner overview unavailable", error);
+    }
+  }
+
+  const arenaPath = "/arena";
+  const loginHref = `/login?next=${encodeURIComponent(arenaPath)}`;
+  const registerHref = `/register?next=${encodeURIComponent(arenaPath)}`;
 
   return (
     <div data-testid="arena-hub">
@@ -108,7 +138,7 @@ export default async function ArenaHubPage() {
               </span>
               <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-inverse-border bg-inverse-surface px-3 py-1.5 text-[11px] font-semibold text-inverse-muted">
                 <span aria-hidden="true" className="size-1.5 rounded-full bg-inverse-success" />
-                بدون ثبت‌نام
+                {PUBLIC_ARENA_SCENARIOS.length.toLocaleString("fa-IR")} سناریوی عمومی بدون ثبت‌نام
               </span>
             </div>
 
@@ -120,9 +150,11 @@ export default async function ArenaHubPage() {
             </h1>
 
             <p className="mt-5 max-w-xl text-sm leading-8 text-inverse-text-soft sm:text-base">
-              {ARENA_SCENARIOS.length.toLocaleString("fa-IR")} سناریوی واقعی طراحی
-              سیستم، چهار تصمیم در هر کدام و یک نتیجهٔ ۰ تا ۱۰۰. بدون حساب کاربری،
-              بدون XP و بدون زمان‌سنج اجباری.
+              {PUBLIC_ARENA_SCENARIOS.length.toLocaleString("fa-IR")} سناریوی عمومی
+              برای بازی بدون حساب، و{" "}
+              {LEARNER_ARENA_SCENARIOS.length.toLocaleString("fa-IR")} سناریوی
+              یادگیرنده که بعد از تکمیل درس‌های مشخص باز می‌شوند. چهار تصمیم در
+              هر سناریو، نتیجهٔ ۰ تا ۱۰۰، بدون XP و بدون زمان‌سنج اجباری.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -137,14 +169,24 @@ export default async function ArenaHubPage() {
                 href="#scenarios"
                 className="inline-flex min-h-12 items-center rounded-2xl border border-inverse-border bg-inverse-surface px-5 py-3 text-sm font-semibold text-inverse-text-soft transition hover:bg-inverse-surface-strong hover:text-inverse-text"
               >
-                دیدن همهٔ سناریوها
+                دیدن سناریوهای عمومی
+              </Link>
+              <Link
+                href="#learner-scenarios"
+                className="inline-flex min-h-12 items-center rounded-2xl border border-inverse-border bg-inverse-surface px-5 py-3 text-sm font-semibold text-inverse-text-soft transition hover:bg-inverse-surface-strong hover:text-inverse-text"
+              >
+                سناریوهای یادگیرنده
               </Link>
             </div>
 
             <ul className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-inverse-muted">
               <li className="inline-flex items-center gap-1.5">
                 <CheckIcon className="size-3.5 text-inverse-success" />
-                {ARENA_SCENARIOS.length.toLocaleString("fa-IR")} سناریو
+                {PUBLIC_ARENA_SCENARIOS.length.toLocaleString("fa-IR")} سناریوی عمومی
+              </li>
+              <li className="inline-flex items-center gap-1.5">
+                <CheckIcon className="size-3.5 text-inverse-success" />
+                {LEARNER_ARENA_SCENARIOS.length.toLocaleString("fa-IR")} سناریوی یادگیرنده
               </li>
               <li className="inline-flex items-center gap-1.5">
                 <CheckIcon className="size-3.5 text-inverse-success" />
@@ -219,7 +261,7 @@ export default async function ArenaHubPage() {
             </div>
             <div className="float-soft absolute -bottom-4 -start-2 hidden items-center gap-2 rounded-2xl border border-inverse-border bg-inverse-surface px-3 py-2 text-[11px] font-bold text-inverse-text shadow-pop sm:flex">
               <SparkGlyph className="size-3.5 text-inverse-success" />
-              بدون ذخیره در حساب
+              عمومی: بدون ذخیره در حساب
             </div>
           </div>
         </div>
@@ -253,9 +295,10 @@ export default async function ArenaHubPage() {
               {weekly.scenario.summary}
             </p>
             <p className="mt-2 text-xs leading-6 text-muted">
-              هر هفته یک سناریوی مشترک انتخاب می‌شود تا نتیجه‌ات را با بقیه
-              مقایسه کنی. نتیجه در حسابت ذخیره نمی‌شود؛ فقط امتیاز به‌صورت
-              ناشناس و تجمیعی برای توزیع همین هفته شمرده می‌شود.
+              هر هفته یک سناریوی عمومی انتخاب می‌شود تا بدون حساب هم بتوانی
+              شرکت کنی و نتیجه‌ات را با بقیه مقایسه کنی. نتیجه در حسابت ذخیره
+              نمی‌شود؛ فقط امتیاز به‌صورت ناشناس و تجمیعی برای توزیع همین هفته
+              شمرده می‌شود.
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <Link
@@ -274,10 +317,7 @@ export default async function ArenaHubPage() {
 
           <div className="min-w-0">
             {weeklyDistribution ? (
-              <ArenaDistribution
-                distribution={weeklyDistribution}
-                compact
-              />
+              <ArenaDistribution distribution={weeklyDistribution} compact />
             ) : (
               <div className="rounded-2xl border border-dashed border-line-strong bg-surface/85 p-4 text-xs leading-6 text-muted">
                 توزیع امتیاز این هفته وقتی نمایش داده می‌شود که حداقل ۵ نفر
@@ -294,27 +334,41 @@ export default async function ArenaHubPage() {
           <div className="max-w-2xl">
             <p className="eyebrow inline-flex items-center gap-2 rounded-full border border-brand/25 bg-brand-soft px-3 py-1 text-[11px] font-bold text-brand-ink">
               <SparkGlyph className="size-3" />
-              انتخاب بحران
+              بدون حساب کاربری
             </p>
             <h2 id="scenarios" className="mt-2 text-xl font-bold text-ink sm:text-2xl">
-              کدام سیستم را نجات می‌دهی؟
+              سناریوهای عمومی
             </h2>
             <p className="mt-2 text-sm leading-7 text-muted">
-              هر سناریو یک داستان کوتاه است؛ هیچ گزینه‌ای از قبل «درست» علامت
-              نخورده و هر انتخاب یک معامله دارد.
+              همین حالا بدون ثبت‌نام بازی کن؛ نتیجه در حساب ذخیره نمی‌شود و
+              می‌توانی لینکش را با دوستانت به اشتراک بگذاری. اگر حساب داشته
+              باشی، می‌توانی نتیجه را در صفحهٔ نتیجه به‌صورت اختیاری ذخیره کنی.
             </p>
           </div>
-          <span className="rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-muted">
-            {ARENA_SCENARIOS.length.toLocaleString("fa-IR")} سناریو · هر کدام ۴ تصمیم
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-muted">
+              {PUBLIC_ARENA_SCENARIOS.length.toLocaleString("fa-IR")} سناریو · هر کدام ۴ تصمیم
+            </span>
+            <Link
+              href="/arena/compare"
+              data-testid="arena-hub-compare-link"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-brand/25 bg-brand-soft px-3.5 py-1.5 text-[11px] font-bold text-brand-ink transition hover:bg-brand-soft/70"
+            >
+              <LayersIcon className="size-3.5" />
+              مقایسهٔ نتیجه‌ها
+            </Link>
+          </div>
         </div>
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {ARENA_SCENARIOS.map((scenario, index) => (
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          {PUBLIC_ARENA_SCENARIOS.map((scenario, index) => (
             <article
               key={scenario.slug}
               data-testid="arena-scenario-card"
-              className="rise-in surface-lift group relative isolate flex flex-col overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-card hover:border-brand/40"
+              data-slug={scenario.slug}
+              data-access={scenario.access}
+              data-locked="false"
+              className={scenarioCardClass}
               style={{ animationDelay: `${index * 60}ms` }}
             >
               <span
@@ -338,6 +392,9 @@ export default async function ArenaHubPage() {
                     </span>
                   ) : null}
                   <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[10px] font-bold text-muted">
+                    عمومی
+                  </span>
+                  <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[10px] font-bold text-muted">
                     {scenario.durationLabel}
                   </span>
                 </div>
@@ -356,7 +413,7 @@ export default async function ArenaHubPage() {
               </p>
               <div className="relative mt-4 flex items-center justify-between gap-2 border-t border-line pt-4">
                 <span className="text-[11px] font-medium text-muted">
-                  {scenario.steps.length} تصمیم · نتیجهٔ ۰ تا ۱۰۰
+                  {scenario.steps.length} تصمیم · بدون ذخیره در حساب
                 </span>
                 <Link
                   href={`/arena/${scenario.slug}`}
@@ -369,6 +426,290 @@ export default async function ArenaHubPage() {
               </div>
             </article>
           ))}
+        </div>
+      </section>
+
+      <section
+        aria-labelledby="learner-scenarios"
+        data-testid="arena-learner-section"
+        className="mt-12"
+        id="learner-scenarios"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="max-w-2xl">
+            <p className="eyebrow inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent-soft px-3 py-1 text-[11px] font-bold text-accent-ink">
+              <TrophyIcon className="size-3" />
+              مسیر یادگیرنده
+            </p>
+            <h2
+              id="learner-scenarios"
+              className="mt-2 text-xl font-bold text-ink sm:text-2xl"
+            >
+              سناریوهای یادگیرنده
+            </h2>
+            <p className="mt-2 text-sm leading-7 text-muted">
+              سه سناریوی موضوعی و یک سناریوی جامع، هر کدام گره‌خورده به تکمیل
+              درس‌های مشخص. نتیجه‌ها خودکار فقط در پروفایل آرنای تو ذخیره
+              می‌شوند و امتیاز آرنا به XP، استریک، پت یا رتبهٔ یادگیری وصل
+              نیست.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-muted">
+              {LEARNER_ARENA_SCENARIOS.length.toLocaleString("fa-IR")} سناریو · ۳ موضوعی + ۱ جامع
+            </span>
+            {viewer ? (
+              <Link
+                href="/arena/profile"
+                data-testid="arena-hub-profile-link"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-brand/25 bg-brand-soft px-3.5 py-1.5 text-[11px] font-bold text-brand-ink transition hover:bg-brand-soft/70"
+              >
+                <TrophyIcon className="size-3.5" />
+                پروفایل تصمیم‌گیری آرنا
+              </Link>
+            ) : null}
+          </div>
+        </div>
+
+        {!viewer ? (
+          <div
+            data-testid="arena-guest-cta"
+            className="relative mt-5 flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-[1.75rem] border border-dashed border-line-strong bg-surface-2/50 p-4 sm:p-5"
+          >
+            <div className="min-w-0 max-w-2xl">
+              <p className="inline-flex items-center gap-1.5 text-sm font-bold text-ink">
+                <LockIcon className="size-4 text-accent-ink" />
+                برای بازی سناریوهای یادگیرنده وارد حسابت شو
+              </p>
+              <p className="mt-1.5 text-xs leading-6 text-muted">
+                بعد از تکمیل درس‌های پیش‌نیاز هر سناریو، باز می‌شود و نتیجه‌ات
+                هنگام بازی خودکار در پروفایل آرنای تو ذخیره می‌شود. سناریوهای
+                عمومی همچنان بدون حساب در دسترس‌اند.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={loginHref}
+                className="inline-flex min-h-11 items-center rounded-2xl bg-brand px-4 py-2.5 text-xs font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
+              >
+                ورود به حساب
+              </Link>
+              <Link
+                href={registerHref}
+                className="inline-flex min-h-11 items-center rounded-2xl border border-line bg-surface px-4 py-2.5 text-xs font-bold text-ink-soft transition hover:border-line-strong hover:bg-surface-2 hover:text-ink"
+              >
+                ساخت حساب
+              </Link>
+            </div>
+          </div>
+        ) : null}
+
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          {LEARNER_ARENA_SCENARIOS.map((scenario, index) => {
+            const access = learnerOverview?.accessBySlug[scenario.slug] ?? null;
+            const record = learnerOverview?.recordsBySlug[scenario.slug] ?? null;
+            const unlocked = viewer ? Boolean(access?.unlocked) : false;
+            const locked = !unlocked;
+            const remainingLessons =
+              viewer && access ? access.remainingLessons : scenario.requiredLessons;
+            const remainingCount = remainingLessons.length;
+            const completedCount = access?.completedCount ?? 0;
+            const totalRequired = scenario.requiredLessons.length;
+            const loginTarget = `/login?next=${encodeURIComponent(`/arena/${scenario.slug}`)}`;
+            const firstRemaining = remainingLessons[0];
+
+            return (
+              <article
+                key={scenario.slug}
+                data-testid="arena-scenario-card"
+                data-slug={scenario.slug}
+                data-access={scenario.access}
+                data-kind={scenario.kind}
+                data-locked={locked ? "true" : "false"}
+                className={`${scenarioCardClass} ${
+                  locked ? "border-line bg-surface-2/35" : ""
+                }`}
+                style={{
+                  animationDelay: `${(index + PUBLIC_ARENA_SCENARIOS.length) * 60}ms`,
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-l from-transparent via-accent/60 to-transparent"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-6 -start-2 text-[5rem] font-bold leading-none text-ink/[0.035]"
+                >
+                  {String(index + 1).replace(/\d/g, (digit) =>
+                    "۰۱۲۳۴۵۶۷۸۹"[Number(digit)] ?? digit,
+                  )}
+                </span>
+                <div className="relative flex items-start justify-between gap-2">
+                  <span
+                    className={`grid size-11 place-items-center rounded-2xl ring-1 ring-inset shadow-soft ${
+                      locked
+                        ? "bg-warn-soft text-warn-ink ring-warn/25"
+                        : "bg-gradient-to-br from-accent-soft to-surface-2 text-accent-ink ring-accent/20"
+                    }`}
+                  >
+                    {locked ? (
+                      <LockIcon className="size-5" />
+                    ) : (
+                      <TrophyIcon className="size-5" />
+                    )}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full border border-accent/25 bg-accent-soft px-2.5 py-1 text-[10px] font-bold text-accent-ink">
+                      {scenario.kind === "CUMULATIVE" ? "جامع" : "موضوعی"}
+                    </span>
+                    {locked ? (
+                      <span
+                        data-testid="arena-lock-badge"
+                        className="inline-flex items-center gap-1 rounded-full border border-warn/30 bg-warn-soft px-2.5 py-1 text-[10px] font-bold text-warn-ink"
+                      >
+                        <LockIcon className="size-3" />
+                        {viewer ? "قفل" : "نیاز به ورود"}
+                      </span>
+                    ) : (
+                      <span className="rounded-full border border-accent/30 bg-accent-soft px-2.5 py-1 text-[10px] font-bold text-accent-ink">
+                        باز شد
+                      </span>
+                    )}
+                    <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[10px] font-bold text-muted">
+                      {scenario.durationLabel}
+                    </span>
+                  </div>
+                </div>
+                <p className="relative mt-4 text-[10px] font-bold tracking-wide text-brand-ink">
+                  {scenario.englishTitle}
+                </p>
+                <h3 className="relative mt-1 text-lg font-bold text-ink">
+                  {scenario.title}
+                </h3>
+                <p className="relative mt-1 text-xs font-semibold text-accent-ink">
+                  {scenario.hook}
+                </p>
+                <p className="relative mt-2 text-sm leading-7 text-muted">
+                  {scenario.summary}
+                </p>
+
+                {unlocked ? (
+                  <div className="relative mt-4 rounded-2xl border border-accent/25 bg-accent-soft/40 px-3.5 py-3">
+                    {record && record.bestScore !== null ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-[11px] font-bold text-accent-ink">
+                            بهترین امتیاز آرنای تو
+                          </p>
+                          <p className="mt-0.5 text-sm font-bold text-ink">
+                            {formatFaNumber(record.bestScore)} از ۱۰۰ ·{" "}
+                            {formatFaNumber(record.attempts)} تلاش
+                          </p>
+                        </div>
+                        {record.latest ? (
+                          <Link
+                            href={`/arena/result/${scenario.slug}/${record.latest.code}`}
+                            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-accent/30 bg-surface px-3 py-2 text-[11px] font-bold text-accent-ink transition hover:bg-accent-soft"
+                          >
+                            آخرین نتیجه
+                            <ArrowLeftIcon className="size-3.5" />
+                          </Link>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <p className="text-xs font-semibold leading-6 text-accent-ink">
+                        همهٔ {formatFaNumber(totalRequired)} درس پیش‌نیاز کامل
+                        شده است؛ آمادهٔ بازی هستی.
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="relative mt-4 rounded-2xl border border-dashed border-line-strong bg-surface/70 px-3.5 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="inline-flex items-center gap-1.5 text-xs font-bold text-warn-ink">
+                        <BookIcon className="size-3.5" />
+                        {viewer
+                          ? `${formatFaNumber(remainingCount)} درس باقی‌مانده`
+                          : `${formatFaNumber(remainingCount)} درس پیش‌نیاز`}
+                      </p>
+                      {viewer ? (
+                        <span className="text-[10px] font-semibold text-muted">
+                          {formatFaNumber(completedCount)} از{" "}
+                          {formatFaNumber(totalRequired)} کامل شده
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-semibold text-muted">
+                          برای دیدن وضعیتت وارد شو
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1.5 text-[11px] leading-6 text-muted">
+                      {viewer
+                        ? "برای باز شدن این سناریو، درس‌های زیر را کامل کن:"
+                        : "این سناریو بعد از تکمیل درس‌های زیر برای حساب تو باز می‌شود:"}
+                    </p>
+                    <ul className="mt-2 grid gap-1.5">
+                      {remainingLessons.map((lesson) => (
+                        <li key={`${lesson.courseSlug}/${lesson.lessonSlug}`}>
+                          <Link
+                            href={`/courses/${lesson.courseSlug}/lessons/${lesson.lessonSlug}`}
+                            data-testid="arena-required-lesson"
+                            className="flex min-h-10 items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-[11px] font-semibold text-ink-soft transition hover:border-brand/40 hover:bg-brand-soft hover:text-brand-ink"
+                          >
+                            <span className="min-w-0">{lesson.title}</span>
+                            <span aria-hidden="true" className="shrink-0">
+                              ←
+                            </span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <div className="relative mt-4 flex items-center justify-between gap-2 border-t border-line pt-4">
+                  <span className="text-[11px] font-medium text-muted">
+                    {unlocked
+                      ? "نتیجه خودکار در پروفایل آرنا ذخیره می‌شود"
+                      : "امتیاز و پیشرفت فقط مخصوص آرناست"}
+                  </span>
+                  {unlocked ? (
+                    <Link
+                      href={`/arena/${scenario.slug}`}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-bold text-on-brand transition hover:bg-brand-strong"
+                      aria-label={`شروع سناریوی ${scenario.title}`}
+                    >
+                      {record ? "بازی دوباره" : "شروع"}
+                      <ArrowLeftIcon className="size-3.5" />
+                    </Link>
+                  ) : viewer ? (
+                    <Link
+                      href={
+                        firstRemaining
+                          ? `/courses/${firstRemaining.courseSlug}/lessons/${firstRemaining.lessonSlug}`
+                          : "/courses/system-design-basics"
+                      }
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-brand/30 bg-brand-soft px-3.5 py-2 text-xs font-bold text-brand-ink transition hover:bg-brand-soft/70"
+                      aria-label={`رفتن به درس‌های پیش‌نیاز ${scenario.title}`}
+                    >
+                      رفتن به درس‌ها
+                      <ArrowLeftIcon className="size-3.5" />
+                    </Link>
+                  ) : (
+                    <Link
+                      href={loginTarget}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-brand/30 bg-brand-soft px-3.5 py-2 text-xs font-bold text-brand-ink transition hover:bg-brand-soft/70"
+                      aria-label={`ورود برای باز کردن ${scenario.title}`}
+                    >
+                      ورود برای باز کردن
+                      <ArrowLeftIcon className="size-3.5" />
+                    </Link>
+                  )}
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
 
@@ -403,7 +744,7 @@ export default async function ArenaHubPage() {
           className="dot-grid pointer-events-none absolute inset-0 opacity-25"
         />
         <div className="relative flex flex-wrap items-center justify-between gap-4">
-          <div className="max-w-xl">
+          <div className="max-w-2xl">
             <p className="eyebrow text-[11px] font-bold text-brand-ink">
               یک بازی، نه یک آزمون
             </p>
@@ -411,9 +752,10 @@ export default async function ArenaHubPage() {
               نتیجهٔ تو فقط بازتاب تصمیم‌های همین شبیه‌سازی است
             </h2>
             <p className="mt-2 text-sm leading-7 text-muted">
-              آرنا آزمون روان‌سنجی یا ارزیابی شغلی نیست و به XP، استریک یا پت
-              دست نمی‌زند. نتیجه در حساب ذخیره نمی‌شود؛ لینک نتیجه فقط همان
-              انتخاب‌ها را بازسازی می‌کند.
+              آرنا آزمون روان‌سنجی یا ارزیابی شغلی نیست و به XP، استریک، پت یا
+              کوئست دست نمی‌زند. سناریوهای عمومی بدون حساب و بدون ذخیره در
+              حساب‌اند؛ نتیجهٔ سناریوهای یادگیرنده خودکار و فقط در پروفایل آرنای
+              تو ذخیره می‌شود.
             </p>
           </div>
           <Link

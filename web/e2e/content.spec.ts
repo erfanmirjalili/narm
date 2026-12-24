@@ -108,23 +108,26 @@ test.describe("content search, rating and reports", () => {
   }) => {
     await register(page);
 
-    // The catalogue exposes a search entry point, and the learner rail links to
-    // search as a first-class destination.
-    await expect(page.getByTestId("content-search-form")).toBeVisible();
+    // Search lives only in the top bar: the rail has no search link and page
+    // bodies do not repeat the form.
     const rail = page.getByTestId("app-sidebar");
     await expect(
       rail.getByRole("link", { name: "جست‌وجو", exact: true }),
-    ).toBeVisible();
-    await rail.getByRole("link", { name: "جست‌وجو", exact: true }).click();
-    await expect(page).toHaveURL(/\/search$/);
-    await expect(
-      page.getByRole("heading", { name: "جست‌وجو در دوره‌ها و درس‌ها" }),
-    ).toBeVisible();
-
+    ).toHaveCount(0);
+    await expect(page.locator("#main-content").getByTestId("content-search-form")).toHaveCount(0);
     const searchForm = page.getByTestId("content-search-form");
+    await expect(searchForm).toHaveCount(1);
+    await expect(searchForm).toBeVisible();
     await searchForm.getByRole("searchbox").fill(searchQuery);
     await searchForm.getByRole("button", { name: "جست‌وجو" }).click();
     await expect(page).toHaveURL(/\/search\?q=/);
+    await expect(
+      page.getByRole("heading", { name: "جست‌وجو در دوره‌ها و درس‌ها" }),
+    ).toBeVisible();
+    await expect(page.locator("#main-content").getByTestId("content-search-form")).toHaveCount(0);
+    await expect(page.getByTestId("content-search-form").getByRole("searchbox")).toHaveValue(
+      searchQuery,
+    );
 
     const courseHit = page.getByTestId(`search-course-${slug}`);
     const lessonHit = page.getByTestId(`search-lesson-${slug}-${lessonSlug}`);

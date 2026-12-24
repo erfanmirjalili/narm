@@ -1,9 +1,9 @@
 import "server-only";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
-  companionDailyGrowth,
+  COMPANION_GROWTH,
   recentCompanionMemories,
-  type CompanionGrowthDayInput,
   type CompanionMemory,
   type CompanionMemoryKind,
   type CompanionStats,
@@ -22,80 +22,107 @@ export type CompanionProgress = {
   lastActiveDay: Date | null;
 };
 
-function dayKeyOfDateColumn(day: Date): string {
-  const year = day.getUTCFullYear();
-  const month = String(day.getUTCMonth() + 1).padStart(2, "0");
-  const date = String(day.getUTCDate()).padStart(2, "0");
-  return `${year}-${month}-${date}`;
-}
-
-type CompanionGrowthRows = {
-  streakDays: readonly {
-    day: Date;
-    lessonsCompleted: number;
-    totalAnswers: number;
-  }[];
-  completedQuests: readonly { day: Date }[];
-  closedCases: readonly { closedAt: Date | null }[];
-};
-
 type CompanionGrowthSummary = {
-  byDay: Map<string, CompanionGrowthDayInput>;
   growthScore: number;
   activeDays: number;
-  todayKey: string;
+  todayLessons: number;
+  todayGrowth: number;
+  quests: number;
+  closedCases: number;
 };
 
 /**
- * Shared pure aggregation for the full progress loader and the lightweight
- * sidebar growth-only loader, so stage changes always agree.
+ * Aggregates the companion's persisted learning facts per local day inside
+ * PostgreSQL and returns only the capped totals. This avoids loading every
+ * historical `StreakDay`, `Quest` and `CaseFile` row into Node on each render
+ * while keeping the daily caps and the learner-timezone case-day bucketing
+ * identical to the pure domain rules.
  */
-function summarizeCompanionGrowth(
-  rows: CompanionGrowthRows,
-  zone: string,
+async function loadCompanionGrowthSummary(
+  userId: string,
+  timeZone: string,
   now: Date,
-): CompanionGrowthSummary {
-  const byDay = new Map<string, CompanionGrowthDayInput>();
+): Promise<CompanionGrowthSummary> {
+  const todayKey = localDayKey(now, timeZone);
+  const G = COMPANION_GROWTH;
+  const rows = await prisma.$queryRaw<CompanionGrowthSummary[]>(Prisma.sql`
+    WITH activity_days AS (
+      SELECT
+        "day"::date AS day,
+        GREATEST(0, "lessonsCompleted")::int AS lessons,
+        0::int AS quests,
+        0::int AS closed_cases
+      FROM "StreakDay"
+      WHERE "userId" = ${userId}
+        AND ("lessonsCompleted" > 0 OR "totalAnswers" > 0)
 
-  const ensureDay = (key: string): CompanionGrowthDayInput => {
-    let entry = byDay.get(key);
-    if (!entry) {
-      entry = { lessons: 0, quests: 0, closedCases: 0, learningDay: false };
-      byDay.set(key, entry);
+      UNION ALL
+
+      SELECT
+        "day"::date AS day,
+        0::int AS lessons,
+        1::int AS quests,
+        0::int AS closed_cases
+      FROM "Quest"
+      WHERE "userId" = ${userId}
+        AND "status" = 'COMPLETED'
+
+      UNION ALL
+
+      SELECT
+        (("closedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${timeZone})::date AS day,
+        0::int AS lessons,
+        0::int AS quests,
+        1::int AS closed_cases
+      FROM "CaseFile"
+      WHERE "userId" = ${userId}
+        AND "status" = 'CLOSED'
+        AND "closedAt" IS NOT NULL
+    ),
+    per_day AS (
+      SELECT
+        day,
+        COALESCE(SUM(lessons), 0)::int AS lessons,
+        COALESCE(SUM(quests), 0)::int AS quests,
+        COALESCE(SUM(closed_cases), 0)::int AS closed_cases
+      FROM activity_days
+      GROUP BY day
+    ),
+    scored AS (
+      SELECT
+        day,
+        lessons,
+        quests,
+        closed_cases,
+        LEAST(
+          ${G.dailyCap}::int,
+          LEAST(${G.lessonDailyCap}::int, lessons) * ${G.lesson}::int
+            + LEAST(${G.questDailyCap}::int, quests) * ${G.quest}::int
+            + LEAST(${G.closedCaseDailyCap}::int, closed_cases) * ${G.closedCase}::int
+            + ${G.learningDay}::int
+        )::int AS growth
+      FROM per_day
+    )
+    SELECT
+      COALESCE(SUM(growth), 0)::int AS "growthScore",
+      COUNT(*)::int AS "activeDays",
+      COALESCE(MAX(lessons) FILTER (WHERE day = ${todayKey}::date), 0)::int AS "todayLessons",
+      COALESCE(MAX(growth) FILTER (WHERE day = ${todayKey}::date), 0)::int AS "todayGrowth",
+      COALESCE(SUM(quests), 0)::int AS quests,
+      COALESCE(SUM(closed_cases), 0)::int AS "closedCases"
+    FROM scored
+  `);
+
+  return (
+    rows[0] ?? {
+      growthScore: 0,
+      activeDays: 0,
+      todayLessons: 0,
+      todayGrowth: 0,
+      quests: 0,
+      closedCases: 0,
     }
-    return entry;
-  };
-
-  for (const row of rows.streakDays) {
-    const entry = ensureDay(dayKeyOfDateColumn(row.day));
-    entry.lessons += Math.max(0, row.lessonsCompleted);
-    if (row.lessonsCompleted > 0 || row.totalAnswers > 0) {
-      entry.learningDay = true;
-    }
-  }
-
-  for (const quest of rows.completedQuests) {
-    const entry = ensureDay(dayKeyOfDateColumn(quest.day));
-    entry.quests += 1;
-    entry.learningDay = true;
-  }
-
-  for (const closed of rows.closedCases) {
-    if (!closed.closedAt) continue;
-    const entry = ensureDay(localDayKey(closed.closedAt, zone));
-    entry.closedCases += 1;
-    entry.learningDay = true;
-  }
-
-  const todayKey = localDayKey(now, zone);
-  let growthScore = 0;
-  let activeDays = 0;
-  for (const entry of byDay.values()) {
-    growthScore += companionDailyGrowth(entry);
-    if (entry.learningDay) activeDays += 1;
-  }
-
-  return { byDay, growthScore, activeDays, todayKey };
+  );
 }
 
 /**
@@ -111,27 +138,25 @@ export async function loadCompanionProgress(
   now: Date,
   timeZone?: string,
 ): Promise<CompanionProgress> {
+  const userPromise = prisma.user.findUnique({
+    where: { id: userId },
+    select: { currentStreak: true, timeZone: true, lastActiveDay: true },
+  });
+
+  let zone = timeZone;
+  if (!zone) {
+    const user = await userPromise;
+    zone = user?.timeZone ?? APP_TIME_ZONE;
+  }
+
   const [
-    streakDays,
-    completedQuests,
-    closedCases,
+    growth,
     reviewCount,
     completedLessonCount,
     distinctLessonGroups,
     user,
   ] = await Promise.all([
-    prisma.streakDay.findMany({
-      where: { userId },
-      select: { day: true, lessonsCompleted: true, totalAnswers: true },
-    }),
-    prisma.quest.findMany({
-      where: { userId, status: "COMPLETED" },
-      select: { day: true },
-    }),
-    prisma.caseFile.findMany({
-      where: { userId, status: "CLOSED", closedAt: { not: null } },
-      select: { closedAt: true },
-    }),
+    loadCompanionGrowthSummary(userId, zone, now),
     prisma.reviewSession.count({ where: { userId } }),
     prisma.lessonAttempt.count({
       where: { userId, completedAt: { not: null } },
@@ -140,34 +165,19 @@ export async function loadCompanionProgress(
       by: ["lessonId"],
       where: { userId, completedAt: { not: null } },
     }),
-    prisma.user.findUnique({
-      where: { id: userId },
-      select: { currentStreak: true, timeZone: true, lastActiveDay: true },
-    }),
+    userPromise,
   ]);
 
-  const zone = timeZone ?? user?.timeZone ?? APP_TIME_ZONE;
-  const { byDay, growthScore, activeDays, todayKey } =
-    summarizeCompanionGrowth(
-      { streakDays, completedQuests, closedCases },
-      zone,
-      now,
-    );
-
-  const today = byDay.get(todayKey);
-  const todayGrowth = today ? companionDailyGrowth(today) : 0;
-  const todayLessons = today?.lessons ?? 0;
-
   return {
-    growthScore,
-    todayGrowth,
-    todayKey,
-    todayLessons,
+    growthScore: growth.growthScore,
+    todayGrowth: growth.todayGrowth,
+    todayKey: localDayKey(now, zone),
+    todayLessons: growth.todayLessons,
     stats: {
-      activeDays,
+      activeDays: growth.activeDays,
       lessons: completedLessonCount,
-      quests: completedQuests.length,
-      closedCases: closedCases.length,
+      quests: growth.quests,
+      closedCases: growth.closedCases,
       reviews: reviewCount,
       distinctLessons: distinctLessonGroups.length,
     },
@@ -177,35 +187,17 @@ export async function loadCompanionProgress(
 }
 
 /**
- * Growth-score-only lookup for compact chrome such as the sidebar. It reads
- * just the fact tables that affect growth (no review/lesson/personality
- * counts, no user re-read) and uses the timezone already loaded with the user.
+ * Growth-score-only lookup for compact chrome such as the sidebar. It runs the
+ * same single aggregate query as the full loader but skips the extra stats and
+ * user re-read, and uses the timezone already loaded with the user.
  */
 export async function loadCompanionGrowthScore(
   userId: string,
   timeZone: string,
   now: Date = new Date(),
 ): Promise<number> {
-  const [streakDays, completedQuests, closedCases] = await Promise.all([
-    prisma.streakDay.findMany({
-      where: { userId },
-      select: { day: true, lessonsCompleted: true, totalAnswers: true },
-    }),
-    prisma.quest.findMany({
-      where: { userId, status: "COMPLETED" },
-      select: { day: true },
-    }),
-    prisma.caseFile.findMany({
-      where: { userId, status: "CLOSED", closedAt: { not: null } },
-      select: { closedAt: true },
-    }),
-  ]);
-
-  return summarizeCompanionGrowth(
-    { streakDays, completedQuests, closedCases },
-    timeZone,
-    now,
-  ).growthScore;
+  const growth = await loadCompanionGrowthSummary(userId, timeZone, now);
+  return growth.growthScore;
 }
 
 /** Reads the newest shared memories in the learner's own timezone. */

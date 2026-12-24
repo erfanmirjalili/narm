@@ -180,10 +180,11 @@ test.describe("Package C insights and portfolio", () => {
     await expect(
       rail.getByRole("link", { name: "کارنامهٔ شواهد", exact: true }),
     ).toBeVisible();
-    await expect(page.getByTestId("dashboard-insights-link")).toBeVisible();
-    await expect(page.getByTestId("dashboard-portfolio-link")).toBeVisible();
+    // The duplicate shortcut grid was removed; sidebar links are the entry point.
+    await expect(page.getByTestId("dashboard-insights-link")).toHaveCount(0);
+    await expect(page.getByTestId("dashboard-portfolio-link")).toHaveCount(0);
 
-    await page.getByTestId("dashboard-insights-link").click();
+    await rail.getByRole("link", { name: "بینش یادگیری", exact: true }).click();
     await expect(page).toHaveURL(/\/insights$/);
     await expect(page.getByTestId("insights-page")).toBeVisible();
     await expect(page.getByTestId("insights-overview-answers")).toHaveText(
@@ -201,7 +202,10 @@ test.describe("Package C insights and portfolio", () => {
     );
 
     await page.goto("/dashboard");
-    await page.getByTestId("dashboard-portfolio-link").click();
+    await page
+      .getByTestId("app-sidebar")
+      .getByRole("link", { name: "کارنامهٔ شواهد", exact: true })
+      .click();
     await expect(page).toHaveURL(/\/portfolio$/);
     await expect(page.getByTestId("portfolio-page")).toBeVisible();
     await expect(page.getByTestId("portfolio-summary-evidence")).toHaveText(

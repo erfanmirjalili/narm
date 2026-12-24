@@ -13,7 +13,7 @@ import { ARENA_DIMENSIONS, type ArenaDimension, type ArenaProfileKey } from "./t
  */
 
 export const ARENA_PROFILE_CAVEAT =
-  "این خلاصه فقط از نتیجه‌هایی است که خودت ذخیره کرده‌ای؛ ارزیابی روان‌شناختی یا شغلی نیست و به XP، استریک یا رتبه وصل نمی‌شود.";
+  "این خلاصه فقط از نتیجه‌های ذخیره‌شدهٔ آرنا ساخته می‌شود؛ نتیجه‌های سناریوهای یادگیرنده خودکار و نتیجه‌های عمومی را خودت ذخیره می‌کنی. ارزیابی روان‌شناختی یا شغلی نیست و به XP، استریک یا رتبه وصل نمی‌شود.";
 
 export type SavedArenaEvidence = {
   scenarioSlug: string;

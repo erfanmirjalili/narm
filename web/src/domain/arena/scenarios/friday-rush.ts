@@ -212,4 +212,7 @@ export const fridayRushScenario = {
       title: "CDN و کش لبه",
     },
   ],
+  access: "PUBLIC",
+  kind: "PUBLIC",
+  requiredLessons: [],
 } satisfies ArenaScenario;

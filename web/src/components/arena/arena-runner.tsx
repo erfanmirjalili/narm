@@ -87,7 +87,13 @@ function MetricRow({
   );
 }
 
-export function ArenaRunner({ scenario }: { scenario: ArenaScenario }) {
+export function ArenaRunner({
+  scenario,
+  autoSave = false,
+}: {
+  scenario: ArenaScenario;
+  autoSave?: boolean;
+}) {
   const router = useRouter();
   const [stepIndex, setStepIndex] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
@@ -97,6 +103,8 @@ export function ArenaRunner({ scenario }: { scenario: ArenaScenario }) {
   const [choices, setChoices] = useState<number[]>([]);
   const [outcome, setOutcome] = useState<StepOutcome | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const submittedRef = useRef(false);
 
   const legendRef = useRef<HTMLLegendElement>(null);
@@ -153,24 +161,63 @@ export function ArenaRunner({ scenario }: { scenario: ArenaScenario }) {
     });
   }
 
-  function advance() {
-    if (!outcome) return;
+  async function advance() {
+    if (!outcome || saving) return;
 
     if (isLast) {
       const code = encodeArenaChoices(scenario, choices);
-      if (code) {
-        if (!submittedRef.current) {
-          submittedRef.current = true;
-          // Anonymous weekly aggregate only; failure never blocks the result.
-          void fetch("/api/arena/plays", {
+      if (!code) return;
+
+      if (autoSave) {
+        if (submittedRef.current) return;
+        submittedRef.current = true;
+        setSaving(true);
+        setSaveError(null);
+        try {
+          const response = await fetch("/api/arena/attempts", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ scenarioSlug: scenario.slug, code }),
-            keepalive: true,
-          }).catch(() => {});
+          });
+          if (!response.ok) {
+            let message = "ذخیرهٔ خودکار نتیجه انجام نشد. دوباره تلاش کن.";
+            try {
+              const payload = (await response.json()) as { error?: unknown };
+              if (typeof payload.error === "string" && payload.error.trim()) {
+                message = payload.error;
+              }
+            } catch {
+              // Keep the generic message when the body is not JSON.
+            }
+            submittedRef.current = false;
+            setSaveError(message);
+            setSaving(false);
+            return;
+          }
+        } catch {
+          submittedRef.current = false;
+          setSaveError(
+            "ارتباط برقرار نشد. اتصال را بررسی کن و دوباره تلاش کن.",
+          );
+          setSaving(false);
+          return;
         }
+        setSaving(false);
         router.push(arenaResultPath(scenario.slug, code));
+        return;
       }
+
+      if (!submittedRef.current) {
+        submittedRef.current = true;
+        // Anonymous weekly aggregate only; failure never blocks the result.
+        void fetch("/api/arena/plays", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ scenarioSlug: scenario.slug, code }),
+          keepalive: true,
+        }).catch(() => {});
+      }
+      router.push(arenaResultPath(scenario.slug, code));
       return;
     }
 
@@ -187,6 +234,8 @@ export function ArenaRunner({ scenario }: { scenario: ArenaScenario }) {
     setChoices([]);
     setMetrics(initialArenaMetrics(scenario));
     setOutcome(null);
+    setSaving(false);
+    setSaveError(null);
     submittedRef.current = false;
     focusPromptRef.current = true;
   }
@@ -283,14 +332,29 @@ export function ArenaRunner({ scenario }: { scenario: ArenaScenario }) {
                     ))}
                   </ul>
                 ) : null}
+                {saveError ? (
+                  <p
+                    role="alert"
+                    data-testid="arena-save-error"
+                    className="mt-3 rounded-xl bg-danger-soft px-3.5 py-2.5 text-xs font-semibold leading-6 text-danger-ink ring-1 ring-inset ring-danger/25"
+                  >
+                    {saveError}
+                  </p>
+                ) : null}
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   <button
                     ref={nextButtonRef}
                     type="button"
                     onClick={advance}
-                    className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-brand px-5 py-2.5 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
+                    disabled={saving}
+                    aria-busy={saving || undefined}
+                    className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-brand px-5 py-2.5 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong disabled:cursor-wait disabled:opacity-70"
                   >
-                    {isLast ? "دیدن نتیجه" : "تصمیم بعدی"}
+                    {saving
+                      ? "در حال ذخیرهٔ نتیجه…"
+                      : isLast
+                        ? "دیدن نتیجه"
+                        : "تصمیم بعدی"}
                     <ArrowLeftIcon className="size-4" />
                   </button>
                   {!isLast ? (
@@ -443,8 +507,9 @@ export function ArenaRunner({ scenario }: { scenario: ArenaScenario }) {
           </div>
 
           <div className="mt-5 rounded-2xl border border-dashed border-line-strong bg-surface-2/40 p-3 text-[11px] leading-6 text-muted">
-            امتیاز نهایی از همین شاخص‌ها ساخته می‌شود؛ هیچ XP، استریک یا پتی
-            تغییر نمی‌کند.
+            {autoSave
+              ? "نتیجه پس از پایان به‌طور خودکار در پروفایل آرنای تو ذخیره می‌شود؛ هیچ XP، استریک یا پتی تغییر نمی‌کند."
+              : "امتیاز نهایی از همین شاخص‌ها ساخته می‌شود؛ هیچ XP، استریک یا پتی تغییر نمی‌کند."}
           </div>
 
           <button

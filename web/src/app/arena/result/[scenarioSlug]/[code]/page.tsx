@@ -135,9 +135,13 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
         </Link>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted">
           <CheckIcon className="size-3.5 text-accent" />
-          {viewer
-            ? "تا خودت نخواهی در حساب ذخیره نمی‌شود"
-            : "نتیجه در حساب ذخیره نمی‌شود"}
+          {scenario.access === "LEARNER"
+            ? viewer
+              ? "سناریوی یادگیرنده · ذخیرهٔ خودکار در آرنا"
+              : "برای ذخیرهٔ خودکار وارد حساب شو"
+            : viewer
+              ? "تا خودت نخواهی در حساب ذخیره نمی‌شود"
+              : "نتیجه در حساب ذخیره نمی‌شود"}
         </span>
       </div>
 
@@ -243,19 +247,28 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
           aria-labelledby="arena-save-title"
           data-testid="arena-save"
           data-saved={saved ? "true" : "false"}
+          data-auto={scenario.access === "LEARNER" ? "true" : "false"}
           className="relative mt-4 overflow-hidden rounded-[1.75rem] border border-line bg-surface p-4 shadow-card sm:rounded-[2rem] sm:p-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 id="arena-save-title" className="text-sm font-bold text-ink">
-                {saved
-                  ? "این نتیجه در حساب تو ذخیره شده است"
-                  : "ذخیرهٔ این نتیجه در حساب، فقط اگر خودت بخواهی"}
+                {scenario.access === "LEARNER"
+                  ? saved
+                    ? "این نتیجه به‌طور خودکار در حساب تو ذخیره شده است"
+                    : "این نتیجه در حساب تو ذخیره نشده است"
+                  : saved
+                    ? "این نتیجه در حساب تو ذخیره شده است"
+                    : "ذخیرهٔ این نتیجه در حساب، فقط اگر خودت بخواهی"}
               </h2>
               <p className="mt-1 max-w-2xl text-xs leading-6 text-muted">
-                {saved
-                  ? "فقط نتیجه‌هایی که خودت ذخیره کرده‌ای در پروفایل تصمیم‌گیری آرنا خلاصه می‌شوند؛ این کار به XP، استریک یا رتبه وصل نیست."
-                  : "آرنا به‌طور پیش‌فرض هیچ نتیجه‌ای را در حسابت نگه نمی‌دارد. با ذخیرهٔ اختیاری، همین کد و امتیاز در پروفایل تصمیم‌گیری آرنا نشان داده می‌شود؛ ارزیابی روان‌شناختی یا شغلی نیست و XP یا رتبه نمی‌دهد."}
+                {scenario.access === "LEARNER"
+                  ? saved
+                    ? "نتیجه‌های سناریوهای یادگیرنده هنگام پایان بازی خودکار در پروفایل تصمیم‌گیری آرنا ذخیره می‌شوند؛ این امتیاز فقط مخصوص آرناست و به XP، استریک یا رتبه وصل نیست."
+                    : "نتیجه‌های سناریوهای یادگیرنده فقط وقتی خودت بازی را کامل کنی خودکار ذخیره می‌شوند. برای ثبت این نتیجه، سناریو را یک بار بازی کن."
+                  : saved
+                    ? "فقط نتیجه‌هایی که خودت ذخیره کرده‌ای در پروفایل تصمیم‌گیری آرنا خلاصه می‌شوند؛ این کار به XP، استریک یا رتبه وصل نیست."
+                    : "آرنا به‌طور پیش‌فرض هیچ نتیجه‌ای را در حسابت نگه نمی‌دارد. با ذخیرهٔ اختیاری، همین کد و امتیاز در پروفایل تصمیم‌گیری آرنا نشان داده می‌شود؛ ارزیابی روان‌شناختی یا شغلی نیست و XP یا رتبه نمی‌دهد."}
               </p>
             </div>
             {saved ? (
@@ -267,7 +280,7 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
                 پروفایل تصمیم‌گیری
                 <span aria-hidden="true">←</span>
               </Link>
-            ) : (
+            ) : scenario.access === "PUBLIC" ? (
               <form action={saveArenaResultAction} className="shrink-0">
                 <input type="hidden" name="scenarioSlug" value={scenario.slug} />
                 <input type="hidden" name="code" value={evaluation.code} />
@@ -280,6 +293,13 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
                   ذخیره در حساب من
                 </button>
               </form>
+            ) : (
+              <Link
+                href={scenarioPath}
+                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-brand px-4 py-2.5 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
+              >
+                بازی دوباره و ذخیرهٔ خودکار
+              </Link>
             )}
           </div>
         </section>
@@ -553,8 +573,9 @@ export default async function ArenaResultPage({ params }: ResultPageProps) {
                 مسیر یادگیری‌ات را شروع کن
               </h2>
               <p className="mt-1.5 text-xs leading-6 text-muted">
-                آرنا بدون حساب کار می‌کند. اگر خواستی درس‌های طراحی سیستم را ادامه
-                بدهی، از همین‌جا شروع کن. نتیجهٔ آرنا در حساب ذخیره نمی‌شود.
+                {scenario.access === "LEARNER"
+                  ? "سناریوهای عمومی آرنا بدون حساب کار می‌کنند. این سناریو ویژهٔ حساب یادگیرنده است؛ وارد شو تا بعد از تکمیل درس‌های پیش‌نیاز بازی کنی و نتیجه خودکار در پروفایل آرنای تو ذخیره شود."
+                  : "آرنا بدون حساب کار می‌کند. اگر خواستی درس‌های طراحی سیستم را ادامه بدهی، از همین‌جا شروع کن. نتیجهٔ آرنا در حساب ذخیره نمی‌شود."}
               </p>
               <div className="mt-3 grid gap-2">
                 <Link

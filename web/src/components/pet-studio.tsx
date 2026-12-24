@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { ProgressBar } from "@/components/progress-bar";
-import { PetAvatar, type PetReaction } from "@/components/pet-avatar";
+import type { PetReaction } from "@/components/pet-avatar";
 import { PetCharacter } from "@/components/pet-character";
 import { PetRoom } from "@/components/pet-room";
+import { PetStageArt } from "@/components/pet-stage-art";
 import { XpAmount } from "@/components/xp-amount";
 import { usePetLive } from "@/components/use-pet-live";
 import {
@@ -24,7 +25,6 @@ import {
   type CompanionView,
 } from "@/domain/companion";
 import {
-  PET_ACTIVITY_LABEL,
   PET_BOND_XP,
   PET_MOOD_META,
   PET_SPECIES,
@@ -48,7 +48,6 @@ type Action = "adopt" | "bubble" | "accessory";
 const SPECIES_BLURB: Record<PetSpecies, string> = {
   DOG: "همراه وفادار؛ با هر درس دمش را تکان می‌دهد و خاطره‌ها را نگه می‌دارد.",
   CAT: "آرام و کنجکاو؛ عاشق مرور کوتاه و منظم است و کنار پنجره چرت می‌زند.",
-  CRAB: "کمی خجالتی؛ با کوئست‌ها و روزهای فعال بزرگ می‌شود و قدم‌به‌قدم اعتماد می‌کند.",
 };
 
 const UNLOCK_STAGE_LABEL: Record<
@@ -63,6 +62,80 @@ const UNLOCK_STAGE_LABEL: Record<
 
 const PRIMARY_BUTTON =
   "inline-flex min-h-12 items-center justify-center gap-1.5 rounded-2xl bg-brand px-5 py-2.5 text-sm font-bold text-on-brand shadow-[0_14px_30px_-18px_color-mix(in_srgb,var(--primary)_90%,transparent)] transition hover:-translate-y-0.5 hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0";
+
+/**
+ * The four-stage growth path as a tiny visual timeline under the hero. It makes
+ * the baby-to-adult progression visible even before the companion has grown.
+ */
+function PetGrowthJourney({
+  species,
+  stage,
+}: {
+  species: PetSpecies;
+  stage: (typeof COMPANION_STAGES)[number];
+}) {
+  const currentIndex = COMPANION_STAGES.indexOf(stage);
+  return (
+    <div
+      data-testid="pet-growth-journey"
+      role="group"
+      aria-label="مسیر رشد همراه"
+      className="relative z-[1] mt-1 w-full max-w-sm rounded-3xl border border-line bg-surface/80 px-2.5 py-2 text-center shadow-soft backdrop-blur"
+    >
+      <div className="flex items-end justify-between gap-0.5">
+        {COMPANION_STAGES.map((item, index) => {
+          const current = item === stage;
+          const future = index > currentIndex;
+          return (
+            <div
+              key={item}
+              className="flex min-w-0 flex-1 items-center gap-0.5"
+            >
+              <div
+                className={`flex min-w-0 flex-1 flex-col items-center rounded-2xl px-0.5 pb-1 pt-1.5 transition ${
+                  current
+                    ? "bg-brand-soft ring-1 ring-inset ring-brand/35"
+                    : ""
+                }`}
+              >
+                <PetStageArt
+                  species={species}
+                  stage={item}
+                  size="mini"
+                  decorative
+                  ambient="none"
+                  showEffects={false}
+                  className={future ? "opacity-50 saturate-[0.55]" : ""}
+                />
+                <span
+                  className={`mt-0.5 max-w-full truncate text-[10px] font-bold ${
+                    current
+                      ? "text-brand-ink"
+                      : future
+                        ? "text-muted/85"
+                        : "text-ink-soft"
+                  }`}
+                >
+                  {COMPANION_STAGE_META[item].label}
+                </span>
+              </div>
+              {index < COMPANION_STAGES.length - 1 ? (
+                <span
+                  aria-hidden="true"
+                  className={`shrink-0 pb-5 text-xs ${
+                    index < currentIndex ? "text-brand" : "text-muted/60"
+                  }`}
+                >
+                  ←
+                </span>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 /**
  * The companion room and shared scrapbook. Before adoption it offers the
@@ -98,10 +171,16 @@ export function PetStudio({
     mood: view.mood,
     enabled: live && view.adopted,
   });
-  const activityLabel = live
-    ? PET_ACTIVITY_LABEL[ambient]
-    : "حالت زنده خاموش است";
   const equipped = view.accessories.find((item) => item.equipped) ?? null;
+  const greeting =
+    view.absence.daysAway > 0
+      ? view.absence.greeting
+      : view.absence.resting
+        ? "یه چرت کوتاه زدم؛ حالا بیدارم!"
+        : null;
+  const hasSpeechArea = Boolean(
+    bubble || note || view.bubbleSuppressed || greeting,
+  );
 
   useEffect(() => {
     // Deferred one tick so hydration always matches the server-rendered live
@@ -254,13 +333,12 @@ export function PetStudio({
               aria-hidden="true"
               className="absolute -top-16 start-1/2 size-52 -translate-x-1/2 rounded-full bg-brand/15 blur-3xl"
             />
-            <PetAvatar
+            <PetStageArt
               species={species}
               stage="BABY"
               reaction={reaction}
               ambient={live ? ambient : "none"}
               seq={reactionSeq}
-              size="lg"
               className="relative z-[1] min-h-40"
             />
             <p className="relative mt-2 text-xl font-bold text-ink">
@@ -314,7 +392,7 @@ export function PetStudio({
                 <legend className="mb-2 text-sm font-bold text-ink">
                   گونهٔ همراهت را انتخاب کن
                 </legend>
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-2">
                   {PET_SPECIES.map((key) => {
                     const active = species === key;
                     return (
@@ -333,10 +411,11 @@ export function PetStudio({
                             : "border-line bg-surface hover:-translate-y-0.5 hover:border-brand/35 hover:shadow-card"
                         }`}
                       >
-                        <PetAvatar
+                        <PetStageArt
                           species={key}
                           stage="BABY"
-                          size="sm"
+                          size="picker"
+                          decorative
                           ambient="none"
                           showEffects={false}
                         />
@@ -410,18 +489,23 @@ export function PetStudio({
                       aria-hidden="true"
                       className="absolute bottom-0 start-[18%] end-[18%] h-3 rounded-[100%] bg-brand/15 blur-lg"
                     />
-                    <PetAvatar
+                    <PetStageArt
                       species={view.species}
                       stage={view.stage}
                       reaction={reaction}
                       ambient={live && !view.absence.resting ? ambient : "none"}
                       seq={reactionSeq}
-                      size="lg"
+                      sleeping={view.absence.resting}
                       className="relative z-[1] min-h-40"
                     />
                   </div>
 
-                  <div className="inline-flex flex-col items-center rounded-2xl border border-line-soft bg-surface/85 px-5 py-2 shadow-soft backdrop-blur">
+                  <PetGrowthJourney
+                    species={view.species}
+                    stage={view.stage}
+                  />
+
+                  <div className="mt-2 inline-flex flex-col items-center rounded-2xl border border-line-soft bg-surface/85 px-5 py-2 shadow-soft backdrop-blur">
                     <p
                       data-testid="pet-name"
                       className="text-xl font-bold text-ink"
@@ -450,60 +534,56 @@ export function PetStudio({
                       <span aria-hidden="true">{moodMeta.glyph}</span>
                       {moodMeta.label}
                     </p>
-                    <p
-                      data-testid="pet-activity"
-                      aria-hidden="true"
-                      className="rounded-full border border-line bg-surface/85 px-3 py-1 text-[11px] font-semibold text-muted shadow-soft backdrop-blur"
-                    >
-                      {activityLabel}
-                    </p>
                   </div>
 
-                  <div
-                    aria-live="polite"
-                    className="relative mt-4 min-h-16 w-full rounded-3xl border border-line bg-surface/90 px-4 py-3.5 text-sm leading-7 text-ink-soft shadow-soft backdrop-blur"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="absolute -top-1.5 start-1/2 size-3 -translate-x-1/2 rotate-45 border-s border-t border-line bg-surface"
-                    />
-                    {bubble ? (
-                      <p data-testid="pet-speech" className="relative font-semibold">
-                        <PetCharacter
-                          species={view.species}
-                          stage={view.stage}
-                          pose="talk"
-                          decorative
-                          className="me-1.5 inline-block h-6 w-auto align-middle"
-                        />
-                        {bubble}
-                      </p>
-                    ) : note ? (
-                      <p
-                        data-testid="pet-studio-note"
-                        className="relative text-xs text-muted"
-                      >
-                        {note}
-                      </p>
-                    ) : view.bubbleSuppressed ? (
-                      <p
-                        data-testid="pet-studio-note"
-                        className="relative text-xs text-muted"
-                      >
-                        {view.muted
-                          ? "همراهت در تنظیمات بی‌صدا شده است؛ حباب‌ها نمایش داده نمی‌شوند."
-                          : "ساعات آرام است؛ همراهت استراحت می‌کند و حبابی نشان نمی‌دهد."}
-                      </p>
-                    ) : (
-                      <p data-testid="pet-greeting" className="relative text-xs leading-6 text-muted">
-                        {view.absence.daysAway > 0
-                          ? view.absence.greeting
-                          : view.absence.resting
-                            ? "همراهت در گوشهٔ دنج اتاق چرت می‌زند؛ هر وقت برگردی بیدار می‌شود."
-                            : "هر وقت خواستی حرف بزن؛ خاطره‌هایتان همین‌جا کنار هم می‌مانند."}
-                      </p>
-                    )}
-                  </div>
+                  {hasSpeechArea ? (
+                    <div
+                      aria-live="polite"
+                      className="relative mt-4 min-h-16 w-full rounded-3xl border border-line bg-surface/90 px-4 py-3.5 text-sm leading-7 text-ink-soft shadow-soft backdrop-blur"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-1.5 start-1/2 size-3 -translate-x-1/2 rotate-45 border-s border-t border-line bg-surface"
+                      />
+                      {bubble ? (
+                        <p data-testid="pet-speech" className="relative font-semibold">
+                          <PetCharacter
+                            species={view.species}
+                            stage={view.stage}
+                            pose="talk"
+                            decorative
+                            className="me-1.5 inline-block h-6 w-auto align-middle"
+                          />
+                          {bubble}
+                        </p>
+                      ) : note ? (
+                        <p
+                          data-testid="pet-studio-note"
+                          className="relative text-xs text-muted"
+                        >
+                          {note}
+                        </p>
+                      ) : view.bubbleSuppressed ? (
+                        <p
+                          data-testid="pet-studio-note"
+                          className="relative text-xs text-muted"
+                        >
+                          {view.muted
+                            ? "همراهت در تنظیمات بی‌صدا شده است؛ حباب‌ها نمایش داده نمی‌شوند."
+                            : "ساعات آرام است؛ همراهت استراحت می‌کند و حبابی نشان نمی‌دهد."}
+                        </p>
+                      ) : greeting ? (
+                        <p
+                          data-testid="pet-greeting"
+                          className="relative text-xs leading-6 text-muted"
+                        >
+                          {greeting}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <div aria-live="polite" />
+                  )}
 
                   <div className="mt-4 flex flex-wrap justify-center gap-2">
                     <button

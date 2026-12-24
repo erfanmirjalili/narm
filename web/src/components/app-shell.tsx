@@ -1,15 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import {
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import { AccountMenu } from "@/components/account-menu";
 import { ArchitectureMotif } from "@/components/architecture-motif";
 import { BrandMark } from "@/components/brand-mark";
-import { PixelPet } from "@/components/pixel-pet";
+import { ContentSearchForm } from "@/components/content-search-form";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { XpBar, XpStrip } from "@/components/xp-bar";
-import type { PetSpecies, PetStage } from "@/domain/pet";
 import { formatFaNumber } from "@/domain/format";
 import {
   AwardIcon,
@@ -22,7 +28,6 @@ import {
   LayersIcon,
   MenuIcon,
   PawIcon,
-  SearchIcon,
   SparklesIcon,
   TargetIcon,
   TrophyIcon,
@@ -55,12 +60,6 @@ function navGroupsForRole(
     match: (path) => path.startsWith("/courses"),
     icon: BookIcon,
   };
-  const search: NavLink = {
-    href: "/search",
-    label: "جست‌وجو",
-    match: (path) => path.startsWith("/search"),
-    icon: SearchIcon,
-  };
   const teacherPanel: NavLink = {
     href: "/teacher/courses",
     label: "پنل معلم",
@@ -74,7 +73,6 @@ function navGroupsForRole(
         label: "فضای کاری",
         links: [
           courses,
-          search,
           teacherPanel,
           ...(role === "ADMIN"
             ? [
@@ -113,7 +111,6 @@ function navGroupsForRole(
   // Compete and Me. Every route stays reachable; grouping is the only change.
   const learning: NavLink[] = [
     courses,
-    search,
     {
       href: "/dashboard",
       label: "پیشرفت من",
@@ -245,31 +242,19 @@ function Brand({ compact = false }: { compact?: boolean }) {
   );
 }
 
-const RAIL_PET_SIZE: Record<PetStage, string> = {
-  BABY: "h-5 w-5",
-  SMALL: "h-6 w-6",
-  TEEN: "h-7 w-7",
-  ADULT: "h-8 w-8",
-  MASTER: "h-8 w-8",
-};
-
 function NavLinkItem({
   link,
   active,
-  petSpecies,
-  petStage,
   onNavigate,
 }: {
   link: NavLink;
   active: boolean;
-  petSpecies: PetSpecies | null;
-  petStage: PetStage | null;
   onNavigate?: () => void;
 }) {
   // Prefetch on intent (hover, focus, touch) instead of on viewport entry.
   // Every sidebar link points at a dynamic, DB-backed page; default viewport
   // prefetching made each page load fan out into a dozen layout renders and
-  // duplicate auth/user/pet queries before the learner clicked anything.
+  // duplicate auth/user queries before the learner clicked anything.
   const [prefetchOnIntent, setPrefetchOnIntent] = useState(false);
   const Icon = link.icon;
 
@@ -297,15 +282,7 @@ function NavLinkItem({
  : "bg-surface-2 text-muted ring-1 ring-inset ring-line-soft group-hover:bg-surface-3 group-hover:text-ink"
  }`}
         >
-          {link.href === "/pet" && petSpecies ? (
-            <PixelPet
-              species={petSpecies}
-              stage={petStage ?? "BABY"}
-              className={`${RAIL_PET_SIZE[petStage ?? "BABY"]} drop-shadow-[0_2px_3px_rgba(0,0,0,0.28)]`}
-            />
-          ) : (
-            <Icon className="size-4" />
-          )}
+          <Icon className="size-4" />
         </span>
         <span className="truncate">{link.label}</span>
         {active ? (
@@ -322,14 +299,10 @@ function NavLinkItem({
 function NavItems({
   groups,
   pathname,
-  petSpecies,
-  petStage,
   onNavigate,
 }: {
   groups: NavGroup[];
   pathname: string;
-  petSpecies: PetSpecies | null;
-  petStage: PetStage | null;
   onNavigate?: () => void;
 }) {
   return (
@@ -346,8 +319,6 @@ function NavItems({
                 key={link.href}
                 link={link}
                 active={link.match(pathname)}
-                petSpecies={petSpecies}
-                petStage={petStage}
                 onNavigate={onNavigate}
               />
             ))}
@@ -358,20 +329,30 @@ function NavItems({
   );
 }
 
+function HeaderSearch({ pathname }: { pathname: string }) {
+  const searchParams = useSearchParams();
+  const query = pathname.startsWith("/search")
+    ? (searchParams?.get("q") ?? "")
+    : "";
+
+  return (
+    <ContentSearchForm
+      key={`${pathname}:${query}`}
+      defaultValue={query}
+    />
+  );
+}
+
 export function AppShell({
   user,
   children,
   caseFilesEnabled = true,
   arenaEnabled = true,
-  petSpecies = null,
-  petStage = null,
 }: {
   user: CurrentUser;
   children: ReactNode;
   caseFilesEnabled?: boolean;
   arenaEnabled?: boolean;
-  petSpecies?: PetSpecies | null;
-  petStage?: PetStage | null;
 }) {
   const pathname = usePathname() ?? "";
   const groups = navGroupsForRole(user.role, { caseFilesEnabled, arenaEnabled });
@@ -435,7 +416,7 @@ export function AppShell({
     <>
       <header className="sticky top-0 z-40 border-b border-line/80 bg-canvas/80 backdrop-blur-xl">
         <div className="console-topline pointer-events-none absolute inset-x-0 bottom-0 h-px opacity-70" />
-        <div className="relative flex h-16 items-center gap-2 px-3 sm:gap-3 sm:px-5">
+        <div className="relative flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:gap-x-3 sm:px-5 md:h-16 md:flex-nowrap md:py-0">
           <button
             ref={triggerRef}
             type="button"
@@ -456,7 +437,15 @@ export function AppShell({
             </span>
           ) : null}
 
-          <div className="ms-auto flex items-center gap-1.5 sm:gap-2">
+          <div className="order-last w-full min-w-0 md:order-none md:mx-2 md:flex-1">
+            <div className="w-full md:mx-auto md:max-w-xl">
+              <Suspense fallback={<ContentSearchForm />}>
+                <HeaderSearch pathname={pathname} />
+              </Suspense>
+            </div>
+          </div>
+
+          <div className="ms-auto flex items-center gap-1.5 md:ms-0 sm:gap-2">
             {isLearner && user.streak > 0 ? (
               <span
                 title={`${formatFaNumber(user.streak)} روز پیاپی`}
@@ -500,14 +489,9 @@ export function AppShell({
           />
           <nav
             aria-label="ناوبری اصلی"
-            className="relative min-h-0 flex-1 overflow-y-auto p-3 [@media(max-height:820px)]:p-2"
+            className="no-scrollbar relative min-h-0 flex-1 overflow-y-auto p-3 [@media(max-height:820px)]:p-2"
           >
-            <NavItems
-              groups={groups}
-              pathname={pathname}
-              petSpecies={petSpecies}
-              petStage={petStage}
-            />
+            <NavItems groups={groups} pathname={pathname} />
           </nav>
           <div className="relative m-3 mt-0 hidden shrink-0 overflow-hidden rounded-2xl border border-dashed border-line-strong bg-surface-2/60 p-3.5 [@media(min-height:820px)]:block">
             <ArchitectureMotif
@@ -565,12 +549,13 @@ export function AppShell({
                 <XIcon className="size-4.5" />
               </button>
             </div>
-            <nav aria-label="ناوبری موبایل" className="min-h-0 flex-1 overflow-y-auto p-3">
+            <nav
+              aria-label="ناوبری موبایل"
+              className="no-scrollbar min-h-0 flex-1 overflow-y-auto p-3"
+            >
               <NavItems
                 groups={groups}
                 pathname={pathname}
-                petSpecies={petSpecies}
-                petStage={petStage}
                 onNavigate={() => setDrawerPath(null)}
               />
             </nav>

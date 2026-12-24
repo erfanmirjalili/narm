@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { getArenaScenario } from "@/domain/arena/catalog";
 import { arenaResultPath } from "@/domain/arena/engine";
 import { consumeRateLimit, createRateLimitStore } from "@/domain/rate-limit";
 import { requireUser } from "@/server/auth/guards";
@@ -15,8 +16,8 @@ const saveLimiter = createRateLimitStore();
 const SAVE_LIMIT = { limit: 20, windowMs: 60_000 };
 
 /**
- * Explicit opt-in save of one Arena result. Nothing is saved automatically:
- * only this action writes a `SavedArenaResult` row for the signed-in learner.
+ * Explicit opt-in save of one PUBLIC Arena result. Learner scenarios are
+ * saved automatically when played and are not accepted here.
  */
 export async function saveArenaResultAction(formData: FormData): Promise<void> {
   const user = await requireUser("/arena");
@@ -33,6 +34,13 @@ export async function saveArenaResultAction(formData: FormData): Promise<void> {
 
   let savedPath: string;
   try {
+    const scenario = getArenaScenario(scenarioSlug);
+    if (!scenario || scenario.access !== "PUBLIC") {
+      throw new ArenaProfileError(
+        "invalid",
+        "ذخیرهٔ دستی فقط برای سناریوهای عمومی آرنا است.",
+      );
+    }
     const outcome = await saveArenaResult(user.id, scenarioSlug, code);
     savedPath = arenaResultPath(outcome.scenarioSlug, outcome.code);
   } catch (error) {

@@ -214,14 +214,16 @@ test("the companion room shows live mood, bond schedule and milestone keepsakes"
   await expect(avatar).toHaveAttribute("data-reaction", "idle");
 
   await expect(page.getByTestId("pet-mood")).toBeVisible();
-  await expect(page.getByTestId("pet-activity")).toBeVisible();
+  await expect(page.getByTestId("pet-activity")).toHaveCount(0);
+  await expect(page.getByTestId("pet-greeting")).toHaveCount(0);
   const liveToggle = page.getByTestId("pet-live-toggle");
   await expect(liveToggle).toHaveAttribute("aria-pressed", "true");
   await liveToggle.click();
   await expect(liveToggle).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByTestId("pet-activity")).toContainText("خاموش");
+  await expect(avatar).toHaveAttribute("data-ambient", "none");
   await liveToggle.click();
   await expect(liveToggle).toHaveAttribute("aria-pressed", "true");
+  await expect(avatar).not.toHaveAttribute("data-ambient", "none");
 
   await expect(page.getByTestId("pet-bond-schedule")).toContainText("+۱ XP");
   await expect(page.getByTestId("pet-bond-schedule")).toContainText("+۳ XP");

@@ -1,5 +1,5 @@
 import { addDays, APP_TIME_ZONE, localDayStart } from "@/domain/local-day";
-import { ARENA_SCENARIOS } from "./catalog";
+import { PUBLIC_ARENA_SCENARIOS } from "./catalog";
 import type { ArenaScenario } from "./types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -33,13 +33,14 @@ export function arenaWeekKey(
 }
 
 /**
- * Deterministic weekly challenge rotation. Every local week maps to exactly
- * one scenario; all visitors in the same week see the same challenge, and the
- * catalog order is never changed (share codes depend on it).
+ * Deterministic weekly challenge rotation over the public scenarios only, so
+ * every visitor can take part without an account. Every local week maps to
+ * exactly one scenario; all visitors in the same week see the same challenge,
+ * and the catalog order is never changed (share codes depend on it).
  */
 export function weeklyArenaScenario(
   now: Date,
-  scenarios: readonly ArenaScenario[] = ARENA_SCENARIOS,
+  scenarios: readonly ArenaScenario[] = PUBLIC_ARENA_SCENARIOS,
   timeZone: string = APP_TIME_ZONE,
 ): {
   scenario: ArenaScenario;

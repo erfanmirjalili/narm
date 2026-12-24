@@ -4,11 +4,11 @@ import { answerAllQuestions } from "./answer-questions";
 /**
  * S3-C: the adaptive path on the dashboard.
  *
- * A learner with no history sees both empty states and a "start" suggestion;
- * one finished quiz fills the seven-day activity chart and moves the advisory
- * next step to the lesson they were working on. Weak topics stay empty until
- * there is real evidence (at least three answers in one lesson), which the
- * integration suite covers with controlled data.
+ * A learner with no history sees empty states and a "start" suggestion; one
+ * finished quiz fills the weekly rhythm card and moves the advisory next step
+ * to the lesson they were working on. Weak topics stay empty until there is
+ * real evidence (at least three answers in one lesson), which the integration
+ * suite covers with controlled data.
  */
 test.describe("adaptive path", () => {
   test("the dashboard fills in as the learner accumulates activity", async ({
@@ -32,8 +32,10 @@ test.describe("adaptive path", () => {
     await expect(nextStep).toContainText("شروع یک دوره");
 
     await expect(page.getByText(/هنوز موضوع ضعیفی ثبت نشده است/)).toBeVisible();
-    await expect(page.getByText(/این هفته هنوز فعالیتی ثبت نشده است/)).toBeVisible();
-    await expect(page.getByRole("img", { name: /فعالیت هفت روز/ })).toHaveCount(0);
+    const rhythm = page.getByTestId("today-rhythm-card");
+    await expect(rhythm).toContainText("این هفته هنوز فعالیتی ثبت نشده");
+    // The old duplicate 7-day card inside the adaptive path is gone.
+    await expect(page.getByText("فعالیت ۷ روز", { exact: true })).toHaveCount(0);
 
     // 2. Finish one quiz.
     await page.goto("/courses");
@@ -55,8 +57,9 @@ test.describe("adaptive path", () => {
     await page.goto("/dashboard");
     await expect(nextStep).toHaveAttribute("data-kind", /^(quest|continue)$/);
 
-    await expect(page.getByRole("img", { name: /فعالیت هفت روز/ })).toBeVisible();
-    await expect(page.getByText(/پاسخ در [۰-۹]+ کوییز/)).toBeVisible();
+    await expect(rhythm).toContainText("۱ روز فعال از ۷ روز");
+    await expect(rhythm).toContainText(/پاسخ در ۷ روز گذشته/);
+    await expect(page.getByText("فعالیت ۷ روز", { exact: true })).toHaveCount(0);
     await expect(page.getByText(/هنوز موضوع ضعیفی ثبت نشده است/)).toBeVisible();
     await expect(page.getByTestId("weak-topic")).toHaveCount(0);
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARENA_SCENARIOS } from "./catalog";
+import { PUBLIC_ARENA_SCENARIOS } from "./catalog";
 import {
   arenaBucketKeyFor,
   arenaWeekKey,
@@ -31,18 +31,20 @@ describe("arena week helpers", () => {
     );
 
     const slugs = new Set<string>();
-    for (let week = 0; week < ARENA_SCENARIOS.length; week += 1) {
+    for (let week = 0; week < PUBLIC_ARENA_SCENARIOS.length; week += 1) {
       const now = new Date(
         new Date("2026-12-19T10:00:00.000Z").getTime() + week * 7 * 24 * 60 * 60 * 1000,
       );
-      slugs.add(weeklyArenaScenario(now).scenario.slug);
+      const weekly = weeklyArenaScenario(now).scenario;
+      expect(weekly.access).toBe("PUBLIC");
+      slugs.add(weekly.slug);
     }
-    expect(slugs.size).toBe(ARENA_SCENARIOS.length);
+    expect(slugs.size).toBe(PUBLIC_ARENA_SCENARIOS.length);
 
     const nextCycle = weeklyArenaScenario(
       new Date(
         new Date("2026-12-19T10:00:00.000Z").getTime() +
-          ARENA_SCENARIOS.length * 7 * 24 * 60 * 60 * 1000,
+          PUBLIC_ARENA_SCENARIOS.length * 7 * 24 * 60 * 60 * 1000,
       ),
     );
     expect(nextCycle.scenario.slug).toBe(monday.scenario.slug);

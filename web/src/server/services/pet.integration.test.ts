@@ -39,12 +39,14 @@ const ids = {
   basic: "",
   facts: "",
   teen: "",
+  caseDay: "",
   muted: "",
   quiet: "",
   away: "",
   cascade: "",
   course: "",
   lesson: "",
+  question: "",
 };
 
 describe.skipIf(!hasDatabase)("companion that remembers (integration)", () => {
@@ -74,7 +76,17 @@ describe.skipIf(!hasDatabase)("companion that remembers (integration)", () => {
     });
     ids.lesson = lesson.id;
 
-    const [basic, facts, teen, muted, quiet, away, cascade] = await Promise.all([
+    const question = await prisma.question.create({
+      data: {
+        lessonId: ids.lesson,
+        prompt: "question for closed companion cases",
+      },
+      select: { id: true },
+    });
+    ids.question = question.id;
+
+    const [basic, facts, teen, caseDay, muted, quiet, away, cascade] =
+      await Promise.all([
       prisma.user.create({
         data: { email: `pet-basic-${suffix}@narm.test`, timeZone: ZONE },
         select: { id: true },
@@ -85,6 +97,10 @@ describe.skipIf(!hasDatabase)("companion that remembers (integration)", () => {
       }),
       prisma.user.create({
         data: { email: `pet-teen-${suffix}@narm.test`, timeZone: ZONE },
+        select: { id: true },
+      }),
+      prisma.user.create({
+        data: { email: `pet-caseday-${suffix}@narm.test`, timeZone: ZONE },
         select: { id: true },
       }),
       prisma.user.create({
@@ -111,6 +127,7 @@ describe.skipIf(!hasDatabase)("companion that remembers (integration)", () => {
     ids.basic = basic.id;
     ids.facts = facts.id;
     ids.teen = teen.id;
+    ids.caseDay = caseDay.id;
     ids.muted = muted.id;
     ids.quiet = quiet.id;
     ids.away = away.id;
@@ -129,7 +146,10 @@ describe.skipIf(!hasDatabase)("companion that remembers (integration)", () => {
     });
     // Teen learner: three perfect growth days (30 each) = 90 -> TEEN.
     await prisma.pet.create({
-      data: { userId: ids.teen, name: "دریا", species: "CRAB", adoptedAt: NOW },
+      data: { userId: ids.teen, name: "دریا", species: "CAT", adoptedAt: NOW },
+    });
+    await prisma.pet.create({
+      data: { userId: ids.caseDay, name: "شب", species: "CAT", adoptedAt: NOW },
     });
     await prisma.pet.create({
       data: { userId: ids.muted, name: "آرام", species: "CAT", adoptedAt: NOW },
@@ -184,6 +204,34 @@ describe.skipIf(!hasDatabase)("companion that remembers (integration)", () => {
             totalAnswers: 2,
             correctAnswers: 2,
           })),
+        ],
+      }),
+      prisma.caseFile.createMany({
+        data: [
+          {
+            userId: ids.caseDay,
+            lessonId: ids.lesson,
+            questionId: ids.question,
+            status: "CLOSED",
+            // 23:30 Tehran on Dec 9 = 20:00 UTC.
+            closedAt: new Date("2026-12-09T20:00:00.000Z"),
+          },
+          {
+            userId: ids.caseDay,
+            lessonId: ids.lesson,
+            questionId: ids.question,
+            status: "CLOSED",
+            // 00:30 Tehran on Dec 10 = 21:00 UTC on Dec 9.
+            closedAt: new Date("2026-12-09T21:00:00.000Z"),
+          },
+          {
+            userId: ids.caseDay,
+            lessonId: ids.lesson,
+            questionId: ids.question,
+            status: "CLOSED",
+            // 01:00 Tehran on Dec 10 = 21:30 UTC on Dec 9.
+            closedAt: new Date("2026-12-09T21:30:00.000Z"),
+          },
         ],
       }),
       prisma.quest.createMany({
@@ -397,6 +445,25 @@ describe.skipIf(!hasDatabase)("companion that remembers (integration)", () => {
     ).resolves.toBe(memoriesBefore);
   });
 
+  it("aggregates closed cases by the learner's local day in SQL", async () => {
+    const tehran = await getPetView(ids.caseDay, NOW, ZONE);
+    expect(tehran).toMatchObject({
+      stage: "SMALL",
+      growthScore: 44,
+      todayGrowth: 28,
+      stats: { activeDays: 2, closedCases: 3 },
+    });
+
+    // The same instants all fall on Dec 9 in UTC: one capped day (24 + 4 = 28).
+    const utc = await getPetView(ids.caseDay, NOW, "UTC");
+    expect(utc).toMatchObject({
+      stage: "BABY",
+      growthScore: 28,
+      todayGrowth: 0,
+      stats: { activeDays: 1, closedCases: 3 },
+    });
+  });
+
   it("unlocks optional keepsakes by stage and never gates XP or growth", async () => {
     const facts = await getPetView(ids.facts, NOW, ZONE);
     expect(
@@ -445,7 +512,7 @@ describe.skipIf(!hasDatabase)("companion that remembers (integration)", () => {
         { id: ids.teen, streak: 0, timeZone: ZONE, lastActiveDay: null },
         NOW,
       ),
-    ).resolves.toMatchObject({ species: "CRAB", stage: "TEEN" });
+    ).resolves.toMatchObject({ species: "CAT", stage: "TEEN" });
     expect(teen.accessories.map((item) => [item.key, item.unlocked])).toEqual([
       ["bookmark", true],
       ["scarf", true],

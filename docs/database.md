@@ -56,7 +56,7 @@ erDiagram
   Pet {
     string id PK
     string userId UK
-    enum species "DOG|CAT|CRAB"
+    enum species "DOG|CAT"
     int careBonus "max 60"
     datetime lastBubbleAt "nullable"
     datetime lastInteractionAt "nullable"

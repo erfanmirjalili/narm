@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { ARENA_SCENARIOS } from "@/domain/arena/catalog";
+import { PUBLIC_ARENA_SCENARIOS } from "@/domain/arena/catalog";
 
 function siteOrigin(): string {
   const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
@@ -34,7 +34,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly" as const,
       priority,
     })),
-    ...ARENA_SCENARIOS.map((scenario) => ({
+    ...PUBLIC_ARENA_SCENARIOS.map((scenario) => ({
       url: `${origin}/arena/${scenario.slug}`,
       lastModified: now,
       changeFrequency: "monthly" as const,

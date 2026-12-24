@@ -128,7 +128,6 @@ model UserSetting {
 enum PetSpecies {
   DOG
   CAT
-  CRAB
 }
 
 enum PetStage {

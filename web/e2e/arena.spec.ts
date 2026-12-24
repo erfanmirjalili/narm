@@ -4,10 +4,12 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 
 /**
- * Narm Arena is a public, stateless crisis simulator. These checks cover the
- * guest path, deterministic result URLs, share cards, themes, 320px layout,
- * keyboard access and — most importantly — that playing never mutates XP,
- * streaks, pets, quests or any other persisted learning data.
+ * Narm Arena has two public scenarios (no account needed, no saved score) and
+ * four lesson-gated learner scenarios with auto-saved Arena-only scores. These
+ * checks cover the guest path, learner unlock/auto-save, deterministic result
+ * URLs, share cards, themes, 320px layout, keyboard access and — most
+ * importantly — that playing never mutates XP, streaks, pets, quests or any
+ * other persisted learning data.
  */
 const prisma = new PrismaClient();
 const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -60,7 +62,33 @@ test("a guest can enter from the landing page, play, share and reproduce the res
   await page.goto("/arena");
   await expect(page.getByTestId("arena-hub")).toBeVisible();
   await expect(page.getByRole("heading", { name: "آرنای نارم" })).toBeVisible();
-  await expect(page.getByTestId("arena-scenario-card")).toHaveCount(4);
+  await expect(page.getByTestId("arena-scenario-card")).toHaveCount(6);
+  await expect(
+    page.locator('[data-testid="arena-scenario-card"][data-access="PUBLIC"]'),
+  ).toHaveCount(2);
+  const learnerCards = page.locator(
+    '[data-testid="arena-scenario-card"][data-access="LEARNER"]',
+  );
+  await expect(learnerCards).toHaveCount(4);
+  await expect(
+    page.locator('[data-testid="arena-scenario-card"][data-locked="true"]'),
+  ).toHaveCount(4);
+  await expect(page.getByTestId("arena-guest-cta")).toBeVisible();
+  await expect(learnerCards.first()).toContainText("درس پیش‌نیاز");
+  await expect(
+    learnerCards.first().getByTestId("arena-required-lesson").first(),
+  ).toBeVisible();
+  await expect(
+    page.locator(
+      '[data-testid="arena-scenario-card"][data-slug="peak-season"]',
+    ),
+  ).toContainText("۸ درس پیش‌نیاز");
+  // The hub keeps compare reachable; the profile link is for signed-in learners.
+  await expect(page.getByTestId("arena-hub-compare-link")).toHaveAttribute(
+    "href",
+    "/arena/compare",
+  );
+  await expect(page.getByTestId("arena-hub-profile-link")).toHaveCount(0);
   // /arena stays indexable while result pages are noindex.
   const hubRobots = await page
     .locator('meta[name="robots"]')
@@ -68,6 +96,18 @@ test("a guest can enter from the landing page, play, share and reproduce the res
       elements.map((element) => element.getAttribute("content") ?? ""),
     );
   expect(hubRobots.some((content) => content.includes("noindex"))).toBe(false);
+
+  // Guests opening a learner scenario are sent to login with the return path.
+  await page.goto("/arena/duplicate-message");
+  await expect(page).toHaveURL(
+    /\/login\?next=%2Farena%2Fduplicate-message$/,
+  );
+
+  // The auto-save endpoint requires a session.
+  const guestAttempt = await page.request.post("/api/arena/attempts", {
+    data: { scenarioSlug: "duplicate-message", code: "v1-1230" },
+  });
+  expect(guestAttempt.status()).toBe(401);
 
   await playArena(page, "last-ticket", [0, 0, 0, 0]);
   await expect(page).toHaveURL(/\/arena\/result\/last-ticket\/v1-0000$/);
@@ -204,7 +244,7 @@ test("a logged-in learner playing Arena mutates no XP, streak, pet or quest data
     },
     select: { id: true },
   });
-  await prisma.pet.create({ data: { userId: user.id, species: "CRAB", careBonus: 12 } });
+  await prisma.pet.create({ data: { userId: user.id, species: "CAT", careBonus: 12 } });
   await prisma.quest.create({
     data: {
       userId: user.id,
@@ -294,15 +334,111 @@ test("a logged-in learner playing Arena mutates no XP, streak, pet or quest data
   await page.getByRole("button", { name: "ورود", exact: true }).click();
   await expect(page).toHaveURL(/\/courses/);
 
+  // The auto-save endpoint rejects public scenarios and locked learner scenarios.
+  const publicAttempt = await page.request.post("/api/arena/attempts", {
+    data: { scenarioSlug: "last-ticket", code: "v1-0000" },
+  });
+  expect(publicAttempt.status()).toBe(400);
+  const lockedAttempt = await page.request.post("/api/arena/attempts", {
+    data: { scenarioSlug: "duplicate-message", code: "v1-1230" },
+  });
+  expect(lockedAttempt.status()).toBe(403);
+
+  // Without completed lessons the learner scenario shows the lock and remaining
+  // lesson links instead of the runner.
+  await page.goto("/arena/duplicate-message");
+  const locked = page.getByTestId("arena-locked");
+  await expect(locked).toBeVisible();
+  await expect(page.getByTestId("arena-runner")).toHaveCount(0);
+  await expect(locked).toContainText("۲ درس باقی‌مانده");
+  await expect(page.getByTestId("arena-required-lesson")).toHaveCount(2);
+  await expect(
+    page.getByTestId("arena-required-lesson").first(),
+  ).toHaveAttribute(
+    "href",
+    /\/courses\/system-design-basics\/lessons\//,
+  );
+
+  // Completing the required lessons unlocks only that scenario.
+  const requiredLessons = await prisma.lesson.findMany({
+    where: {
+      slug: { in: ["message-queues", "rate-limiting-resilience"] },
+      course: { slug: "system-design-basics" },
+    },
+    select: { id: true },
+  });
+  expect(requiredLessons).toHaveLength(2);
+  await prisma.lessonAttempt.createMany({
+    data: requiredLessons.map((lesson) => ({
+      userId: user.id,
+      lessonId: lesson.id,
+      score: 10,
+      maxScore: 10,
+      completedAt: new Date(),
+    })),
+  });
+
+  await page.goto("/arena");
+  await expect(page.getByTestId("arena-hub")).toBeVisible();
+  await expect(
+    page.locator(
+      '[data-testid="arena-scenario-card"][data-slug="duplicate-message"]',
+    ),
+  ).toHaveAttribute("data-locked", "false");
+  await expect(
+    page.locator('[data-testid="arena-scenario-card"][data-slug="hot-key"]'),
+  ).toHaveAttribute("data-locked", "true");
+  const peakCard = page.locator(
+    '[data-testid="arena-scenario-card"][data-slug="peak-season"]',
+  );
+  await expect(peakCard).toHaveAttribute("data-locked", "true");
+  // The two lessons just completed are shared with the capstone requirements.
+  await expect(peakCard).toContainText("۶ درس باقی‌مانده");
+  await expect(peakCard).toContainText("۲ از ۸ کامل شده");
+  await expect(peakCard.getByTestId("arena-required-lesson")).toHaveCount(6);
+
   const before = await snapshot();
 
   await playArena(page, "duplicate-message", [1, 2, 3, 0]);
-  await expect(page).toHaveURL(/\/arena\/result\/duplicate-message\/v1-1230$/);
+  await page.waitForURL(/\/arena\/result\/duplicate-message\/v1-1230$/);
   await expect(page.getByTestId("arena-score")).toBeVisible();
+  const autoSave = page.getByTestId("arena-save");
+  await expect(autoSave).toHaveAttribute("data-saved", "true");
+  await expect(autoSave).toHaveAttribute("data-auto", "true");
+  await expect(autoSave).toContainText("به‌طور خودکار");
+  await expect(page.getByTestId("arena-save-button")).toHaveCount(0);
 
-  // Also browse the hub and another scenario while signed in.
+  const savedRows = await prisma.savedArenaResult.findMany({
+    where: { userId: user.id },
+  });
+  expect(savedRows).toHaveLength(1);
+  expect(savedRows[0]).toMatchObject({
+    scenarioSlug: "duplicate-message",
+    code: "v1-1230",
+  });
+
+  // Learner records are visible in the Arena profile and hub best-score card.
+  await page.getByTestId("arena-profile-link").click();
+  await expect(page).toHaveURL(/\/arena\/profile$/);
+  await expect(page.getByTestId("arena-profile-summary")).toContainText(
+    "۱ نتیجهٔ ذخیره‌شده",
+  );
+
+  // Also browse the hub and another (public) scenario while signed in.
   await page.goto("/arena");
   await expect(page.getByTestId("arena-hub")).toBeVisible();
+  await expect(page.getByTestId("arena-hub-profile-link")).toHaveAttribute(
+    "href",
+    "/arena/profile",
+  );
+  await expect(page.getByTestId("arena-hub-compare-link")).toHaveAttribute(
+    "href",
+    "/arena/compare",
+  );
+  const unlockedCard = page.locator(
+    '[data-testid="arena-scenario-card"][data-slug="duplicate-message"]',
+  );
+  await expect(unlockedCard).toContainText("بهترین امتیاز آرنای تو");
   await page.goto("/arena/friday-rush");
   await expect(page.getByTestId("arena-runner")).toBeVisible();
 

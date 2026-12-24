@@ -445,8 +445,8 @@ describe("quiz celebration", () => {
       maxScore: 3,
     });
     expect(perfect).toEqual({
-      title: "آفرین، عالی بود!",
-      message: "نارنج از دیدن این نتیجه ذوق کرده!",
+      title: "Wowwwww!",
+      message: "عالی بودی!",
       perfect: true,
     });
     expect(
@@ -459,8 +459,9 @@ describe("quiz celebration", () => {
       maxScore: 3,
     });
     expect(good.perfect).toBe(false);
-    expect(good.title).toBe("آفرین!");
-    expect(good.message).toContain("نارنج");
+    expect(good.title).toBe("خوب بود!");
+    expect(good.message).toBe("آفرین! ادامه بده!");
+    expect(good.message).not.toContain("نارنج");
 
     const shaky = companionCelebrationFor({
       name: "نارنج",
@@ -468,20 +469,24 @@ describe("quiz celebration", () => {
       maxScore: 3,
     });
     expect(shaky.perfect).toBe(false);
-    expect(shaky.title).toBe("خوب ادامه دادی!");
-    expect(shaky.message).toContain("نارنج");
+    expect(shaky.title).toBe("اشکالی نداره!");
+    expect(shaky.message).toBe("دفعه بعد بیشتر تلاش کن!");
+    // Direct, first/second-person pet speech without the pet name or narration.
+    expect(shaky.message).not.toContain("نارنج");
+    expect(good.message).not.toContain("ذوق کرده");
+    expect(shaky.message).not.toContain("کنارت بود");
     // Encouraging only: no shame, punishment or XP/access promise.
     expect(shaky.message).not.toContain("XP");
   });
 
-  it("clamps odd score inputs and has a safe fallback name", () => {
+  it("clamps odd score inputs and never injects a name into the speech", () => {
     const clamped = companionCelebrationFor({
       name: "!!!",
       score: 99,
       maxScore: 2,
     });
     expect(clamped.perfect).toBe(true);
-    expect(clamped.message).toContain("همراه");
+    expect(clamped.message).toBe("عالی بودی!");
 
     const empty = companionCelebrationFor({
       name: "",
@@ -489,6 +494,6 @@ describe("quiz celebration", () => {
       maxScore: 0,
     });
     expect(empty.perfect).toBe(false);
-    expect(empty.message).toContain("همراه");
+    expect(empty.message).toBe("دفعه بعد بیشتر تلاش کن!");
   });
 });

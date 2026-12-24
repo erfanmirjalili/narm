@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ContentSearchForm } from "@/components/content-search-form";
 import { CourseCover } from "@/components/course-cover";
 import { RatingBadge } from "@/components/course-rating";
 import {
@@ -109,35 +108,6 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
         </p>
       ) : null}
 
-      <section
-        aria-label="فرم جست‌وجو"
-        className="relative overflow-hidden rounded-[2rem] border border-brand/25 bg-gradient-to-bl from-brand-soft/70 via-surface to-surface p-5 shadow-card sm:p-6"
-      >
-        <div
-          aria-hidden="true"
-          className="dot-grid pointer-events-none absolute inset-0 opacity-25"
-        />
-        <div className="relative">
-          <ContentSearchForm
-            key={result.query}
-            defaultValue={result.query}
-            autoFocus={!hasQuery}
-          />
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">
-            <span>پیشنهاد:</span>
-            {SUGGESTIONS.map((suggestion) => (
-              <Link
-                key={suggestion}
-                href={`/search?q=${encodeURIComponent(suggestion)}`}
-                className="rounded-full border border-line bg-surface px-3 py-1 font-semibold transition hover:border-brand/35 hover:bg-brand-soft hover:text-brand-ink"
-              >
-                {suggestion}
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {!hasQuery ? (
         <section className="rounded-3xl border border-dashed border-line-strong bg-surface p-10 text-center shadow-card">
           <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-brand-soft text-brand-ink">
@@ -147,9 +117,21 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
             دنبال چه مفهومی هستی؟
           </p>
           <p className="mx-auto mt-2 max-w-md text-sm leading-7 text-muted">
-            یک عبارت مثل «کش» یا «ایندکس» بنویس تا دوره‌ها و درس‌های مرتبط را
-            ببینی.
+            یک عبارت مثل «کش» یا «ایندکس» در کادر جست‌وجوی بالای صفحه بنویس تا
+            دوره‌ها و درس‌های مرتبط را ببینی.
           </p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-muted">
+            <span>پیشنهاد:</span>
+            {SUGGESTIONS.map((suggestion) => (
+              <Link
+                key={suggestion}
+                href={`/search?q=${encodeURIComponent(suggestion)}`}
+                className="rounded-full border border-line bg-surface-2 px-3 py-1 font-semibold transition hover:border-brand/35 hover:bg-brand-soft hover:text-brand-ink"
+              >
+                {suggestion}
+              </Link>
+            ))}
+          </div>
         </section>
       ) : !hasResults ? (
         <section

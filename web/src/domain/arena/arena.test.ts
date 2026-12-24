@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ARENA_SCENARIOS, getArenaScenario } from "./catalog";
+import {
+  ARENA_SCENARIOS,
+  LEARNER_ARENA_SCENARIOS,
+  PUBLIC_ARENA_SCENARIOS,
+  getArenaScenario,
+} from "./catalog";
 import {
   ARENA_CODE_VERSION,
   arenaCardPath,
@@ -40,18 +45,74 @@ function allPaths(scenario: ArenaScenario): number[][] {
 }
 
 describe("Arena catalog and scenarios", () => {
-  it("ships the public scenarios with stable unique slugs", () => {
+  it("ships two public and four learner scenarios with stable unique slugs", () => {
     expect(ARENA_SCENARIOS.map((scenario) => scenario.slug)).toEqual([
       "last-ticket",
       "friday-rush",
       "duplicate-message",
       "hot-key",
+      "double-charge",
+      "peak-season",
+    ]);
+    expect(PUBLIC_ARENA_SCENARIOS.map((scenario) => scenario.slug)).toEqual([
+      "last-ticket",
+      "friday-rush",
+    ]);
+    expect(LEARNER_ARENA_SCENARIOS.map((scenario) => scenario.slug)).toEqual([
+      "duplicate-message",
+      "hot-key",
+      "double-charge",
+      "peak-season",
     ]);
     expect(new Set(ARENA_SCENARIOS.map((scenario) => scenario.slug)).size).toBe(
       ARENA_SCENARIOS.length,
     );
     expect(getArenaScenario("missing")).toBeNull();
     expect(getArenaScenario("last-ticket")?.title).toBe("آخرین بلیت");
+    expect(getArenaScenario("double-charge")?.title).toBe("پرداخت دوبل");
+    expect(getArenaScenario("peak-season")?.title).toBe("پیک پایان سال");
+  });
+
+  it("gates learner scenarios behind lessons and makes the last one cumulative", () => {
+    for (const scenario of PUBLIC_ARENA_SCENARIOS) {
+      expect(scenario.access).toBe("PUBLIC");
+      expect(scenario.kind).toBe("PUBLIC");
+      expect(scenario.requiredLessons).toEqual([]);
+    }
+
+    const topics = LEARNER_ARENA_SCENARIOS.filter(
+      (scenario) => scenario.kind === "TOPIC",
+    );
+    const cumulative = LEARNER_ARENA_SCENARIOS.filter(
+      (scenario) => scenario.kind === "CUMULATIVE",
+    );
+    expect(topics).toHaveLength(3);
+    expect(cumulative).toHaveLength(1);
+    expect(cumulative[0]!.slug).toBe("peak-season");
+
+    for (const scenario of LEARNER_ARENA_SCENARIOS) {
+      expect(scenario.access).toBe("LEARNER");
+      expect(scenario.requiredLessons.length).toBeGreaterThanOrEqual(2);
+      for (const lesson of scenario.requiredLessons) {
+        expect(lesson.courseSlug).toBe("system-design-basics");
+        expect(lesson.lessonSlug.length).toBeGreaterThan(0);
+        expect(lesson.title.length).toBeGreaterThan(0);
+      }
+    }
+
+    // The capstone requires every lesson from the three topic clusters.
+    const capstoneKeys = new Set(
+      cumulative[0]!.requiredLessons.map(
+        (lesson) => `${lesson.courseSlug}/${lesson.lessonSlug}`,
+      ),
+    );
+    for (const topic of topics) {
+      for (const lesson of topic.requiredLessons) {
+        expect(
+          capstoneKeys.has(`${lesson.courseSlug}/${lesson.lessonSlug}`),
+        ).toBe(true);
+      }
+    }
   });
 
   it("authors four decisions with 3–4 defensible trade-offs each", () => {
@@ -123,9 +184,13 @@ describe("Arena catalog and scenarios", () => {
         "./metrics",
         "./profile",
         "./types",
+        "./access",
         "./scenarios/last-ticket",
         "./scenarios/friday-rush",
         "./scenarios/duplicate-message",
+        "./scenarios/hot-key",
+        "./scenarios/double-charge",
+        "./scenarios/peak-season",
       ].map(async (modulePath) => {
         const loaded = await import(modulePath);
         return JSON.stringify(loaded);

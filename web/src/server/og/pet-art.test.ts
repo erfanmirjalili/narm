@@ -8,7 +8,7 @@ import {
 import type { PetCharacterPose } from "@/components/pet-character";
 import { petCharacterImageDataUri } from "@/server/og/pet-art";
 
-const SPECIES: PetSpecies[] = ["DOG", "CAT", "CRAB"];
+const SPECIES: PetSpecies[] = ["DOG", "CAT"];
 const STAGES: PetStage[] = ["BABY", "SMALL", "TEEN", "ADULT"];
 const POSES: PetCharacterPose[] = [
   "idle",

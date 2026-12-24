@@ -1,6 +1,6 @@
 "use client";
 
-import { PetCharacter } from "@/components/pet-character";
+import { PetRig, type PetRigMood } from "@/components/pet-rig";
 import { SparklesIcon } from "@/components/icons";
 import { companionCelebrationFor } from "@/domain/companion";
 import {
@@ -57,6 +57,13 @@ export function PetCelebration({
   const copy = companionCelebrationFor({ name, score, maxScore });
   const speciesLabel = PET_SPECIES_META[species].label;
   const stageLabel = PET_STAGE_META[stage].label;
+  const max = Math.max(0, maxScore);
+  const percent = max > 0 ? (Math.max(0, score) / max) * 100 : 0;
+  const mood: PetRigMood = copy.perfect
+    ? "celebrate"
+    : percent >= 60
+      ? "happy"
+      : "warm";
 
   return (
     <div
@@ -64,6 +71,7 @@ export function PetCelebration({
       data-species={species}
       data-stage={stage}
       data-perfect={copy.perfect ? "true" : "false"}
+      data-mood={mood}
       role="status"
       aria-live="polite"
       aria-atomic="true"
@@ -96,13 +104,14 @@ export function PetCelebration({
           <SparklesIcon className="size-4" />
         </span>
         <span className="pet-celebration-bob relative block">
-          <PetCharacter
+          <PetRig
             species={species}
             stage={stage}
-            pose={copy.perfect ? "celebrate" : "happy"}
+            mood={mood}
+            speaking
             label={name}
             title={`${name} — ${speciesLabel} — ${stageLabel}`}
-            className="h-40 w-auto drop-shadow-[0_18px_22px_rgba(0,0,0,0.18)]"
+            className="h-44 w-auto drop-shadow-[0_18px_22px_rgba(0,0,0,0.18)]"
           />
         </span>
         <p className="mt-1 max-w-full break-words text-lg font-extrabold leading-8 text-ink">

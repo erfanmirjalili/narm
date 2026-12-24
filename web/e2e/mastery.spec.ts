@@ -12,10 +12,12 @@ test("mastery map lists every published lesson with evidence status", async ({
   await page.getByRole("button", { name: "ساخت حساب" }).click();
   await expect(page).toHaveURL(/\/courses/);
 
+  // The mastery map lives on its own page, not as a dashboard preview.
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "نقشهٔ تسلط" })).toBeVisible();
-  await page.getByRole("link", { name: /نقشهٔ کامل/ }).click();
-  await expect(page).toHaveURL(/\/mastery/);
+  await expect(
+    page.getByRole("heading", { name: "نقشهٔ تسلط" }),
+  ).toHaveCount(0);
+  await page.goto("/mastery");
   await expect(
     page.getByRole("heading", { name: "نقشهٔ تسلط", exact: true }),
   ).toBeVisible();

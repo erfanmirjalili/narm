@@ -1,10 +1,10 @@
-import { PetCharacter } from "@/components/pet-character";
+import { PetRig } from "@/components/pet-rig";
 import { PET_SPECIES_META, type PetSpecies, type PetStage } from "@/domain/pet";
 
 /**
  * Backwards-compatible name for the companion illustration used in compact
- * chrome (navigation rail, dashboard card). It now renders the same anime
- * character as the pet room, optionally at the current growth stage.
+ * chrome (navigation rail, dashboard card). It renders the animated vector rig
+ * at the current growth stage.
  */
 export type PixelPetPose = "idle" | "happy" | "sleeping";
 
@@ -22,10 +22,10 @@ export function PixelPet({
   label?: string;
 }) {
   return (
-    <PetCharacter
+    <PetRig
       species={species}
       stage={stage}
-      pose={pose}
+      mood={pose}
       label={label ?? PET_SPECIES_META[species].label}
       className={className}
     />

@@ -215,4 +215,18 @@ export const duplicateMessageScenario = {
       title: "Rate Limiting و تاب‌آوری",
     },
   ],
+  access: "LEARNER",
+  kind: "TOPIC",
+  requiredLessons: [
+    {
+      courseSlug: "system-design-basics",
+      lessonSlug: "message-queues",
+      title: "صف پیام (Message Queue)",
+    },
+    {
+      courseSlug: "system-design-basics",
+      lessonSlug: "rate-limiting-resilience",
+      title: "Rate Limiting و تاب‌آوری",
+    },
+  ],
 } satisfies ArenaScenario;

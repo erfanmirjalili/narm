@@ -490,11 +490,14 @@ QuizForm (client)
   `isQuietHour`, `canShowBubble` و `bubbleEventFor` بدون تغییر رفتار برای
   حالت زنده/حباب استفاده می‌شوند.
 - `src/server/db/companion.ts`: فقط‌خواندنی — `loadCompanionProgress` شمارش‌های
-  واقعی (`LessonAttempt.completedAt != null`، `Quest.COMPLETED`، پرونده‌های
-  `CLOSED`، `StreakDay(lessonsCompleted > 0)`، مرورها و درس‌های متمایز) را با
-  مرز روز محلی `timeZone` جمع می‌زند و `growthScore`/`todayGrowth`/`stats`/
-  `streak`/`lastActiveDay` را برمی‌گرداند؛ `loadCompanionMemories` خاطره‌ها را
-  مرتب و با تاریخ محلی فارسی برمی‌گرداند. هیچ نوشتنی روی خواندن نیست.
+  واقعی (`LessonAttempt.completedAt != null`، مرورها و درس‌های متمایز) را با
+  `loadCompanionGrowthSummary` جمع می‌زند: یک کوئری تجمیعی SQL روی
+  `StreakDay`/`Quest.COMPLETED`/`CaseFile.CLOSED` که روز محلی پرونده‌ها را با
+  `timeZone` تبدیل می‌کند، سقف هر روز را در همان‌جا اعمال می‌کند و فقط
+  `growthScore`/`activeDays`/`todayGrowth`/`todayLessons` و شمارش کوئست/پرونده را
+  برمی‌گرداند؛ `loadCompanionGrowthScore` برای سایدبار فقط همین یک کوئری را
+  اجرا می‌کند. `loadCompanionMemories` خاطره‌ها را مرتب و با تاریخ محلی فارسی
+  برمی‌گرداند. هیچ نوشتنی روی خواندن نیست.
 - `src/server/services/companion-memories.ts`: `recordCompanionMemories` با
   `createMany({ skipDuplicates: true })` روی `eventKey` یکتا idempotent است؛
   `recordCompanionMemoriesBestEffort` خطا را می‌بلعد/لاگ می‌کند تا مسیر
@@ -521,7 +524,7 @@ QuizForm (client)
   به `400/404/409/429`. پاسخ فقط `view`/`bubble` است و هیچ XP/نمره/دسترسی‌ای
   برنمی‌گرداند یا نمی‌سازد.
 - `src/components/pet-studio.tsx` در `/pet`: پیش از انتخاب، فرم یک‌بارهٔ نام و
-  گونه (سگ/گربه/خرچنگ) را نشان می‌دهد؛ بعد از آن اتاق و دفترچهٔ خاطره‌ها شامل
+  گونه (سگ یا گربه) را نشان می‌دهد؛ بعد از آن اتاق و دفترچهٔ خاطره‌ها شامل
   نام/گونه/مرحله، حال‌وهوا/فعالیت/حباب، یادداشت غیبت آرام، آرزوی روزانه،
   امتیاز رشد و سقف امروز، شخصیت مطالعه‌محور، زمان‌بندی پاداش همراهی،
   یادگاری‌های اختیاری، خط زمانی خاطره‌ها، آینهٔ یادگیری فقط‌خواندنی و
@@ -536,7 +539,7 @@ QuizForm (client)
   `Intl.DateTimeFormat` در `User.timeZone` می‌گیرد، `streakHearts` (همیشه پنج
   قلب، پرشده تا سقف ۵) و `petAsleepFor` (سه روز بی‌فعالیتی). هیچ‌کدام شبکه،
   `Math.random` یا Prisma ندارند و تست واحد دارند.
-- `src/components/pixel-pet.tsx`: spriteهای برداری پیکسلی سگ/گربه/خرچنگ روی
+- `src/components/pixel-pet.tsx`: spriteهای برداری پیکسلی سگ/گربه روی
   شبکهٔ ۴۸×۴۰ با ژست‌های `idle/happy/sleeping` و `PixelHeart`؛ بدون تصویر
   خارجی یا فونت آیکن.
 - `src/components/corner-pet.tsx`: پنل جنگل پیکسلی با سه پالت روز/غروب/شب از
@@ -725,15 +728,17 @@ QuizForm (client)
   `safeReturnTo`، پیام‌های flash و `revalidatePath`؛ `resolveContentReportAction`
   با `requireRole("ADMIN")` و flash نتیجه. خطاهای دامنه به پیام فارسی امن نگاشت
   می‌شوند.
-- `src/app/(app)/search/page.tsx` و `components/content-search-form.tsx`: فرم
-  GET با ورودی ۸۰نویسه‌ای، پیشنهادها، حالت‌های خالی/بدون نتیجه/خطا/محدودشده،
-  کارت دوره با `RatingBadge` و ردیف درس با بریده و لینک. `components/course-rating.tsx`
-  نشان امتیاز و فرم رأی/به‌روزرسانی را در صفحهٔ دوره، فهرست دوره‌ها و جست‌وجو
-  نشان می‌دهد. `components/content-report-form.tsx` فرم بازشو گزارش را در صفحهٔ
-  دوره و درس قرار می‌دهد.
+- `components/content-search-form.tsx` و نوار بالای `components/app-shell.tsx`:
+  تنها ورودی جست‌وجو در کل اپ (فرم GET با ورودی ۸۰نویسه‌ای) در نوار بالا قرار دارد؛
+  در `/search` فقط نتایج، پیشنهادها و حالت‌های خالی/بدون نتیجه/خطا/محدودشده
+  نمایش داده می‌شود و فرم تکراری در بدنهٔ صفحات نیست. `src/app/(app)/search/page.tsx`
+  کارت دوره با `RatingBadge` و ردیف درس با بریده و لینک را نشان می‌دهد.
+  `components/course-rating.tsx` نشان امتیاز و فرم رأی/به‌روزرسانی را در صفحهٔ
+  دوره، فهرست دوره‌ها و جست‌وجو نشان می‌دهد. `components/content-report-form.tsx`
+  فرم بازشو گزارش را در صفحهٔ دوره و درس قرار می‌دهد.
 - `src/app/(app)/admin/moderation/page.tsx`: بخش «گزارش‌های محتوای در انتظار» با
-  هدف/دلیل/توضیح/گزارش‌دهنده/زمان و فرم‌های رسیدگی/رد؛ لینک «جست‌وجو» در سایدبار
-  یادگیرنده و فضای کاری معلم/ادمین، و مسدودکردن `/search` در `robots.ts`.
+  هدف/دلیل/توضیح/گزارش‌دهنده/زمان و فرم‌های رسیدگی/رد؛ مسدودکردن `/search` در
+  `robots.ts`.
 - **بدون اثر یادگیری:** جست‌وجو فقط‌خواندنی است؛ امتیاز و گزارش هیچ
   `XpEvent`، استریک، کوئست، نمرهٔ کوییز، شاهد یا دسترسی‌ای را تغییر نمی‌دهند و
   هیچ‌کدام محتوای منتشرنشده را برنمی‌گردانند.

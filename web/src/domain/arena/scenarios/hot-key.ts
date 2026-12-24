@@ -215,4 +215,18 @@ export const hotKeyScenario = {
       title: "Rate Limiting و تاب‌آوری",
     },
   ],
+  access: "LEARNER",
+  kind: "TOPIC",
+  requiredLessons: [
+    {
+      courseSlug: "system-design-basics",
+      lessonSlug: "caching",
+      title: "کش (Caching)",
+    },
+    {
+      courseSlug: "system-design-basics",
+      lessonSlug: "cdn-edge-caching",
+      title: "CDN و کش لبه",
+    },
+  ],
 } satisfies ArenaScenario;

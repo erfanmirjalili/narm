@@ -554,7 +554,7 @@ export function companionAbsenceFor(
       daysAway,
       resting: true,
       note: `${formatCount(daysAway)} روز بود سر نزدی؛ پت در گوشهٔ دنج اتاق استراحت می‌کند و چیزی از یاد نبرده. هیچ عجله‌ای نیست و هر وقت برگردی با گرمی سلام می‌کند.`,
-      greeting: "خوش برگشتی! همین‌که برگشتی، اتاق دوباره گرم شد.",
+      greeting: "خوش برگشتی! یه چرت کوتاه زدم!",
     };
   }
 
@@ -563,7 +563,7 @@ export function companionAbsenceFor(
       daysAway,
       resting: false,
       note: `${formatCount(daysAway)} روز بود ندیدمت؛ پت سرحال است و خاطره‌هایتان سر جایشان‌اند.`,
-      greeting: "خوش برگشتی! دلم برای وقت‌گذرانی با تو تنگ شده بود.",
+      greeting: "خوش برگشتی! دلم برات تنگ شده بود!",
     };
   }
 
@@ -571,7 +571,7 @@ export function companionAbsenceFor(
     daysAway: 0,
     resting: false,
     note: "امروز هم کنار هم هستید؛ هر وقت خواستی سر بزن.",
-    greeting: "سلام! آماده‌ام یک خاطرهٔ تازه بسازیم.",
+    greeting: "سلام! بریم شروع کنیم؟",
   };
 }
 
@@ -587,16 +587,15 @@ export type CompanionCelebration = {
 };
 
 /**
- * Short congratulatory copy for the quiz result overlay. Purely derived from
- * the companion name and the submitted score, never random, never persisted.
+ * Short first/second-person speech for the quiz result overlay. Purely derived
+ * from the submitted score, never random, never persisted. The companion name
+ * stays in accessible labels and does not appear inside the spoken lines.
  */
 export function companionCelebrationFor(input: {
   name: string;
   score: number;
   maxScore: number;
 }): CompanionCelebration {
-  const normalizedName = normalizePetName(input.name);
-  const name = isValidPetName(normalizedName) ? normalizedName : "همراه";
   const maxScore = Math.max(0, Math.trunc(Number(input.maxScore) || 0));
   const score = Math.min(
     maxScore,
@@ -606,21 +605,21 @@ export function companionCelebrationFor(input: {
 
   if (maxScore > 0 && score >= maxScore) {
     return {
-      title: "آفرین، عالی بود!",
-      message: `${name} از دیدن این نتیجه ذوق کرده!`,
+      title: "Wowwwww!",
+      message: "عالی بودی!",
       perfect: true,
     };
   }
   if (percent >= 60) {
     return {
-      title: "آفرین!",
-      message: `${name} بهت افتخار می‌کنه و منتظر قدم بعدی‌ست.`,
+      title: "خوب بود!",
+      message: "آفرین! ادامه بده!",
       perfect: false,
     };
   }
   return {
-    title: "خوب ادامه دادی!",
-    message: `${name} کنارت بود؛ قدم بعدی رو با هم برمی‌داریم.`,
+    title: "اشکالی نداره!",
+    message: "دفعه بعد بیشتر تلاش کن!",
     perfect: false,
   };
 }

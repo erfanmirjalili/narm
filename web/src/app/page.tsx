@@ -16,7 +16,7 @@ import {
   TrophyIcon,
 } from "@/components/icons";
 import { getCurrentUser } from "@/server/auth/guards";
-import { ARENA_SCENARIOS } from "@/domain/arena/catalog";
+import { PUBLIC_ARENA_SCENARIOS } from "@/domain/arena/catalog";
 import { isFeatureEnabled } from "@/lib/features";
 
 const features = [
@@ -474,7 +474,7 @@ export default async function Home() {
                     تازه در نارم · بدون ثبت‌نام
                   </span>
                   <span className="inline-flex min-h-9 items-center rounded-full border border-line bg-surface-2 px-3 py-1.5 text-[11px] font-semibold text-muted">
-                    {ARENA_SCENARIOS.length.toLocaleString("fa-IR")} سناریو · حدود ۳ دقیقه
+                    {PUBLIC_ARENA_SCENARIOS.length.toLocaleString("fa-IR")} سناریوی عمومی · حدود ۳ دقیقه
                   </span>
                 </div>
                 <h2
@@ -485,8 +485,10 @@ export default async function Home() {
                 </h2>
                 <p className="mt-2 text-sm leading-8 text-ink-soft">
                   وارد یک بحران واقعی شو، چهار تصمیم بگیر و ببین سیستمت چطور
-                  نفس می‌کشد. بدون حساب کاربری، بدون XP و بدون زمان‌سنج؛ نتیجه‌ات
-                  را هم می‌توانی با دوستانت به اشتراک بگذاری.
+                  نفس می‌کشد. دو سناریوی عمومی را بدون حساب کاربری، بدون XP و
+                  بدون زمان‌سنج بازی کن و نتیجه‌ات را با دوستانت به اشتراک
+                  بگذار؛ چهار سناریوی یادگیرنده هم بعد از تکمیل درس‌ها در آرنا
+                  باز می‌شوند.
                 </p>
               </div>
               <Link
@@ -498,8 +500,8 @@ export default async function Home() {
               </Link>
             </div>
 
-            <ul className="relative mt-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-              {ARENA_SCENARIOS.map((scenario, index) => (
+            <ul className="relative mt-5 grid gap-2.5 sm:grid-cols-2">
+              {PUBLIC_ARENA_SCENARIOS.map((scenario, index) => (
                 <li
                   key={scenario.slug}
                   className="surface-lift relative overflow-hidden rounded-2xl border border-line bg-surface-2/55 p-4"

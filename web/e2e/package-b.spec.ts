@@ -126,11 +126,16 @@ test.describe("Package B personal learning tools", () => {
     });
     expect(rated).toBeGreaterThanOrEqual(2);
 
-    // Dashboard exposes the personal tools and links to the notebook.
+    // Personal tools live in the sidebar; the notebook stays reachable from the shell.
     await page.goto("/dashboard");
-    await expect(page.getByTestId("dashboard-notebook-link")).toBeVisible();
-    await expect(page.getByTestId("dashboard-calibration-link")).toBeVisible();
-    await page.getByTestId("dashboard-notebook-link").click();
+    const rail = page.getByTestId("app-sidebar");
+    await expect(
+      rail.getByRole("link", { name: "دفتر اشتباه‌ها", exact: true }),
+    ).toBeVisible();
+    await expect(
+      rail.getByRole("link", { name: "اطمینان‌سنجی", exact: true }),
+    ).toBeVisible();
+    await rail.getByRole("link", { name: "دفتر اشتباه‌ها", exact: true }).click();
     await expect(page).toHaveURL(/\/notebook$/);
     await expect(page.getByTestId("notebook-page")).toBeVisible();
 
@@ -161,7 +166,10 @@ test.describe("Package B personal learning tools", () => {
 
     // Calibration page summarizes the rated answers without affecting XP.
     await page.goto("/dashboard");
-    await page.getByTestId("dashboard-calibration-link").click();
+    await page
+      .getByTestId("app-sidebar")
+      .getByRole("link", { name: "اطمینان‌سنجی", exact: true })
+      .click();
     await expect(page).toHaveURL(/\/calibration$/);
     await expect(page.getByTestId("calibration-page")).toBeVisible();
     await expect(page.getByTestId("calibration-rated")).toHaveText(fa(rated));

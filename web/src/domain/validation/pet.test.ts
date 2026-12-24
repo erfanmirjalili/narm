@@ -3,7 +3,7 @@ import { petActionSchema } from "./pet";
 
 describe("petActionSchema", () => {
   it("accepts one-time adoption with a name and allowed species", () => {
-    for (const species of ["DOG", "CAT", "CRAB"] as const) {
+    for (const species of ["DOG", "CAT"] as const) {
       expect(
         petActionSchema.safeParse({ action: "adopt", name: "ماهور", species })
           .success,
@@ -17,6 +17,13 @@ describe("petActionSchema", () => {
         action: "adopt",
         name: "ماهور",
         species: "DRAGON",
+      }).success,
+    ).toBe(false);
+    expect(
+      petActionSchema.safeParse({
+        action: "adopt",
+        name: "ماهور",
+        species: "CRAB",
       }).success,
     ).toBe(false);
     expect(

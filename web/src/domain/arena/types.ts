@@ -65,6 +65,10 @@ export type ArenaLessonLink = {
   title: string;
 };
 
+export type ArenaScenarioAccess = "PUBLIC" | "LEARNER";
+
+export type ArenaScenarioKind = "PUBLIC" | "TOPIC" | "CUMULATIVE";
+
 export type ArenaScenario = {
   slug: string;
   title: string;
@@ -75,6 +79,14 @@ export type ArenaScenario = {
   metrics: ArenaMetricDefinition[];
   steps: ArenaStep[];
   recommendedLessons: ArenaLessonLink[];
+  /** Public scenarios are playable without an account. Learner scenarios
+   * require signing in and completing every lesson in `requiredLessons`. */
+  access: ArenaScenarioAccess;
+  /** Topic scenarios focus on one lesson cluster; the cumulative scenario
+   * combines all three clusters as a capstone. */
+  kind: ArenaScenarioKind;
+  /** Lessons that must be completed before a learner scenario unlocks. */
+  requiredLessons: ArenaLessonLink[];
 };
 
 export type ArenaDimensionScore = {

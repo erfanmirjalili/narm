@@ -8,7 +8,7 @@ import {
 /**
  * Cute anime / kemono-style companion illustration, drawn inline as SVG so it
  * works everywhere without runtime image requests. Each species has four
- * visibly growing forms: the head-to-body ratio, ear/claw size, leg length and
+ * visibly growing forms: the head-to-body ratio, ear/head size, leg length and
  * overall silhouette mature from BABY to ADULT. The palette is shared across
  * forms so a stage change still reads as the same character.
  *
@@ -167,18 +167,6 @@ const PALETTES: Record<PetSpecies, Palette> = {
     nose: "#e879a0",
     line: "#4a2b45",
   },
-  CRAB: {
-    light: "#ffc4b8",
-    base: "#ff7d6e",
-    deep: "#de5259",
-    belly: "#ffe5cd",
-    inner: "#ffd0c4",
-    irisLight: "#a5f3fc",
-    irisBase: "#0ea5a4",
-    irisDeep: "#1d4ed8",
-    nose: "#7c2d3a",
-    line: "#4a2638",
-  },
 };
 
 function effectiveStage(stage: PetStage): StageKey {
@@ -220,11 +208,6 @@ function CharacterDefs({
       >
         <stop offset="0" stopColor={palette.belly} />
         <stop offset="1" stopColor={palette.light} />
-      </linearGradient>
-      <linearGradient id={fillId(species, "claw")} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor={palette.light} />
-        <stop offset="0.5" stopColor={palette.base} />
-        <stop offset="1" stopColor={palette.deep} />
       </linearGradient>
       <radialGradient
         id={fillId(species, "iris")}
@@ -1134,293 +1117,6 @@ function CatCharacter({
   );
 }
 
-function CrabClaw({
-  x,
-  y,
-  scale,
-  side,
-  palette,
-  lineW,
-}: {
-  x: number;
-  y: number;
-  scale: number;
-  side: -1 | 1;
-  palette: Palette;
-  lineW: number;
-}) {
-  const clawFill = `url(#${fillId("CRAB", "claw")})`;
-  return (
-    <g transform={`translate(${x} ${y}) scale(${side === -1 ? scale : -scale} ${scale})`}>
-      <path
-        d="M 8 26 C -12 31 -30 19 -31 0 C -32 -19 -18 -32 2 -30 C 14 -29 24 -21 27 -10 L 10 -2 L 24 5 C 22 16 17 23 8 26 Z"
-        fill={clawFill}
-        stroke={palette.line}
-        strokeWidth={lineW / scale}
-        strokeLinejoin="round"
-      />
-      <ellipse
-        cx={-11}
-        cy={-14}
-        rx={9}
-        ry={5.5}
-        fill="#ffffff"
-        opacity={0.36}
-        transform="rotate(-32 -11 -14)"
-      />
-      <path
-        d="M -22 8 Q -12 18 2 15"
-        fill="none"
-        stroke={palette.deep}
-        strokeWidth={2.2 / scale}
-        strokeLinecap="round"
-        opacity={0.55}
-      />
-    </g>
-  );
-}
-
-function CrabCharacter({
-  stage,
-  pose,
-  palette,
-}: {
-  stage: StageKey;
-  pose: PetCharacterPose;
-  palette: Palette;
-}) {
-  const m = METRICS[stage];
-  const { head, body } = m;
-  const lineW = stage === "BABY" ? 4.2 : 3.8;
-  const fur = `url(#${fillId("CRAB", "fur")})`;
-  const belly = `url(#${fillId("CRAB", "belly")})`;
-  const rootId = "CRAB";
-  const raised = pose === "happy" || pose === "celebrate" || pose === "talk";
-  const eyeY = head.cy - head.ry * 0.05 + m.eyeDy;
-  const mouthY = head.cy + head.ry * 0.44;
-  const clawScale =
-    (stage === "BABY" ? 0.85 : stage === "SMALL" ? 0.94 : stage === "TEEN" ? 1.02 : 1.12) *
-    0.96;
-  const clawOffset = body.rx * 1.18 + (stage === "BABY" ? 10 : stage === "SMALL" ? 11 : 12);
-  const clawY = body.cy - body.ry * 0.45 - (raised ? 12 : 0);
-
-  // Shell crown spikes: more as the crab matures.
-  const spikes =
-    stage === "BABY" ? 3 : stage === "SMALL" ? 3 : stage === "TEEN" ? 4 : 5;
-  const spikePositions =
-    spikes === 3
-      ? [-0.46, 0, 0.46]
-      : spikes === 4
-        ? [-0.58, -0.2, 0.2, 0.58]
-        : [-0.68, -0.34, 0, 0.34, 0.68];
-
-  return (
-    <g>
-      {/* little side legs */}
-      {[-1, 1].map((side) =>
-        [0.05, 0.32, 0.58].map((offset, index) => {
-          const startX = body.cx + side * body.rx * 0.62;
-          const startY = body.cy + body.ry * offset;
-          const endX =
-            body.cx + side * (body.rx * (1.12 + index * 0.08) + 8);
-          const endY = body.cy + body.ry * (0.42 + index * 0.19) + 6;
-          return (
-            <g key={`${side}-${index}`}>
-              <path
-                d={`M ${startX} ${startY} Q ${startX + side * body.rx * 0.5} ${startY + 2} ${endX} ${endY}`}
-                fill="none"
-                stroke={palette.line}
-                strokeWidth={8 - index}
-                strokeLinecap="round"
-              />
-              <path
-                d={`M ${startX} ${startY} Q ${startX + side * body.rx * 0.5} ${startY + 2} ${endX} ${endY}`}
-                fill="none"
-                stroke={palette.base}
-                strokeWidth={4.2 - index * 0.5}
-                strokeLinecap="round"
-              />
-            </g>
-          );
-        }),
-      )}
-
-      {/* lower shell / abdomen */}
-      <ellipse
-        cx={body.cx}
-        cy={body.cy}
-        rx={body.rx}
-        ry={body.ry}
-        fill={fur}
-        stroke={palette.line}
-        strokeWidth={lineW}
-      />
-      <ellipse
-        cx={body.cx}
-        cy={body.cy + body.ry * 0.22}
-        rx={body.rx * 0.58}
-        ry={body.ry * 0.52}
-        fill={belly}
-        opacity={0.55}
-      />
-
-      {/* claws */}
-      {([-1, 1] as const).map((side) => {
-        const shoulderX = body.cx + side * body.rx * 0.62;
-        const shoulderY = body.cy - body.ry * 0.25;
-        const armEndX = body.cx + side * (clawOffset - 10 * clawScale);
-        const armEndY = clawY + 12 * clawScale;
-        return (
-          <g key={side}>
-            <path
-              d={`M ${shoulderX} ${shoulderY} Q ${body.cx + side * body.rx * 0.95} ${clawY + 16} ${armEndX} ${armEndY}`}
-              fill="none"
-              stroke={palette.line}
-              strokeWidth={m.arm + lineW}
-              strokeLinecap="round"
-            />
-            <path
-              d={`M ${shoulderX} ${shoulderY} Q ${body.cx + side * body.rx * 0.95} ${clawY + 16} ${armEndX} ${armEndY}`}
-              fill="none"
-              stroke={palette.base}
-              strokeWidth={m.arm}
-              strokeLinecap="round"
-            />
-            <CrabClaw
-              x={body.cx + side * clawOffset}
-              y={clawY}
-              scale={clawScale}
-              side={side}
-              palette={palette}
-              lineW={lineW}
-            />
-          </g>
-        );
-      })}
-
-      {/* shell crown spikes */}
-      {spikePositions.map((offset, index) => {
-        const baseX = head.cx + offset * head.rx;
-        const baseY = head.cy - Math.sqrt(Math.max(0.1, 1 - offset * offset)) * head.ry * 0.86;
-        const tipHeight =
-          (stage === "BABY" ? 11 : stage === "SMALL" ? 14 : stage === "TEEN" ? 17 : 20) *
-          (1 - Math.abs(offset) * 0.35);
-        const halfBase = stage === "BABY" ? 9 : stage === "ADULT" ? 8 : 7.5;
-        return (
-          <path
-            key={index}
-            d={`M ${baseX - halfBase} ${baseY + 6} L ${baseX} ${baseY - tipHeight} L ${baseX + halfBase} ${baseY + 6} Z`}
-            fill={palette.deep}
-            stroke={palette.line}
-            strokeWidth={lineW * 0.85}
-            strokeLinejoin="round"
-          />
-        );
-      })}
-
-      {/* main shell head */}
-      <ellipse
-        cx={head.cx}
-        cy={head.cy}
-        rx={head.rx}
-        ry={head.ry}
-        fill={fur}
-        stroke={palette.line}
-        strokeWidth={lineW}
-      />
-      <path
-        d={`M ${head.cx - head.rx * 0.56} ${head.cy - head.ry * 0.5} Q ${head.cx - head.rx * 0.26} ${head.cy - head.ry * 0.86} ${head.cx + head.rx * 0.06} ${head.cy - head.ry * 0.82}`}
-        fill="none"
-        stroke="#ffffff"
-        strokeWidth={lineW * 1.3}
-        strokeLinecap="round"
-        opacity={0.34}
-      />
-      <circle
-        cx={head.cx - head.rx * 0.62}
-        cy={head.cy + head.ry * 0.26}
-        r={head.rx * 0.1}
-        fill={palette.deep}
-        opacity={0.45}
-      />
-      <circle
-        cx={head.cx + head.rx * 0.64}
-        cy={head.cy + head.ry * 0.12}
-        r={head.rx * 0.07}
-        fill={palette.deep}
-        opacity={0.4}
-      />
-
-      <Blush head={head} metrics={m} />
-
-      <Eye
-        cx={head.cx - m.eyeDx}
-        cy={eyeY}
-        rx={m.eyeRx}
-        ry={m.eyeRy}
-        pose={pose}
-        species={rootId}
-        palette={palette}
-        lineWidth={lineW}
-      />
-      <Eye
-        cx={head.cx + m.eyeDx}
-        cy={eyeY}
-        rx={m.eyeRx}
-        ry={m.eyeRy}
-        pose={pose}
-        species={rootId}
-        palette={palette}
-        lineWidth={lineW}
-      />
-
-      {pose === "happy" || pose === "celebrate" || pose === "talk" ? (
-        pose === "talk" ? (
-          <ellipse
-            cx={head.cx}
-            cy={mouthY + 2}
-            rx={m.muzzleRx * 0.26}
-            ry={m.muzzleRy * 0.34}
-            fill="#5a2133"
-            stroke={palette.line}
-            strokeWidth={lineW * 0.65}
-          />
-        ) : (
-          <OpenMouth
-            cx={head.cx}
-            cy={mouthY - 2}
-            width={m.muzzleRx * 0.5}
-            height={m.muzzleRy * 0.62}
-            palette={palette}
-            lineWidth={lineW}
-          />
-        )
-      ) : (
-        <IdleMouth
-          cx={head.cx}
-          cy={mouthY}
-          width={m.muzzleRx * 0.5}
-          palette={palette}
-          lineWidth={lineW}
-        />
-      )}
-
-      {pose === "sleeping" ? (
-        <text
-          x={head.cx + head.rx * 0.72}
-          y={head.cy - head.ry * 0.68}
-          fontSize={stage === "BABY" ? 22 : 19}
-          fontWeight={700}
-          fill={palette.irisBase}
-          opacity={0.9}
-        >
-          z
-        </text>
-      ) : null}
-    </g>
-  );
-}
-
 export function PetCharacter({
   species,
   stage,
@@ -1468,10 +1164,8 @@ export function PetCharacter({
       <CharacterDefs species={species} palette={palette} />
       {species === "DOG" ? (
         <DogCharacter stage={stageKey} pose={pose} palette={palette} />
-      ) : species === "CAT" ? (
-        <CatCharacter stage={stageKey} pose={pose} palette={palette} />
       ) : (
-        <CrabCharacter stage={stageKey} pose={pose} palette={palette} />
+        <CatCharacter stage={stageKey} pose={pose} palette={palette} />
       )}
     </svg>
   );

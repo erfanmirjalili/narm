@@ -11,7 +11,7 @@
  * Nothing in this module writes XP, scores or access decisions.
  */
 
-export const PET_SPECIES = ["DOG", "CAT", "CRAB"] as const;
+export const PET_SPECIES = ["DOG", "CAT"] as const;
 export type PetSpecies = (typeof PET_SPECIES)[number];
 
 export const PET_STAGES = ["BABY", "SMALL", "TEEN", "ADULT", "MASTER"] as const;
@@ -28,7 +28,6 @@ export type PetEvent = (typeof PET_EVENTS)[number];
 export const PET_SPECIES_META: Record<PetSpecies, { label: string }> = {
   DOG: { label: "سگ" },
   CAT: { label: "گربه" },
-  CRAB: { label: "خرچنگ" },
 };
 
 /**

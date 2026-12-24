@@ -214,4 +214,7 @@ export const lastTicketScenario = {
       title: "تکرار داده و سازگاری",
     },
   ],
+  access: "PUBLIC",
+  kind: "PUBLIC",
+  requiredLessons: [],
 } satisfies ArenaScenario;

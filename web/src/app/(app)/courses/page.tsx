@@ -5,7 +5,6 @@ import { requireUser } from "@/server/auth/guards";
 import { ProgressBar } from "@/components/progress-bar";
 import { BookIcon, CheckIcon, SparklesIcon, TargetIcon } from "@/components/icons";
 import { CourseCover } from "@/components/course-cover";
-import { ContentSearchForm } from "@/components/content-search-form";
 import { RatingBadge } from "@/components/course-rating";
 import { PageHeader, SectionHeader } from "@/components/ui";
 import { isFeatureEnabled } from "@/lib/features";
@@ -42,22 +41,6 @@ export default async function CoursesPage() {
           </span>
         }
       />
-
-      <section
-        aria-label="جست‌وجوی محتوا"
-        className="relative overflow-hidden rounded-3xl border border-line bg-gradient-to-bl from-brand-soft/60 via-surface to-surface p-4 shadow-soft sm:p-5"
-      >
-        <div
-          aria-hidden="true"
-          className="dot-grid pointer-events-none absolute inset-0 opacity-20"
-        />
-        <div className="relative">
-          <p className="mb-2.5 text-xs font-bold text-brand-ink">
-            دنبال درس یا مفهوم خاصی هستی؟
-          </p>
-          <ContentSearchForm />
-        </div>
-      </section>
 
       {isNewLearner && firstCourse ? (
         <section

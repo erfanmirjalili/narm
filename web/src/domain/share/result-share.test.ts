@@ -83,14 +83,14 @@ describe("share text", () => {
       studentName: null,
       streak: 5,
       level: 2,
-      petLabel: "خرچنگ · نوزاد",
+      petLabel: "گربه · نوزاد",
     });
 
     expect(text.whoLine).toContain("یک دانشجو");
     expect(text.whoLine).not.toContain("سارا");
     expect(text.scoreLine).toBe("3 از 4 پاسخ درست");
     expect(text.stats).toContain("5 روز پیاپی");
-    expect(text.stats).toContain("پت: خرچنگ · نوزاد");
+    expect(text.stats).toContain("پت: گربه · نوزاد");
     expect(text.description).toContain("سطح 2");
   });
 

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { AppShell } from "@/components/app-shell";
 import { requireUser } from "@/server/auth/guards";
-import { getPetPresence } from "@/server/services/pet";
 import { isFeatureEnabled } from "@/lib/features";
 
 export const metadata: Metadata = {
@@ -13,10 +12,6 @@ export const metadata: Metadata = {
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  // Learners only: the chosen pet species feeds the small sidebar avatar.
-  // Teachers and admins keep a clean console; a learner without a chosen pet
-  // still gets the standard paw icon.
-  const pet = user.role === "LEARNER" ? await getPetPresence(user) : null;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -30,8 +25,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         user={user}
         caseFilesEnabled={isFeatureEnabled("caseFiles")}
         arenaEnabled={isFeatureEnabled("arena")}
-        petSpecies={pet?.species ?? null}
-        petStage={pet?.stage ?? null}
       >
         <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
           {children}

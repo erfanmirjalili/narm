@@ -7,8 +7,6 @@ import { getDashboardData } from "@/server/db/dashboard";
 import { getDailyStatus } from "@/server/db/daily";
 import { getPlacementSummary } from "@/server/db/placement";
 import { getReviewSummary } from "@/server/db/review";
-import { getMasteryMap } from "@/server/db/mastery";
-import { MASTERY_LABEL } from "@/domain/learning/mastery";
 import { getBadgeLibrary } from "@/server/db/badges";
 import { getQuestBoard } from "@/server/db/quests";
 import { getAdaptiveSummary } from "@/server/db/adaptive";
@@ -41,7 +39,6 @@ import {
   PawIcon,
   SparklesIcon,
   TargetIcon,
-  TrophyIcon,
 } from "@/components/icons";
 
 export const metadata: Metadata = {
@@ -395,7 +392,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     cases,
     petMistake,
     petView,
-    masteryMap,
     weeklyPlan,
   ] = await Promise.all([
       getDashboardData(user.id),
@@ -414,7 +410,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       petMistakesEnabled
         ? getPetView(user.id, now, user.timeZone)
         : Promise.resolve(null),
-      getMasteryMap(user.id, now),
       getWeeklyPlan(user.id, now, user.timeZone),
     ]);
   const planMessage: WeeklyPlanMessage =
@@ -430,24 +425,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           }
         : null;
   const earnedBadges = badges.filter((badge) => badge.earnedAt !== null);
-  const masteryRank = { practicing: 0, new: 1, secure: 2 } as const;
-  const focusMasteryLessons = masteryMap.courses
-    .flatMap((course) =>
-      course.lessons.map((lesson) => ({
-        ...lesson,
-        courseSlug: course.slug,
-        courseTitle: course.title,
-      })),
-    )
-    .sort((a, b) => {
-      const rank = masteryRank[a.mastery.status] - masteryRank[b.mastery.status];
-      if (rank !== 0) return rank;
-      if (a.mastery.status === "practicing") {
-        return a.mastery.score - b.mastery.score;
-      }
-      return a.order - b.order;
-    })
-    .slice(0, 4);
 
   // Advisory only: nothing is locked and no XP changes because of this link.
   // The highest-reward unfinished quest is the most concrete daily action, so
@@ -473,14 +450,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           target: activeQuest.target,
         }
       : null,
-  });
-  const peakAnswers = Math.max(
-    1,
-    ...adaptive.week.days.map((day) => day.answers),
-  );
-  const dayLabel = new Intl.DateTimeFormat("fa-IR", {
-    day: "numeric",
-    timeZone: "UTC",
   });
 
   const levelSpan = Math.max(1, xpToNextLevel(user.xp));
@@ -890,193 +859,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         </div>
       </section>
 
-      <section aria-labelledby="personal-tools" className="space-y-3">
-        <SectionHeader
-          id="personal-tools"
-          title="دفتر و بینش شخصی"
-          meta="همه اختیاری‌اند و روی XP یا دسترسی اثری ندارند"
-        />
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <li>
-            <Link
-              href="/notebook"
-              data-testid="dashboard-notebook-link"
-              className="group flex h-full flex-col rounded-3xl border border-line bg-surface p-5 shadow-card transition hover:border-brand/40 hover:shadow-pop"
-            >
-              <span className="grid size-10 place-items-center rounded-2xl bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand/20">
-                <BookIcon className="size-5" />
-              </span>
-              <span className="mt-3 text-sm font-bold text-ink">
-                دفتر اشتباه‌ها
-              </span>
-              <span className="mt-1 text-xs leading-6 text-muted">
-                اشتباه‌های گذشته و قانون‌های شخصی خودت؛ بدون قفل‌کردن درس.
-              </span>
-            </Link>
-          </li>
-          <li>
-            <Link
-              href="/calibration"
-              data-testid="dashboard-calibration-link"
-              className="group flex h-full flex-col rounded-3xl border border-line bg-surface p-5 shadow-card transition hover:border-brand/40 hover:shadow-pop"
-            >
-              <span className="grid size-10 place-items-center rounded-2xl bg-accent-soft text-accent-ink ring-1 ring-inset ring-accent/20">
-                <TargetIcon className="size-5" />
-              </span>
-              <span className="mt-3 text-sm font-bold text-ink">
-                اطمینان‌سنجی
-              </span>
-              <span className="mt-1 text-xs leading-6 text-muted">
-                اطمینان گفته‌شده در برابر دقت واقعی؛ فقط بازخورد مشورتی.
-              </span>
-            </Link>
-          </li>
-          <li>
-            <Link
-              href="/arena/profile"
-              data-testid="dashboard-arena-profile-link"
-              className="group flex h-full flex-col rounded-3xl border border-line bg-surface p-5 shadow-card transition hover:border-brand/40 hover:shadow-pop"
-            >
-              <span className="grid size-10 place-items-center rounded-2xl bg-warn-soft text-warn-ink ring-1 ring-inset ring-warn/20">
-                <TrophyIcon className="size-5" />
-              </span>
-              <span className="mt-3 text-sm font-bold text-ink">
-                پروفایل آرنا
-              </span>
-              <span className="mt-1 text-xs leading-6 text-muted">
-                خلاصهٔ نتیجه‌هایی که خودت ذخیره کرده‌ای؛ فقط از شبیه‌سازی‌ها.
-              </span>
-            </Link>
-          </li>
-          <li>
-            <Link
-              href="/arena/compare"
-              data-testid="dashboard-arena-compare-link"
-              className="group flex h-full flex-col rounded-3xl border border-line bg-surface p-5 shadow-card transition hover:border-brand/40 hover:shadow-pop"
-            >
-              <span className="grid size-10 place-items-center rounded-2xl bg-surface-2 text-ink-soft ring-1 ring-inset ring-line">
-                <LayersIcon className="size-5" />
-              </span>
-              <span className="mt-3 text-sm font-bold text-ink">
-                مقایسهٔ آرنا
-              </span>
-              <span className="mt-1 text-xs leading-6 text-muted">
-                دو نتیجهٔ منتشرشده را کنار هم بگذار؛ بدون خواندن حساب دوستت.
-              </span>
-            </Link>
-          </li>
-          <li>
-            <Link
-              href="/insights"
-              data-testid="dashboard-insights-link"
-              className="group flex h-full flex-col rounded-3xl border border-line bg-surface p-5 shadow-card transition hover:border-brand/40 hover:shadow-pop"
-            >
-              <span className="grid size-10 place-items-center rounded-2xl bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand/20">
-                <ChartIcon className="size-5" />
-              </span>
-              <span className="mt-3 text-sm font-bold text-ink">
-                بینش‌های یادگیری
-              </span>
-              <span className="mt-1 text-xs leading-6 text-muted">
-                ریتم، نوع سؤال، روند دقت و درس‌های نیازمند تمرین؛ مشورتی و بدون برچسب.
-              </span>
-            </Link>
-          </li>
-          <li>
-            <Link
-              href="/portfolio"
-              data-testid="dashboard-portfolio-link"
-              className="group flex h-full flex-col rounded-3xl border border-line bg-surface p-5 shadow-card transition hover:border-brand/40 hover:shadow-pop"
-            >
-              <span className="grid size-10 place-items-center rounded-2xl bg-accent-soft text-accent-ink ring-1 ring-inset ring-accent/20">
-                <AwardIcon className="size-5" />
-              </span>
-              <span className="mt-3 text-sm font-bold text-ink">
-                کارنامهٔ شواهد
-              </span>
-              <span className="mt-1 text-xs leading-6 text-muted">
-                روبریک شفاف شواهد هر درس: تشخیص، کاربرد، تأیید با فاصله و توزیع روزها.
-              </span>
-            </Link>
-          </li>
-        </ul>
-      </section>
-
-      <section aria-labelledby="mastery-map" className="space-y-3">
-        <SectionHeader
-          id="mastery-map"
-          title="نقشهٔ تسلط"
-          meta={`${formatFaNumber(masteryMap.totals.secure)} تثبیت‌شده · ${formatFaNumber(masteryMap.totals.practicing)} در حال تمرین · ${formatFaNumber(masteryMap.totals.new)} بدون شاهد`}
-          action={
-            <Link
-              href="/mastery"
-              className="inline-flex items-center gap-1 text-sm font-semibold text-brand-ink transition hover:text-brand"
-            >
-              نقشهٔ کامل
-              <span aria-hidden="true">←</span>
-            </Link>
-          }
-        />
-
-        <div className="rounded-3xl border border-line bg-surface p-5 shadow-card">
-          <p className="text-xs leading-6 text-muted">
-            تسلط از شواهد {formatFaNumber(masteryMap.windowDays)} روز گذشته ساخته می‌شود و فقط مشورتی است؛
-            درس‌ها قفل نمی‌شوند. این درس‌ها بیشترین شانس پیشرفت را دارند:
-          </p>
-          {focusMasteryLessons.length > 0 ? (
-            <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-              {focusMasteryLessons.map((lesson) => (
-                <li
-                  key={lesson.id}
-                  className="rounded-2xl border border-line bg-surface-2/50 p-4"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-muted">
-                        {lesson.courseTitle} · درس {formatFaNumber(lesson.order)}
-                      </p>
-                      <Link
-                        href={`/courses/${lesson.courseSlug}/lessons/${lesson.slug}`}
-                        className="mt-1 block text-sm font-bold leading-6 text-ink transition hover:text-brand-ink"
-                      >
-                        {lesson.title}
-                      </Link>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                        lesson.mastery.status === "secure"
-                          ? "bg-accent-soft text-accent-ink"
-                          : lesson.mastery.status === "practicing"
-                            ? "bg-warn-soft text-warn-ink"
-                            : "bg-surface-3 text-muted"
-                      }`}
-                    >
-                      {MASTERY_LABEL[lesson.mastery.status]}
-                    </span>
-                  </div>
-                  <div className="mt-3 flex items-center gap-3">
-                    <ProgressBar
-                      value={lesson.mastery.score}
-                      label={`امتیاز تسلط ${lesson.title}`}
-                      size="sm"
-                      tone={lesson.mastery.status === "secure" ? "accent" : "brand"}
-                      className="flex-1"
-                    />
-                    <span className="text-xs font-bold tabular-nums text-ink-soft">
-                      {formatFaNumber(lesson.mastery.score)}٪
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-3 text-sm font-bold text-ink">
-              هنوز درسی در دوره‌های منتشرشده ثبت نشده است.
-            </p>
-          )}
-        </div>
-      </section>
-
       <section aria-labelledby="daily-habits" className="space-y-3">
         <SectionHeader
           id="daily-habits"
@@ -1313,7 +1095,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           meta="پیشنهادها مشورتی‌اند؛ هیچ درسی قفل نمی‌شود"
         />
 
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4">
           <div className="rounded-3xl border border-line bg-surface p-5 shadow-card">
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-bold text-ink">موضوعات ضعیف</p>
@@ -1353,57 +1135,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
               <p className="mt-3 text-sm leading-6 text-muted">
                 هنوز موضوع ضعیفی ثبت نشده است؛ بعد از چند پاسخ اشتباه در یک درس،
                 همین‌جا می‌بینیشان.
-              </p>
-            )}
-          </div>
-
-          <div className="rounded-3xl border border-line bg-surface p-5 shadow-card">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-bold text-ink">فعالیت ۷ روز</p>
-              <span className="rounded-full bg-surface-2 px-2.5 py-1 text-xs font-medium text-muted">
-                {formatFaNumber(adaptive.week.totals.activeDays)} روز فعال
-              </span>
-            </div>
-
-            {adaptive.week.totals.answers > 0 ? (
-              <>
-                <div
-                  role="img"
-                  aria-label={`فعالیت هفت روز گذشته: ${formatFaNumber(adaptive.week.totals.answers)} پاسخ در ${formatFaNumber(adaptive.week.totals.activeDays)} روز`}
-                  className="mt-4 flex items-end gap-1.5"
-                >
-                  {adaptive.week.days.map((day) => {
-                    const percent = Math.round((day.answers / peakAnswers) * 100);
-                    const height = Math.max(day.active ? 8 : 0, percent);
-                    return (
-                      <div
-                        key={day.day.toISOString()}
-                        className="flex min-w-0 flex-1 flex-col items-center gap-1.5"
-                      >
-                        <div className="flex h-20 w-full items-end rounded-lg bg-surface-2 p-0.5">
-                          <div
-                            className="w-full rounded-md bg-gradient-to-t from-brand to-brand-strong transition-all"
-                            style={{ height: `${height}%` }}
-                            title={`${formatFaNumber(day.answers)} پاسخ`}
-                          />
-                        </div>
-                        <span className="text-[11px] tabular-nums text-muted">
-                          {dayLabel.format(day.day)}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-                <p className="mt-3 text-xs leading-5 text-muted">
-                  {formatFaNumber(adaptive.week.totals.answers)} پاسخ در{" "}
-                  {formatFaNumber(adaptive.week.totals.lessons)} کوییز؛{" "}
-                  {formatFaNumber(adaptive.week.totals.correct)} تا درست.
-                </p>
-              </>
-            ) : (
-              <p className="mt-3 text-sm leading-6 text-muted">
-                این هفته هنوز فعالیتی ثبت نشده است؛ با اولین کوییز امروز، اولین ستون
-                پر می‌شود.
               </p>
             )}
           </div>
@@ -1463,104 +1194,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             </div>
           )}
         </div>
-      </section>
-
-      <section aria-labelledby="my-courses" className="space-y-3">
-        <SectionHeader
-          id="my-courses"
-          title="دوره‌های من"
-          action={
-            <Link
-              href="/courses"
-              className="inline-flex items-center gap-1 text-sm font-semibold text-brand-ink transition hover:text-brand"
-            >
-              همهٔ دوره‌ها
-              <span aria-hidden="true">←</span>
-            </Link>
-          }
-        />
-
-        {data.courses.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-line-strong bg-surface p-8 text-center">
-            <p className="text-sm font-bold text-ink">هنوز در دوره‌ای ثبت‌نام نکرده‌ای.</p>
-            <p className="mt-2 text-sm text-muted">
-              از فهرست دوره‌ها یکی را انتخاب کن؛ با اولین کوییز، پیشرفتت اینجا ساخته می‌شود.
-            </p>
-            <Link
-              href="/courses"
-              className="mt-4 inline-block rounded-2xl bg-brand px-5 py-2.5 text-sm font-bold text-on-brand shadow-sm transition hover:bg-brand-strong"
-            >
-              دیدن دوره‌ها
-            </Link>
-          </div>
-        ) : (
-          <ul className="grid gap-4 sm:grid-cols-2">
-            {data.courses.map((course) => {
-              const percent =
-                course.totalLessons === 0
-                  ? 0
-                  : Math.round((course.completedLessons / course.totalLessons) * 100);
-
-              return (
-                <li
-                  key={course.slug}
-                  className="group relative flex flex-col overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-card transition motion-safe:hover:-translate-y-0.5 hover:border-brand/40"
-                >
-                  <div
-                    aria-hidden="true"
-                    className="absolute inset-x-0 top-0 h-1 bg-gradient-to-l from-brand via-brand-strong to-accent"
-                  />
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand/20">
-                        <BookIcon className="size-5" />
-                      </span>
-                      <h3 className="font-bold text-ink">{course.title}</h3>
-                    </div>
-                    <span className="shrink-0 rounded-full bg-surface-2 px-2.5 py-1 text-xs font-semibold text-ink-soft ring-1 ring-inset ring-line">
-                      {formatFaNumber(course.completedLessons)} از {formatFaNumber(course.totalLessons)}
-                    </span>
-                  </div>
-
-                  <div className="mt-4">
-                    <div className="flex items-center justify-between text-xs text-muted">
-                      <span>پیشرفت دوره</span>
-                      <span className="font-bold tabular-nums text-ink-soft">{formatFaNumber(percent)}٪</span>
-                    </div>
-                    <ProgressBar
-                      value={percent}
-                      label={`پیشرفت ${course.title}`}
-                      size="sm"
-                      className="mt-1.5"
-                    />
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
-                    <Link
-                      href={`/courses/${course.slug}`}
-                      className="text-xs font-semibold text-brand-ink transition hover:text-brand"
-                    >
-                      جزئیات دوره
-                    </Link>
-                    {course.nextLesson ? (
-                      <Link
-                        href={`/courses/${course.slug}/lessons/${course.nextLesson.slug}`}
-                        className="rounded-xl bg-ink px-3 py-1.5 text-xs font-bold text-canvas transition hover:opacity-85"
-                      >
-                        ادامه: {course.nextLesson.title}
-                      </Link>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-xl bg-accent-soft px-3 py-1.5 text-xs font-bold text-accent-ink">
-                        همهٔ درس‌ها را دیده‌ای
-                        <CheckIcon className="size-3.5" />
-                      </span>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
       </section>
 
       <section aria-labelledby="recent-activity" className="space-y-3">
